@@ -273,7 +273,7 @@ async function getSession(env, body) {
     if (b && !(await env.DB.prepare('SELECT 1 FROM chi_nhanh WHERE id = ?').bind(b).first())) b = '';
   }
   const quanLy = tk.vai_tro === 'admin' || tk.vai_tro === 'manager';
-  return { u: tk.username, r: tk.vai_tro, b, quanLy, suaMenu: quanLy || tk.order_sua_menu === 1 };
+  return { u: tk.username, r: tk.vai_tro, b, quanLy, suaMenu: quanLy || tk.order_sua_menu === 1, vt: p.vt };
 }
 /** Gói chung: kiểm phiên + chi nhánh + quyền. Trả [phiên, null] hoặc [null, Response lỗi]. */
 async function canPhien(env, body, yeuCau = '') {
@@ -1919,9 +1919,22 @@ async function tkKhoa(env, body) {
     env.DB.prepare('UPDATE tai_khoan SET hoat_dong = ? WHERE username = ?').bind(khoa ? 0 : 1, tk.username),
     ghiNhatKy(env, khoa ? 'ORDER_KHOA_TK' : 'ORDER_MO_TK', ss.u + ' → ' + tk.username)
   ];
-  if (khoa) lenh.push(env.DB.prepare('DELETE FROM phien_dang_nhap WHERE username = ?').bind(tk.username));
+  if (khoa) {
+    lenh.push(env.DB.prepare('DELETE FROM phien_dang_nhap WHERE username = ?').bind(tk.username));
+    lenh.push(...await lenhGoMayTk(env, tk.username));   // khoá rồi mở lại: máy cũ (vd máy bị mất) KHÔNG sống lại
+  }
   await env.DB.batch(lenh);
   return ok({});
+}
+
+/** Gỡ mọi máy app Quầy (khoá máy dk) + mọi máy nhận thông báo đẩy của 1 tài khoản.
+ *  Dùng khi đặt lại mật khẩu / khoá tài khoản (mất máy, nghỉ việc). Máy hợp lệ đăng nhập lại là tự gắn lại. */
+async function lenhGoMayTk(env, username) {
+  await Promise.all([appBangSan(env), pushBangSan(env)]);
+  return [
+    env.DB.prepare('DELETE FROM order_app_may WHERE username = ?').bind(username),
+    env.DB.prepare('DELETE FROM order_push_sub WHERE username = ?').bind(username)
+  ];
 }
 
 async function tkDatLaiMk(env, body) {
@@ -1935,6 +1948,7 @@ async function tkDatLaiMk(env, body) {
   await env.DB.batch([
     env.DB.prepare('UPDATE tai_khoan SET mat_khau_hash = ? WHERE username = ?').bind(matKhauHash, tk.username),
     env.DB.prepare('DELETE FROM phien_dang_nhap WHERE username = ?').bind(tk.username),
+    ...await lenhGoMayTk(env, tk.username),                 // máy app Quầy + máy nhận thông báo cũ cũng bị gỡ
     ghiNhatKy(env, 'ORDER_DAT_LAI_MK', ss.u + ' → ' + tk.username)
   ]);
   return ok({});
@@ -3576,6 +3590,9 @@ async function pushBangSan(env) {
       dv TEXT NOT NULL DEFAULT '', p256dh TEXT NOT NULL, auth TEXT NOT NULL, ua TEXT NOT NULL DEFAULT '', tao_luc INTEGER NOT NULL)`),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_order_push_sub_cn ON order_push_sub (chi_nhanh_id)')
   ]);
+  // Cột vt = "vân tay" mật khẩu lúc bật thông báo: đổi mật khẩu (ở quầy hay app quản lý BMB) → máy cũ thôi nhận.
+  try { await env.DB.prepare(`ALTER TABLE order_push_sub ADD COLUMN vt TEXT NOT NULL DEFAULT ''`).run(); }
+  catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e; }
   pushBangXong = true;
 }
 
@@ -3695,11 +3712,21 @@ export async function nhacDon(env, orderId) {
 async function pushDon(env, don, opt) {
   await pushBangSan(env);
   // máy của quản lý + quầy đúng chi nhánh (admin: máy admin đã bật khi đang chọn chi nhánh này), tài khoản còn hoạt động
-  const subs = (await env.DB.prepare(
-    `SELECT s.endpoint, s.username, s.chi_nhanh_id, s.dv, s.p256dh, s.auth, t.ho_ten FROM order_push_sub s
+  const tatCa = (await env.DB.prepare(
+    `SELECT s.endpoint, s.username, s.chi_nhanh_id, s.dv, s.p256dh, s.auth, s.vt, t.ho_ten, t.mat_khau_hash FROM order_push_sub s
        JOIN tai_khoan t ON t.username = s.username AND t.hoat_dong = 1 AND t.vai_tro IN ('admin', 'manager', 'quay')
       WHERE s.chi_nhanh_id = ?1 AND (t.vai_tro = 'admin' OR t.chi_nhanh_id = ?1)`
   ).bind(don.chi_nhanh_id).all()).results || [];
+  // Chỉ gửi cho máy bật thông báo với mật khẩu HIỆN TẠI. Máy bật trước khi có cột vt (vt rỗng) được gắn vân tay hiện tại 1 lần;
+  // máy có vân tay cũ (mật khẩu đã đổi) bị gỡ — máy chính chủ đăng nhập lại quầy là tự bật lại.
+  const vtTk = {}, sua = [], subs = [];
+  for (const x of tatCa) {
+    const vt = vtTk[x.username] || (vtTk[x.username] = await vanTay(env, x.mat_khau_hash));
+    if (!x.vt) sua.push(env.DB.prepare(`UPDATE order_push_sub SET vt = ? WHERE endpoint = ? AND vt = ''`).bind(vt, x.endpoint));
+    else if (!same(x.vt, vt)) { sua.push(env.DB.prepare('DELETE FROM order_push_sub WHERE endpoint = ? AND vt = ?').bind(x.endpoint, x.vt)); continue; }
+    subs.push({ endpoint: x.endpoint, username: x.username, chi_nhanh_id: x.chi_nhanh_id, dv: x.dv, p256dh: x.p256dh, auth: x.auth, ho_ten: x.ho_ten });
+  }
+  if (sua.length) await env.DB.batch(sua);
   if (!subs.length) return 0;
   const dangXem = new Set(await quayDangXem(env, don.chi_nhanh_id));
   const nhan = subs.filter(s => !(s.dv && dangXem.has(s.dv)));
@@ -3747,19 +3774,21 @@ async function appBangSan(env) {
       ten TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '', tao_luc INTEGER NOT NULL, lan_cuoi INTEGER NOT NULL DEFAULT 0)`).run();
   appBangXong = true;
 }
-const appKy = (env, u, cn, dv, t) => hmac(env.SESSION_SECRET, 'dk|' + u + '|' + cn + '|' + dv + '|' + t);
+// vt = vân tay mật khẩu lúc đăng ký máy (ký kèm): đổi mật khẩu ở quầy hay ở app quản lý BMB → khoá máy cũ hết hiệu lực.
+const appKy = (env, u, cn, dv, t, vt) => hmac(env.SESSION_SECRET, 'dk|' + u + '|' + cn + '|' + dv + '|' + t + '|' + vt);
 /** dk.<base64url {u,cn,dv,t}>.<chữ ký> → {u, cn, dv} nếu còn hiệu lực */
 async function appMay(env, dk) {
   const m = /^dk\.([A-Za-z0-9_-]{10,400})\.([\w-]{22})$/.exec(String(dk || ''));
   if (!m || !env.SESSION_SECRET) return null;
   let p; try { p = JSON.parse(unb64uS(m[1])); } catch (e) { return null; }
-  if (!p || typeof p.u !== 'string' || typeof p.cn !== 'string' || !DV_Q_RE.test(p.dv || '') || !p.t) return null;
-  if (!same(m[2], await appKy(env, p.u, p.cn, p.dv, p.t))) return null;
+  if (!p || typeof p.u !== 'string' || typeof p.cn !== 'string' || !DV_Q_RE.test(p.dv || '') || !p.t || typeof p.vt !== 'string' || !p.vt) return null;
+  if (!same(m[2], await appKy(env, p.u, p.cn, p.dv, p.t, p.vt))) return null;
   await appBangSan(env);
   const r = await env.DB.prepare(
-    `SELECT a.tao_luc, t.vai_tro, t.chi_nhanh_id FROM order_app_may a JOIN tai_khoan t ON t.username = a.username AND t.hoat_dong = 1
+    `SELECT a.tao_luc, t.vai_tro, t.chi_nhanh_id, t.mat_khau_hash FROM order_app_may a JOIN tai_khoan t ON t.username = a.username AND t.hoat_dong = 1
       WHERE a.dv = ? AND a.username = ? AND a.chi_nhanh_id = ?`).bind(p.dv, p.u, p.cn).first();
   if (!r || r.tao_luc !== p.t || !VAI_TRO_ORDER.includes(r.vai_tro) || (r.vai_tro !== 'admin' && r.chi_nhanh_id !== p.cn)) return null;
+  if (!same(await vanTay(env, r.mat_khau_hash), p.vt)) return null;     // mật khẩu đã đổi → máy phải đăng nhập lại
   return { u: p.u, cn: p.cn, dv: p.dv, r: r.vai_tro };
 }
 async function appDangKy(env, body, request) {
@@ -3777,9 +3806,9 @@ async function appDangKy(env, body, request) {
     env.DB.prepare(`DELETE FROM order_app_may WHERE username = ?1 AND dv NOT IN
         (SELECT dv FROM order_app_may WHERE username = ?1 ORDER BY tao_luc DESC LIMIT ${APP_MAX_MAY_USER})`).bind(ss.u)
   ]);
-  const p = b64uS(JSON.stringify({ u: ss.u, cn: ss.b, dv, t }));
+  const p = b64uS(JSON.stringify({ u: ss.u, cn: ss.b, dv, t, vt: ss.vt }));
   const cn = await env.DB.prepare(`SELECT COALESCE(NULLIF(ten_ngan,''), ten, id) AS ten FROM chi_nhanh WHERE id = ?`).bind(ss.b).first();
-  return ok({ dk: 'dk.' + p + '.' + await appKy(env, ss.u, ss.b, dv, t), branchName: (cn && cn.ten) || ss.b, ql: await qlCo(env, ss.r) });
+  return ok({ dk: 'dk.' + p + '.' + await appKy(env, ss.u, ss.b, dv, t, ss.vt), branchName: (cn && cn.ten) || ss.b, ql: await qlCo(env, ss.r) });
 }
 async function appHuy(env, body) {
   const may = await appMay(env, s(body.dk, 600));
@@ -3955,10 +3984,10 @@ async function pushDangKy(env, body, request) {
   const dv = DV_Q_RE.test(s(body.dv, 40)) ? s(body.dv, 40) : '';
   await pushBangSan(env);
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO order_push_sub (endpoint, username, chi_nhanh_id, dv, p256dh, auth, ua, tao_luc) VALUES (?,?,?,?,?,?,?,?)
+    env.DB.prepare(`INSERT INTO order_push_sub (endpoint, username, chi_nhanh_id, dv, p256dh, auth, ua, tao_luc, vt) VALUES (?,?,?,?,?,?,?,?,?)
         ON CONFLICT(endpoint) DO UPDATE SET username = excluded.username, chi_nhanh_id = excluded.chi_nhanh_id, dv = excluded.dv,
-          p256dh = excluded.p256dh, auth = excluded.auth, ua = excluded.ua, tao_luc = excluded.tao_luc`)
-      .bind(ep, ss.u, ss.b, dv, p256dh, auth, s(request.headers.get('User-Agent') || '', 160), Date.now()),
+          p256dh = excluded.p256dh, auth = excluded.auth, ua = excluded.ua, tao_luc = excluded.tao_luc, vt = excluded.vt`)
+      .bind(ep, ss.u, ss.b, dv, p256dh, auth, s(request.headers.get('User-Agent') || '', 160), Date.now(), ss.vt || ''),
     env.DB.prepare(`DELETE FROM order_push_sub WHERE username = ?1 AND endpoint NOT IN
         (SELECT endpoint FROM order_push_sub WHERE username = ?1 ORDER BY tao_luc DESC LIMIT ${PUSH_MAX_MAY_USER})`).bind(ss.u)
   ]);
