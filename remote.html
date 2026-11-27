@@ -545,6 +545,7 @@
   <div class="uiSeg" data-k="layout"><button data-v="auto">Tự động</button><button data-v="tall">Đứng</button><button data-v="wide">Ngang</button></div>
 </div>
 <div id="roomBanner" style="display:none;padding:12px 14px;background:#3a2a10;color:#fbbf24;font-weight:700;font-size:15px;text-align:center"></div>
+<div id="cqChip" style="display:none;padding:6px 12px;background:#FFF7E0;color:#7A4A00;border-bottom:1px solid #F5D58A;font-weight:600;font-size:13px;text-align:center"></div>
 <div id="now"><div class="eqi"><span class="eq"><i></i><i></i><i></i></span></div><div class="t" id="nowTitle">—</div></div>
 
 <div id="ngStrip"><span class="ngI">🎧</span><div class="ngTx"><small>ĐANG NGHE NHẠC</small><b id="ngStripT"></b></div><button id="ngStripNext" type="button" aria-label="Mix kế tiếp" title="Mix kế tiếp">⏭</button><button id="ngStripKara" type="button">🎤 Hát karaoke<span id="ngStripN"></span></button></div>
@@ -690,7 +691,14 @@ let roomName = '';
 const paintTag = () => { $('roomTag').textContent = 'PHÒNG ' + (roomName || (bc.ws ? '…' : ROOM)) + (bc.tablet ? ' · MÁY TÍNH BẢNG' : ''); };
 paintTag();
 
-const send = (action, extra) => bc.postMessage({ type:'cmd', payload:Object.assign({action}, extra||{}) });
+/* 11/2026: lệnh quan trọng đi qua hàng chờ của kênh (phong-channel.js → sendCmd): có mã lệnh, mạng chậm / TV vắng thì tự gửi lại tới khi TV báo đã nhận.
+   Trả về mã lệnh ('' nếu lệnh gửi thẳng). Qua bài / Hát lại gửi kèm mã bài đang hát (at): lệnh tới trễ mà TV đã sang bài khác thì TV bỏ. */
+const send = (action, extra) => {
+  const payload = Object.assign({ action }, extra || {});
+  if(action === 'next' || action === 'replay'){ try{ const s = lastState; if(!LISTEN && s && s.cur >= 0 && s.queue && s.queue[s.cur]) payload.at = s.queue[s.cur].id; }catch(e){} }
+  if(bc.sendCmd) return bc.sendCmd(payload);
+  bc.postMessage({ type:'cmd', payload }); return '';
+};
 
 /* ---------- Tiện ích ---------- */
 function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
@@ -797,7 +805,7 @@ function rowEl(it, actions){
   const meta = el('div', 'meta'); meta.append(el('div', 'name', it.title), el('div', 'sub', it.channel || ''));
   row.append(img, meta); actions.forEach(a => row.append(a)); return row;
 }
-function addToQueue(it, fresh, prio){ send('add', Object.assign({ id:it.id, title:it.title }, prio ? { prio:true } : {})); if(LISTEN) setTimeout(() => snack('🎤 Đã thêm. Đang nghe nhạc: bấm «Hát karaoke» ở thanh trên khi muốn hát.'), 300); }
+function addToQueue(it, fresh, prio){ const cid = send('add', Object.assign({ id:it.id, title:it.title }, prio ? { prio:true } : {})); if(LISTEN) setTimeout(() => snack('🎤 Đã thêm. Đang nghe nhạc: bấm «Hát karaoke» ở thanh trên khi muốn hát.'), 300); return cid; }
 /* Báo nhận rõ ràng: nút đổi màu ngay, rồi chờ TV xác nhận (bài xuất hiện trong hàng chờ của TV) */
 let snackTimer = null;
 function snack(text, warn){
@@ -805,11 +813,20 @@ function snack(text, warn){
   s.textContent = text; s.classList.toggle('warn', !!warn); s.classList.add('show');
   clearTimeout(snackTimer); snackTimer = setTimeout(() => s.classList.remove('show'), warn ? 5000 : 2600);
 }
-const pending = [];                                   // bài vừa chọn, chờ TV báo đã nhận: { id, title, at, timer }
-function expectOnTv(it){
-  const p = { title:it.title, at:Date.now() };
-  p.timer = setTimeout(() => { const i = pending.indexOf(p); if(i < 0) return; pending.splice(i, 1);
-    snack('⚠ TV chưa nhận “' + it.title + '”. Kiểm tra TV còn mở trang phát và mạng, rồi chọn lại.', true); }, 6000);
+const pending = [];                                   // bài vừa chọn, chờ TV báo đã nhận: { id, title, at, timer, cid }
+/* 11/2026: sau 6 giây chưa thấy bài trên TV mà lệnh còn trong hàng chờ của kênh (TV mạng chậm / vắng) → báo "đang chờ, không cần chọn lại"
+   và chờ tiếp tới hết hạn lệnh (3 phút). Chỉ khi hết hạn mà TV vẫn chưa nhận mới báo chọn lại (bc.oncmdfail). */
+function expectOnTv(it, cid){
+  const p = { title:it.title, at:Date.now(), cid:cid || '' };
+  const het = () => { const i = pending.indexOf(p); if(i < 0) return; pending.splice(i, 1);
+    snack('⚠ TV chưa nhận “' + it.title + '”. Kiểm tra TV còn mở trang phát và mạng, rồi chọn lại.', true); };
+  p.timer = setTimeout(() => {
+    if(pending.indexOf(p) < 0) return;
+    if(p.cid && bc.isPending && bc.isPending(p.cid)){
+      snack('⏳ TV đang mạng chậm. “' + it.title + '” đã xếp chờ, sẽ tự vào hàng chờ khi TV nhận — không cần chọn lại.', true);
+      p.timer = setTimeout(het, 185000);
+    } else het();
+  }, 6000);
   pending.push(p);
 }
 function confirmFromTv(s){
@@ -842,7 +859,7 @@ function addBtn(it, fresh){
   let last = 0;
   const add = prio => {
     const now = Date.now(); if(now - last < 700) return; last = now;          // chạm đúp vô tình: không thêm hai lần
-    addToQueue(it, fresh, prio); reportPick(it.id); expectOnTv(it);
+    const cid = addToQueue(it, fresh, prio); reportPick(it.id); expectOnTv(it, cid);
     try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){}
     b.textContent = '✓ Đã thêm'; b.classList.add('done'); v.classList.add('done');
     setTimeout(() => { b.textContent = '＋ Chọn'; b.classList.remove('done'); v.classList.remove('done'); }, 2000);
@@ -1850,6 +1867,8 @@ setInterval(() => { if(HG.on && curTab === 'order') hgDraw(); }, 15000);
 
 bc.onmessage = ev => {
   const m = ev.data || {};
+  if((m.type === 'state' || m.type === 'ack') && (tvVang || bannerNow === BANNER.notv)){ tvVang = false; banner(''); }   // tin từ TV = TV đã về
+  if(m.type === 'ack') return;
   if(m.type === 'hgr'){ if(!m.ok) snack(m.error === 'tat' ? 'Chi nhánh chưa bật nhắc giờ hát' : 'Chưa đặt được nhắc giờ, thử lại', true); return; }
   if(m.type === 'mixr'){ NG.want = null; clearTimeout(NG.wt); snack('Mix này tạm chưa phát được, chọn mix khác nhé.', true); ngLoad(true); return; }
   if(m.type === 'dead' && /^[\w-]{11}$/.test(m.id || '')){ markDead(m.id); return; }
@@ -1954,9 +1973,28 @@ const BANNER = {
   full:'Phòng đã đủ số điện thoại kết nối. Vui lòng nhờ nhân viên hỗ trợ.',
   replaced:'Phòng đã chuyển sang thiết bị khác.', dup:'Phòng đang mở ở một tab khác trên máy này. Hãy dùng tab đó (hoặc tải lại trang này).', expired:'Không nối được phòng. Vui lòng quét lại mã QR trên TV.',
   offline:'Mất kết nối, đang nối lại…', connecting:'Đang nối vào phòng…',
-  notv:'TV của phòng đang mất kết nối nên lệnh chưa gửi được. Đang chờ TV nối lại — trang tự chạy tiếp khi TV về.'
+  notv:'TV của phòng đang mạng yếu / mất kết nối. Bài vừa chọn vẫn được giữ và sẽ tự tới TV khi TV nối lại — không cần chọn lại.'
 };
-function banner(t){ const b = $('roomBanner'); b.textContent = t || ''; b.style.display = t ? 'block' : 'none'; document.body.classList.toggle('roomOff', !!t); }
+let bannerNow = '', tvVang = false;
+function banner(t){ bannerNow = t || ''; const b = $('roomBanner'); b.textContent = t || ''; b.style.display = t ? 'block' : 'none'; document.body.classList.toggle('roomOff', !!t); }
+/* 11/2026: chip "⏳ Đang chờ TV nhận N lệnh…" — chỉ hiện khi có lệnh chờ quá 1,5 giây (mạng nhanh thì không thấy gì) */
+function cqVe(){
+  const l = bc.pending ? bc.pending() : [], now = Date.now(), cu = l.filter(x => now - x.at > 1500).length;
+  const c = $('cqChip'); if(!c) return;
+  c.textContent = cu ? '⏳ Đang chờ TV nhận ' + (l.length > 1 ? l.length + ' lệnh' : 'lệnh') + '… (mạng TV chậm, sẽ tự gửi)' : '';
+  c.style.display = cu ? 'block' : 'none';
+  if(l.length && !cqVe.t) cqVe.t = setInterval(() => { cqVe(); if(!(bc.pending && bc.pending().length)){ clearInterval(cqVe.t); cqVe.t = null; } }, 1000);
+}
+if(bc.sendCmd){
+  bc.onpend = cqVe;
+  bc.oncmdfail = (p, cid) => {
+    if(p.action === 'add'){
+      const i = pending.findIndex(x => x.cid === cid); if(i >= 0){ clearTimeout(pending[i].timer); pending.splice(i, 1); }
+      snack('⚠ TV chưa nhận “' + (p.title || 'bài') + '” sau 3 phút (mạng TV yếu). Chọn lại nếu vẫn muốn hát.', true);
+    } else if(p.action === 'mix') snack('⚠ TV chưa nhận mix vừa chọn (mạng TV yếu). Thử lại sau ít phút.', true);
+    else if(Date.now() - (bc.oncmdfail.t || 0) > 8000){ bc.oncmdfail.t = Date.now(); snack('⚠ Lệnh vừa bấm chưa tới được TV (mạng TV yếu). Bấm lại khi TV ổn.', true); }
+  };
+}
 if(GUEST){
   bc.onroom = m => {
     if(m.name && m.name !== roomName){ roomName = m.name; paintTag(); }
@@ -1966,7 +2004,12 @@ if(GUEST){
     window.__bmbOpen = !!m.open;   /* APK 2.4: chỉ hỏi cập nhật khi phòng đóng */
     hgRoom(m);
     if(m.open){ if(m.nghe === false){ if(NG.on){ NG.on = false; if(hotLang === 'nghe'){ hotLang = lsGet('kho_hotlang') === 'en' && enOk ? 'en' : 'vi'; ngUi(); } renderKho(); } } else ngLoad(false); }
-    if(m.open){ if(m.tv === false) banner(BANNER.notv); else{ banner(''); send('hello'); } } else banner(BANNER[m.reason === 'notopen' ? 'waiting' : 'closed']);
+    /* 11/2026: chỉ xin TV gửi trạng thái (hello) khi máy này vừa vào phòng (m.you = trả lời 'sync' của chính máy) hoặc TV vừa từ vắng trở lại;
+       không xin lại mỗi khi máy khác nối / rớt (tránh cả phòng gửi qua lại hàng chờ khi một điện thoại 4G chập chờn) */
+    if(m.open){
+      if(m.tv === false){ banner(BANNER.notv); tvVang = true; }
+      else{ if(tvVang || bannerNow === BANNER.notv) banner(''); if(m.you || tvVang) send('hello'); tvVang = false; }
+    } else banner(BANNER[m.reason === 'notopen' ? 'waiting' : 'closed']);
   };
   bc.onstatus = s => { if(bc.tablet && s === 'rotated') return showPair('Máy tính bảng đã được gỡ khỏi phòng (hoặc phòng đã gán máy khác).');
     if(s !== 'open' && s !== 'closed' && s !== 'waiting') banner(BANNER[s] || ''); else if(s === 'waiting') banner(BANNER.waiting); };

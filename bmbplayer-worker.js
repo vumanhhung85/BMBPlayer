@@ -62,6 +62,12 @@ const TOKEN_RE = /^([A-Za-z0-9_-]{1,40})\.(\d{1,6})\.([\w-]{22})$/;
 const ACTIONS = new Set(['add', 'play', 'next', 'replay', 'mute', 'vol', 'prio', 'up', 'remove', 'hello', 'seek', 'mix', 'karaoke']);   // mix = phát một mix Nghe nhạc (Worker dựng lệnh), karaoke = thoát Nghe nhạc, hát hàng chờ
 const MAX_MSG = 4096, MAX_STATE = 131072, MAX_REMOTES = 2, RATE_PER_SEC = 15;
 const SVC_ACTIVE_MS = 2 * 3600 * 1000, SVC_DONE_MS = 15 * 1000;     // yêu cầu gọi lễ tân trên TV: đang xử lý hiện tối đa 2 giờ; xong/huỷ hiện 15 giây
+/* 11/2026 — lệnh không bao giờ mất: điện thoại / máy tính bảng gắn mã lệnh (cid) cho lệnh quan trọng. Room giữ lệnh ('pend') tới khi TV báo
+   đã nhận ('ack'); TV vắng / mạng TV im thì giữ, TV nối lại là giao ngay. TV bỏ lệnh trùng mã nên gửi lại bao nhiêu lần cũng không thêm bài 2 lần.
+   Hạn giữ theo loại lệnh: chọn bài 3 phút; ưu tiên / lên / xoá 1 phút; qua bài / hát lại 30 giây; phát-dừng / tắt tiếng 20 giây (để lâu thành lệnh lạ). */
+const CMD_TTL = { add: 180000, mix: 180000, prio: 60000, up: 60000, remove: 60000, next: 30000, replay: 30000, karaoke: 30000, play: 20000, mute: 20000 };
+const CID_RE = /^[A-Za-z0-9]{8,16}$/, PEND_MAX = 60, PEND_OK_MS = 10 * 60000;
+const TV_SONG_MS = 45000, TV_REAP_MS = 60000;   // TV ping 10 giây/lần (trang cũ 25 giây): im > 45 giây = coi là mất (báo điện thoại); im > 60 giây = đóng socket ma
 
 /* ---------- Mã ---------- */
 const b64uB = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -2848,10 +2854,11 @@ export class Room extends DurableObject {
       if(a.ok === false) continue;
       let last = Math.max(+a.at || 0, +a.t || 0);
       try{ const ts = this.ctx.getWebSocketAutoResponseTimestamp(w); if(ts) last = Math.max(last, ts.getTime()); }catch(e){}
-      if(!last || now - last <= 120000) continue;            // không có mốc giờ nào (socket cũ trước bản này): để yên
+      const han = role === 'tv' ? TV_REAP_MS : 120000;       // 11/2026: TV 120 → 60 giây (TV ping dày hơn), máy tính bảng giữ 120 giây
+      if(!last || now - last <= han) continue;               // không có mốc giờ nào (socket cũ trước bản này): để yên
       try{ a.ok = false; a.reaped = 1; w.serializeAttachment(a); }catch(e){}
       try{ w.close(4007, 'stale'); }catch(e){}
-      this.ghi('cat', { role, code: 4007, why: 'im >120s', im: Math.round((now - last) / 1000), ip: netKey(a.ip), isp: a.isp, tuoi: a.at ? Math.round((now - a.at) / 1000) : undefined });
+      this.ghi('cat', { role, code: 4007, why: 'im >' + Math.round(han / 1000) + 's', im: Math.round((now - last) / 1000), ip: netKey(a.ip), isp: a.isp, tuoi: a.at ? Math.round((now - a.at) / 1000) : undefined });
       n++;
     }
     return n;
@@ -2895,9 +2902,44 @@ export class Room extends DurableObject {
     return this.nkQ;
   }
   listeners(){ return this.sockets('remote').concat(this.sockets('tablet')); }        // máy nhận trạng thái TV
+  /* TV còn "sống" thật không: có socket TV và trong 45 giây gần nhất có ping / tin nào tới. Socket còn mở mà im lâu = mạng TV đã đứt ngầm. */
+  tvSong(){
+    const now = Date.now();
+    for(const w of this.sockets('tv')){
+      const a = w.deserializeAttachment() || {};
+      let last = Math.max(+a.at || 0, +a.t || 0);
+      try{ const ts = this.ctx.getWebSocketAutoResponseTimestamp(w); if(ts) last = Math.max(last, ts.getTime()); }catch(e){}
+      if(now - last <= TV_SONG_MS) return true;
+    }
+    return false;
+  }
+  /* TV vắng / im: báo ngay cho điện thoại + máy tính bảng (banner "TV mạng yếu, lệnh sẽ tự gửi khi TV về"), tối đa 5 giây/lần */
+  async baoTvVang(){
+    const now = Date.now();
+    if(this.reapStale()) await this.broadcastRoom();   // TV im quá 60 giây: đóng socket ma luôn
+    this.tvVang = true;
+    if(now - (this.tvVangT || 0) < 5000) return;
+    this.tvVangT = now;
+    const msg = JSON.stringify(await this.roomMsg());
+    for(const r of this.listeners()){ try{ r.send(msg); }catch(e){} }
+  }
+  async tvVe(){ if(this.tvVang){ this.tvVang = false; this.tvVangT = 0; await this.broadcastRoom(); } }   // có tin từ TV sau lúc báo vắng → báo TV đã về
+  pendGon(l, now){ return (l || []).filter(e => e.ok ? now - e.t < PEND_OK_MS : now - e.t < e.ttl); }
+  /* Gửi lệnh tới TV. TV trang cũ (không có cờ ak) không báo nhận: Room tự báo nhận thay để điện thoại không gửi lại (tránh thêm bài 2 lần). */
+  async guiTv(list, now){
+    const tvs = this.sockets('tv'); if(!tvs.length) return [];
+    const cu = tvs.every(w => !(w.deserializeAttachment() || {}).ak), xong = [];
+    for(const e of list){
+      for(const w of tvs){ try{ w.send(e.m); }catch(x){} }
+      e.f = now;
+      if(cu){ e.ok = 1; xong.push(e.cid); }
+    }
+    if(xong.length){ const msg = JSON.stringify({ type: 'ack', c: xong }); for(const r of this.listeners()){ try{ r.send(msg); }catch(x){} } }
+    return xong;
+  }
   async roomMsg(c, extra){
     c = c || await this.cfg();
-    return Object.assign({ type: 'room', open: c.open, since: c.since, session: c.session, name: c.name, bname: c.bname, branch: c.branch, tv: this.sockets('tv').length > 0,
+    return Object.assign({ type: 'room', open: c.open, since: c.since, session: c.session, name: c.name, bname: c.bname, branch: c.branch, tv: this.tvSong(),
       remotes: this.sockets('remote').length, tablets: this.sockets('tablet').length, seek: await seekOn(this.env), nghe: (await ngheCfg(this.env)).on, cl: (await this.ctx.storage.get('cl')) || 0,
       hgOn: await hgOn(this.env, c.branch), hg: c.open ? await this.hgView() : null, tn: Date.now() }, extra || {});    // hg = nhắc giờ hát {end, min}; tn = giờ máy chủ (TV/điện thoại tự bù lệch đồng hồ)
   }
@@ -2948,14 +2990,14 @@ export class Room extends DurableObject {
     await this.ghi('mo', { mo: mo || 0 });
     await this.endGuests();
     await this.ctx.storage.put({ open: true, since: mo || Date.now(), moLuc: mo, session: c.session + 1, genQ: c.genQ + 1 });
-    await this.ctx.storage.delete(['last', 'svc']);
+    await this.ctx.storage.delete(['last', 'svc', 'pend']);
     await this.hgBo();
     await this.broadcastRoom();
   }
   async applyClose(c){
     await this.ghi('dong', {});
     await this.ctx.storage.put({ open: false, since: 0, moLuc: 0, session: c.session + 1 });
-    await this.ctx.storage.delete(['last', 'svc']);
+    await this.ctx.storage.delete(['last', 'svc', 'pend']);
     await this.hgBo();
     await this.endGuests();
     await this.broadcastRoom({ reason: 'closed' });     // TV và máy tính bảng vẫn nối, chỉ chuyển sang "phòng chưa mở"
@@ -3166,7 +3208,7 @@ export class Room extends DurableObject {
       if(!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + RESYNC_MS);
     }
     this.ctx.acceptWebSocket(server, [role]);
-    server.serializeAttachment({ role, ip, id: t.id, n: 0, t: 0, ok: true, at: Date.now(), isp: mx.isp, ua: mx.ua });
+    server.serializeAttachment({ role, ip, id: t.id, n: 0, t: 0, ok: true, at: Date.now(), isp: mx.isp, ua: mx.ua, ak: role === 'tv' && u.searchParams.get('ak') === '1' ? 1 : 0 });   // ak: trang TV mới biết báo nhận lệnh
     await this.ghi('noi', Object.assign({ role, ip: netKey(ip) }, mx));
     await this.broadcastRoom();                          // báo số máy đang nối cho mọi bên
     return new Response(null, { status: 101, webSocket: client });
@@ -3190,6 +3232,11 @@ export class Room extends DurableObject {
       ws.send(JSON.stringify(await this.roomMsg(c, Object.assign({ id: a0.id, you: a0.role }, extra))));
       if(a0.role !== 'tv' && c.open){ const last = await this.ctx.storage.get('last'); if(last) ws.send(last); }
       if(a0.role === 'tv' && c.open){ const v = this.svcView(await this.ctx.storage.get('svc'), Date.now()); if(v.length) await this.svcSend(v, ws); }   // TV vừa nối: hiện lại yêu cầu đang chờ
+      if(a0.role === 'tv' && c.open){                     // TV vừa nối (lại): giao các lệnh điện thoại gửi trong lúc TV vắng / mạng TV im
+        const now = Date.now(), l = this.pendGon(await this.ctx.storage.get('pend'), now), cho = l.filter(e => !e.ok);
+        if(cho.length){ await this.guiTv(cho, now); await this.ctx.storage.put('pend', l); }
+        this.tvVang = false; this.tvVangT = 0;
+      }
       return;
     }
     const a = ws.deserializeAttachment() || {}, now = Date.now();
@@ -3287,6 +3334,18 @@ export class Room extends DurableObject {
       if(!a.ok || data.length > MAX_MSG || m.type !== 'cmd') return;
       const c = await this.cfg(); if(!c.open) return;
       const p = m.payload || {}; if(!ACTIONS.has(p.action)) return;
+      const cid = CMD_TTL[p.action] && CID_RE.test(m.cid || '') ? m.cid : '';
+      let pend = null;
+      if(cid){                                                        // lệnh có mã: đã thấy thì không làm lại (không đếm bài 2 lần, không xin mix 2 lần)
+        pend = this.pendGon(await this.ctx.storage.get('pend'), now);
+        const e = pend.find(x => x.cid === cid);
+        if(e){
+          if(e.ok){ try{ ws.send(JSON.stringify({ type: 'ack', c: [cid] })); }catch(x){} return; }   // TV đã nhận từ trước, chỉ là điện thoại chưa biết
+          if(this.tvSong()){ if(now - (e.f || 0) > 4000){ await this.guiTv([e], now); await this.ctx.storage.put('pend', pend); } }
+          else await this.baoTvVang();
+          return;
+        }
+      }
       const out = { action: p.action };
       if(p.action === 'add'){
         if(!/^[\w-]{11}$/.test(p.id || '')) return;
@@ -3296,6 +3355,8 @@ export class Room extends DurableObject {
           const pr = baiChonGhi(this.env, c.branch || '', out.id, out.title).catch(err => console.error('baiChonGhi', err));
           try{ this.ctx.waitUntil(pr); }catch(e){}
         }
+      }else if(p.action === 'next' || p.action === 'replay'){         // at = bài đang hát lúc khách bấm: TV đã sang bài khác thì bỏ lệnh (lệnh tới trễ không làm qua nhầm bài)
+        if(/^[\w-]{11}$/.test(p.at || '')) out.at = p.at;
       }else if(p.action === 'vol'){ out.value = Math.max(0, Math.min(100, +p.value || 0));
       }else if(p.action === 'prio' || p.action === 'up' || p.action === 'remove'){ out.index = Math.max(0, Math.min(500, +p.index | 0)); if(/^[\w-]{11}$/.test(p.id || '')) out.id = p.id;   // id bài: TV đối chiếu, hàng chờ đã đổi thì bỏ lệnh
       }else if(p.action === 'mix'){                                   // Nghe nhạc: chỉ mã mix trong danh sách admin duyệt; Worker tự dựng lệnh (mã YouTube từ D1, không tin điện thoại)
@@ -3310,15 +3371,38 @@ export class Room extends DurableObject {
         else if(typeof p.by === 'number' && isFinite(p.by)) out.by = Math.max(-600, Math.min(600, p.by));
         else return;
       }
-      const msg = JSON.stringify({ type: 'cmd', payload: out });
-      for(const tv of this.sockets('tv')){ try{ tv.send(msg); }catch(e){} }
+      if(!cid){                                                       // lệnh không mã (âm lượng, tua, hello, hoặc trang điện thoại cũ): gửi thẳng như trước
+        const msg = JSON.stringify({ type: 'cmd', payload: out });
+        for(const tv of this.sockets('tv')){ try{ tv.send(msg); }catch(e){} }
+        return;
+      }
+      pend = this.pendGon(await this.ctx.storage.get('pend'), now);   // đọc lại: lệnh mix có chờ D1, trong lúc đó Room có thể đã xử lý lệnh khác
+      if(pend.some(x => x.cid === cid)) return;
+      const e = { cid, m: JSON.stringify({ type: 'cmd', payload: out, cid }), t: now, ttl: CMD_TTL[out.action], f: 0, ok: 0 };
+      pend.push(e); if(pend.length > PEND_MAX) pend.splice(0, pend.length - PEND_MAX);
+      const song = this.tvSong();
+      await this.guiTv([e], now);                                     // vẫn gửi cả khi TV im: mạng TV chậm chứ chưa chết thì TV vẫn nhận
+      await this.ctx.storage.put('pend', pend);
+      if(!song) await this.baoTvVang();
       return;
     }
     /* từ TV */
+    if(m.type === 'ack'){                                             // TV báo đã nhận lệnh có mã → xoá khỏi hàng giữ, báo mọi điện thoại / máy tính bảng
+      if(a.role !== 'tv' || data.length > 1500) return;
+      const c = (Array.isArray(m.c) ? m.c : []).filter(x => CID_RE.test(x)).slice(0, 60); if(!c.length) return;
+      const l = this.pendGon(await this.ctx.storage.get('pend'), now); let doi = false;
+      for(const e of l) if(!e.ok && c.includes(e.cid)){ e.ok = 1; doi = true; }
+      if(doi) await this.ctx.storage.put('pend', l);
+      const msg = JSON.stringify({ type: 'ack', c });
+      for(const r of this.listeners()){ try{ r.send(msg); }catch(e){} }
+      await this.tvVe();
+      return;
+    }
     if(m.type === 'state'){
       const c = await this.cfg(); if(!c.open) return;
       await this.ctx.storage.put({ last: data, lastAt: now });
       for(const r of this.listeners()){ try{ r.send(data); }catch(e){} }
+      await this.tvVe();
     }else if(m.type === 'dead' || m.type === 'pos'){          // 'pos' = giây đang phát (nhẹ, không lưu): remote vẽ thanh tua
       if(m.type === 'pos' && data.length > 512) return;
       for(const r of this.listeners()){ try{ r.send(data); }catch(e){} }

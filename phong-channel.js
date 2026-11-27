@@ -30,16 +30,45 @@
        không để socket "ma" chiếm chỗ làm phòng báo đủ số điện thoại */
     let dev = '';
     if(wsRole === 'remote'){ dev = lsGet('bmb_dev') || ''; if(!dev){ dev = 'D' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); lsSet('bmb_dev', dev); } }
-    const url = api.replace(/^http/, 'ws') + '/ws?role=' + wsRole + '&r=' + encodeURIComponent(token) + (dev ? '&d=' + encodeURIComponent(dev) : '');
+    const isTv = wsRole === 'tv';
+    /* 11/2026: TV ping 10 giây/lần (trước 25), im 35 giây là tự nối lại (trước 100) → mạng TV đứt ngầm được phát hiện trong ~40 giây thay vì ~2 phút.
+       Ping do Cloudflare tự trả lời ('pong') nên không đánh thức máy chủ phòng. ak=1: trang TV này biết báo đã nhận lệnh (xem bên dưới). */
+    const PING_MS = isTv ? 10000 : 25000, SILENT_MS = isTv ? 35000 : 100000, OPEN_MS = isTv ? 8000 : 12000;
+    const url = api.replace(/^http/, 'ws') + '/ws?role=' + wsRole + '&r=' + encodeURIComponent(token) + (dev ? '&d=' + encodeURIComponent(dev) : '') + (isTv ? '&ak=1' : '');
     const persistent = wsRole !== 'remote';               // TV và máy tính bảng: luôn chờ / nối lại, không bỏ cuộc
     const ch = { ws: true, role: wsRole, tablet: wsRole === 'tablet', token, roomId: token.split('.')[0], onmessage: null, onroom: null, onstatus: null, status: 'connecting', last: null };
-    let sock = null, tries = 0, timer = null, ping = null, stopped = false, waitedSince = 0, checking = false, lastRx = Date.now();
+    let sock = null, tries = 0, timer = null, ping = null, openT = null, stopped = false, waitedSince = 0, checking = false, lastRx = Date.now();
     /* Chẩn đoán phía máy: máy tự biết vì sao mất kết nối (thiết bị báo offline? tab ẩn? socket chết ngầm?), mất bao lâu, ping bao nhiêu ms, loại mạng.
        Lần nối lại thành công kế tiếp, máy gửi 1 tin {type:'dg'} → Worker ghi vào nhật ký (tab 🔌 Kết nối của admin). Không gửi lúc kết nối bình thường. */
     let loss = null, pingT = 0; const rtts = [];
     /* 11/2026: bộ đếm ping cộng dồn cho trang TV đọc (đo theo từng bài, xem index.html pqNet): n lần đo, sum tổng ms, max cao nhất từ lần trang đặt lại,
        last lần gần nhất, lost số ping không thấy trả lời trước nhịp kế. Ping đi tới máy chủ Cloudflare gần nhất (không phải tới YouTube). Không gửi thêm gói nào. */
     const R = { n: 0, sum: 0, max: 0, last: 0, lost: 0 };
+    /* ---- 11/2026: lệnh không bao giờ mất ----
+       Điện thoại / máy tính bảng: lệnh quan trọng có mã (cid) và nằm trong hàng chờ CQ tới khi TV báo đã nhận ('ack').
+       Mất mạng thì nối lại là tự gửi lại; còn nối mà chưa thấy báo nhận thì 8 giây gửi lại 1 lần, tới hết hạn của lệnh.
+       Máy chủ phòng cũng giữ lệnh khi TV vắng và giao lại khi TV về; TV bỏ lệnh trùng mã → không bao giờ thêm 1 bài 2 lần.
+       Âm lượng / tua / hello không cần: chậm thì khách kéo lại, để lâu gửi lại còn sai ý. */
+    const RELY = { add: 180000, mix: 180000, prio: 60000, up: 60000, remove: 60000, next: 30000, replay: 30000, karaoke: 30000, play: 20000, mute: 20000 };
+    const CQ = []; let cqReady = false, cqTimer = null;
+    const mkCid = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; let r; try{ r = crypto.getRandomValues(new Uint8Array(12)); }catch(e){ r = Array.from({ length: 12 }, () => Math.floor(Math.random() * 256)); } let o = ''; for(let i = 0; i < 12; i++) o += a[r[i] % 62]; return o; };
+    const cqEmit = () => { if(ch.onpend) try{ ch.onpend(CQ.slice()); }catch(e){} };
+    const cqSend = it => { if(!cqReady || !sock || sock.readyState !== 1) return false; try{ sock.send(it.s); it.sent = Date.now(); it.n++; return true; }catch(e){ return false; } };
+    const cqFlush = () => { let k = 0; for(const it of CQ){ if(k >= 8) break; if(!it.sent || Date.now() - it.sent > 8000){ if(cqSend(it)) k++; } } };   // tối đa 8 lệnh/lượt (máy chủ giới hạn 15 tin/giây)
+    function cqTick(){
+      const now = Date.now(); let doi = false;
+      for(let i = CQ.length - 1; i >= 0; i--){ const it = CQ[i]; if(now - it.at > it.ttl){ CQ.splice(i, 1); doi = true; if(ch.oncmdfail) try{ ch.oncmdfail(it.p, it.cid); }catch(e){} } }
+      cqFlush(); if(doi) cqEmit();
+      if(!CQ.length){ clearInterval(cqTimer); cqTimer = null; }
+    }
+    /* TV: nhớ mã lệnh đã làm (30 phút) → lệnh trùng chỉ báo nhận lại, không làm lần 2. Báo nhận gộp lô sau 40 ms. */
+    const seen = new Map(), akQ = []; let akT = null;
+    function akFlush(){
+      akT = null; if(!akQ.length) return;
+      if(sock && sock.readyState === 1){ try{ sock.send(JSON.stringify({ type: 'ack', c: akQ.splice(0, 50) })); }catch(e){} }
+      else akQ.length = 0;                                 // socket đứt: bỏ, máy chủ còn giữ lệnh và giao lại khi nối → lúc đó báo nhận lại
+      if(akQ.length) akT = setTimeout(akFlush, 300);
+    }
     const markLoss = (why, at) => { if(loss) return; loss = { at: at || Date.now(), why, on: navigator.onLine !== false, hid: !!document.hidden, tries: 0 }; };
     const netInfo = () => { const c = navigator.connection || {}; return { net: c.effectiveType || '', nrtt: c.rtt, dl: c.downlink, ty: c.type || '' }; };
     const sendDiag = () => {
@@ -71,25 +100,48 @@
       if(stopped) return;
       setStatus('connecting');
       try{ sock = new WebSocket(url); }catch(e){ return schedule(5000); }
-      sock.onopen = () => { if(loss) loss.tries = tries; tries = 0; lastRx = Date.now(); try{ sock.send('sync'); }catch(e){} sendDiag(); clearInterval(ping);
+      /* 11/2026: lần nối có thể TREO (mạng đứt ngầm đúng lúc bắt tay: không mở, cũng không báo lỗi) → trình duyệt chờ rất lâu mới bỏ.
+         Quá OPEN_MS mà chưa mở thì tự bỏ và thử lại (TV 8 giây, máy khác 12 giây). */
+      const s0 = sock; clearTimeout(openT);
+      openT = setTimeout(() => {
+        if(stopped || sock !== s0 || s0.readyState !== 0) return;
+        markLoss('treo'); s0.onopen = s0.onmessage = s0.onclose = null; try{ s0.close(); }catch(e){}
+        setStatus('offline'); tries++;
+        if(tries === 3 || tries % 10 === 0) checkToken();
+        schedule(Math.min(15000, 800 * Math.pow(1.7, tries)));
+      }, OPEN_MS);
+      sock.onopen = () => { clearTimeout(openT); if(loss) loss.tries = tries; tries = 0; lastRx = Date.now(); try{ sock.send('sync'); }catch(e){} sendDiag(); clearInterval(ping);
         ping = setInterval(() => {
-          if(Date.now() - lastRx > 100000) return recycle();             // 100 giây không nhận được gì (kể cả 'pong' 25 giây/lần): socket đã chết ngầm → nối lại
+          if(Date.now() - lastRx > SILENT_MS) return recycle();          // lâu không nhận được gì (kể cả 'pong'): socket đã chết ngầm → nối lại (TV 35 giây, máy khác 100 giây)
           if(pingT) R.lost++;
           pingT = Date.now(); try{ sock.send('ping'); }catch(e){}
-        }, 25000); };
+        }, PING_MS); };
       sock.onmessage = ev => {
         lastRx = Date.now();
         if(ev.data === 'pong'){ if(pingT){ const d = Date.now() - pingT; rtts.push(d); if(rtts.length > 12) rtts.shift(); pingT = 0; R.n++; R.sum += d; R.last = d; if(d > R.max) R.max = d; } return; }
         let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
         if(m.type === 'room'){
           ch.last = m; setStatus(m.open ? 'open' : 'closed', m);
+          if(!isTv && m.you){ cqReady = !!m.open; if(cqReady) cqFlush(); }   // trả lời 'sync' của chính máy này = máy chủ đã cho vào phòng → gửi các lệnh còn chờ
           if(ch.onroom) ch.onroom(m);
+          return;
+        }
+        if(m.type === 'ack' && !isTv && Array.isArray(m.c)){
+          const ds = new Set(m.c); let doi = false;
+          for(let i = CQ.length - 1; i >= 0; i--) if(ds.has(CQ[i].cid)){ CQ.splice(i, 1); doi = true; }
+          if(doi) cqEmit();
+        }
+        if(isTv && m.type === 'cmd' && typeof m.cid === 'string' && m.cid){
+          const trung = seen.has(m.cid); seen.set(m.cid, Date.now());
+          if(seen.size > 600){ const han = Date.now() - 1800000; for(const [k, t] of seen){ if(t < han || seen.size > 500) seen.delete(k); else break; } }
+          if(!trung && ch.onmessage){ try{ ch.onmessage({ data: m }); }catch(e){ console.error(e); } }
+          akQ.push(m.cid); if(!akT) akT = setTimeout(akFlush, 40);
           return;
         }
         if(ch.onmessage) ch.onmessage({ data: m });
       };
       sock.onclose = ev => {
-        clearInterval(ping);
+        clearInterval(ping); cqReady = false;
         if(stopped) return;
         const c = ev.code;
         if(c === 4002 && persistent) return dead();
@@ -111,7 +163,7 @@
     }
     /* Socket chết ngầm (điện thoại ngủ máy / đổi mạng: trình duyệt vẫn báo 'đang nối' nhưng không còn tin nào tới): bỏ và nối lại.
        Máy khác đổi trạng thái (tắt tiếng, dừng nhạc...) mà máy này không nhận được thì icon bị lệch thực tế. */
-    function recycle(){ markLoss('silent', lastRx); clearInterval(ping); const s = sock; try{ s.onclose = null; s.close(); }catch(e){} setStatus('offline'); schedule(200); }
+    function recycle(){ markLoss('silent', lastRx); clearInterval(ping); cqReady = false; const s = sock; try{ s.onclose = null; s.close(); }catch(e){} setStatus('offline'); schedule(200); }
     function probe(){
       if(stopped) return;
       if(!sock || sock.readyState > 1){ schedule(100); return; }
@@ -122,6 +174,19 @@
     }
     window.addEventListener('online', probe);
     ch.postMessage = msg => { if(sock && sock.readyState === 1) sock.send(JSON.stringify(msg)); };
+    /* Gửi lệnh: lệnh quan trọng vào hàng chờ CQ (trả về mã lệnh), lệnh khác gửi thẳng (trả ''). Chỉ giữ lệnh phát-dừng / tắt tiếng / về karaoke mới nhất. */
+    ch.sendCmd = payload => {
+      const ttl = !isTv && payload && RELY[payload.action];
+      if(!ttl){ ch.postMessage({ type: 'cmd', payload }); return ''; }
+      if(payload.action === 'play' || payload.action === 'mute' || payload.action === 'karaoke') for(let i = CQ.length - 1; i >= 0; i--) if(CQ[i].p.action === payload.action) CQ.splice(i, 1);
+      const cid = mkCid(), it = { cid, p: payload, ttl, at: Date.now(), sent: 0, n: 0, s: JSON.stringify({ type: 'cmd', payload, cid }) };
+      CQ.push(it); if(CQ.length > 40) CQ.shift();
+      cqSend(it); cqEmit();
+      if(!cqTimer) cqTimer = setInterval(cqTick, 2000);
+      return cid;
+    };
+    ch.isPending = cid => !!cid && CQ.some(x => x.cid === cid);
+    ch.pending = () => CQ.slice();
     ch.isOpen = () => !!(sock && sock.readyState === 1);   // 11/2026: trang TV chờ kênh mở để gửi 1 dòng 'khởi động' (xem index.html, kdBao)
     ch.rtt = R; ch.netInfo = netInfo;
     ch.close = () => { stopped = true; try{ sock.close(); }catch(e){} };

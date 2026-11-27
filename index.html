@@ -437,7 +437,7 @@ let vol = (() => { try{ const v = parseInt(localStorage.getItem('bmb_vol'), 10);
 if(NATIVE){ try{ NATIVE.setVolume(vol); }catch(e){} }          // người dùng chủ động tắt tiếng (khác với bị trình duyệt chặn)
 let lock = null;                // null | 'muted' (đang phát im lặng vì bị chặn) | 'tap' (chưa phát được, cần một lần chạm)
 let unlocked = false;           // đã có thao tác của người dùng trên trang này
-let roomOpen = !bc.ws, lastSession = null, connTxt = '';
+let roomOpen = !bc.ws, lastSession = null, connTxt = '', roomFresh = true, roomSig = '';   // roomFresh: vừa nối (lại) → gửi trạng thái một lần
 let listen = false, mix = null, mixQ = [], mixFail = 0, ngheOn = true;   // Nghe nhạc: listen = đang nghe mix, mix = {mid,kind,yt,title,nx}, mixQ = các mix kế tiếp (Worker gửi kèm)
 let seekOn = !bc.ws, nPeers = bc.ws ? 0 : 1;     // seekOn: admin cho phép thanh tua (Worker báo trong tin 'room'); nPeers: số điện thoại / máy tính bảng đang nối
 /* Chưa có mã phòng (mở trang gốc lần đầu, hoặc trình duyệt chế độ Khách/ẩn danh xoá mất mã đã nhớ) → hỏi gán phòng.
@@ -1582,6 +1582,8 @@ function push(){
     cur, queue: queue.map(q=>({ id:q.id, title:q.title }))
   }});
 }
+/* 11/2026: lệnh Qua bài / Hát lại tới trễ (mạng chậm, máy chủ giữ lệnh chờ TV) mà TV đã sang bài khác → bỏ, không qua nhầm bài khách đang hát */
+const atOk = c => { if(!c.at || listen || cur < 0 || !queue[cur] || queue[cur].id === c.at) return true; push(); return false; };
 const idOk = c => { if(!c.id || (queue[+c.index] || {}).id === c.id) return true; push(); return false; };   // remote gửi kèm id bài: hàng chờ đã đổi (máy khác vừa thêm/xoá) thì bỏ lệnh và báo lại hàng chờ mới, không xoá nhầm bài
 bc.onmessage = ev => {
   const m = ev.data || {};
@@ -1598,8 +1600,8 @@ bc.onmessage = ev => {
       // on = true/false: muốn phát / muốn dừng; đã đúng sẵn thì chỉ báo lại trạng thái
       if(typeof c.on === 'boolean'){ let pl = false; try{ pl = ready && P().getPlayerState() === 1; }catch(e){} if(c.on === pl){ push(); break; } }
       playPause(); break; }
-    case 'next': next(); break;
-    case 'replay': replay(); break;
+    case 'next': if(!atOk(c)) break; next(); break;
+    case 'replay': if(!atOk(c)) break; replay(); break;
     case 'seek': seekCmd(c); break;
     case 'mute': toggleMute(typeof c.on === 'boolean' ? c.on : undefined); break;
     case 'vol': setVol(+c.value || 0); break;
@@ -1714,14 +1716,18 @@ if(bc.ws){
     else {
       roomNote('');
       const n = (m.remotes || 0) + (m.tablets || 0);
-      connTxt = n ? n + ' máy đang nối' : 'chưa có máy chọn bài'; paintRoomTag(connTxt); push();
+      connTxt = n ? n + ' máy đang nối' : 'chưa có máy chọn bài'; paintRoomTag(connTxt);
+      /* 11/2026: chỉ gửi lại trạng thái khi TV vừa nối (lại) hoặc sang lượt mới. Điện thoại nối / rớt thì máy chủ đã gửi trạng thái đã lưu cho máy đó,
+         không cần TV gửi lại (trước đây mỗi lần một điện thoại 4G chập chờn là TV gửi lại cả hàng chờ cho mọi máy). */
+      const sig = m.session + '|' + m.open;
+      if(roomFresh || sig !== roomSig){ roomFresh = false; roomSig = sig; push(); }
       $('hint').textContent = 'Quét mã QR ở góc trái màn hình bằng điện thoại để chọn bài và gọi lễ tân.';
     }
     hgSet(m);
     paintReady();
   };
   bc.onstatus = s => {
-    if(s === 'offline' || s === 'connecting'){ paintRoomTag('đang nối…'); connTxt = 'đang nối…'; }
+    if(s === 'offline' || s === 'connecting'){ paintRoomTag('đang nối…'); connTxt = 'đang nối…'; roomFresh = true; }
     if(s === 'replaced') roomNote('Màn hình khác đã nhận phòng này');
     if(s === 'rotated'){ roomNote('Phòng này đã gán cho TV khác — chuyển sang màn hình gán phòng…'); paintGuestQr(''); setTimeout(() => { kdBye('gan'); location.replace(location.pathname); }, 2500); }
     if(s === 'expired') roomNote('Mã TV không hợp lệ');
