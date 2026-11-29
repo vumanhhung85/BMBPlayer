@@ -170,14 +170,20 @@
   #toast.show{transform:translate(-50%,0)}
   /* Âm lượng hiện trên TV khi đổi từ remote / quầy / điều khiển TV */
   #volOsd{right:2.2vw; top:50%; transform:translate(16px,-50%); z-index:15; display:flex; flex-direction:column; align-items:center; gap:1.4vh;
-    background:rgba(10,8,22,.82); border:2px solid rgba(192,132,252,.55); border-radius:22px; padding:2.2vh 1.4vw; min-width:clamp(64px,6vw,110px);
-    box-shadow:0 10px 40px rgba(0,0,0,.6)}
+    background:rgba(10,8,22,.82); border:2px solid rgba(192,132,252,.55); border-radius:22px; padding:2.2vh .5vw; box-sizing:border-box; width:clamp(92px,7.6vw,150px);
+    box-shadow:0 10px 40px rgba(0,0,0,.6)}   /* ngang cố định: "100" và "TẮT" không làm khung giãn ra */
   #volOsd.show{transform:translate(0,-50%)}
   #volOsd svg{width:clamp(26px,3vw,48px); height:clamp(26px,3vw,48px); fill:#fff}
   #volOsd .vb{width:clamp(10px,.9vw,16px); height:26vh; background:rgba(255,255,255,.15); border-radius:99px; overflow:hidden; display:flex; align-items:flex-end}
   #volOsd .vb i{display:block; width:100%; background:linear-gradient(0deg,#7c3aed,#FFD21A); border-radius:99px; transition:height .15s}
-  #volOsd b{font-size:clamp(20px,2.6vw,42px); font-weight:800; color:#FFD21A; font-variant-numeric:tabular-nums}
+  #volOsd b{display:block; width:100%; height:1.25em; line-height:1.25em; text-align:center; white-space:nowrap; overflow:hidden; font-size:clamp(18px,2.3vw,36px); font-weight:800; color:#FFD21A; font-variant-numeric:tabular-nums}
+  #volOsd #volIc{display:flex; align-items:center; justify-content:center; width:clamp(34px,4vw,64px); height:clamp(34px,4vw,64px)}   /* icon bật/tắt cùng cỡ → khung không đổi cao */
+  #volOsd #volIc svg{width:100%; height:100%}
+  #volOsd.muted{border-color:rgba(248,113,113,.9)}
   #volOsd.muted b{color:#f87171} #volOsd.muted .vb i{background:#555}
+  /* Dấu hiệu cố định khi TV đang tắt tiếng (khách nhìn là biết đây là tắt tiếng, không phải loa hỏng) */
+  #muteTag{position:absolute; right:2vw; bottom:7vh; z-index:12; display:none; align-items:center; gap:.9vh; padding:.8vh 1.8vh .8vh 1.2vh; border-radius:999px; background:rgba(10,8,22,.86); border:2px solid rgba(248,113,113,.9); color:#fecaca; font-size:clamp(13px,1.5vw,22px); font-weight:800; letter-spacing:.5px; pointer-events:none; box-shadow:0 6px 24px rgba(0,0,0,.55)}
+  #muteTag svg{width:clamp(24px,2.6vw,40px); height:clamp(24px,2.6vw,40px); flex:none}
 
   /* Yêu cầu gọi lễ tân của phòng: đã gửi → lễ tân đã xác nhận → đã phục vụ (khách nhìn TV là biết) */
   #svc{position:absolute; left:1.6vw; top:calc(2vh + var(--gqrS) + 8.2vh); z-index:12; display:flex; flex-direction:column; gap:1vh; width:calc(var(--gqrS) + 1.8vh); pointer-events:none}
@@ -316,6 +322,7 @@
   <div id="listenChip"><b>🎧 NGHE NHẠC</b><span id="listenChipT"></span></div>
   <div class="ov" id="hgMsg"><div class="h"></div><div class="b"></div></div>
   <div class="ov" id="volOsd"><span id="volIc"></span><div class="vb"><i id="volBar"></i></div><b id="volNum">100</b></div>
+  <div id="muteTag"></div>
   <div id="progress"><i id="bar"></i></div>
   <div id="verTag"></div>
 
@@ -1231,7 +1238,7 @@ function toggleMute(on){                    // on = true/false: đặt hẳn (re
 }
 const VIC = {
   on:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16.5 12A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
-  off:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16.6 12l2.4-2.4-1.4-1.4-2.4 2.4-2.4-2.4-1.4 1.4 2.4 2.4-2.4 2.4 1.4 1.4 2.4-2.4 2.4 2.4 1.4-1.4z"/></svg>'
+  off:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z" fill="#fca5a5"/><path d="M15.2 9.4a4 4 0 0 1 0 5.2M17.6 7a7.4 7.4 0 0 1 0 10" fill="none" stroke="#fca5a5" stroke-width="1.8" stroke-linecap="round"/><path d="M4 3.8L20.2 20.2" stroke="#0a0816" stroke-width="4.6" stroke-linecap="round"/><path d="M4 3.8L20.2 20.2" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/></svg>'
 };
 function volOsd(){
   const m = userMuted || vol === 0;
@@ -1239,6 +1246,7 @@ function volOsd(){
   $('volBar').style.height = vol + '%';
   $('volNum').textContent = userMuted ? 'TẮT' : vol;
   $('volOsd').classList.toggle('muted', m);
+  const mt = $('muteTag'); if(m && !mt.firstChild) mt.innerHTML = VIC.off + '<span>ĐÃ TẮT TIẾNG</span>'; mt.style.display = m ? 'flex' : 'none';
   flash('volOsd', 2200);
 }
 function setVol(v){
