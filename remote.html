@@ -2008,7 +2008,7 @@ if(GUEST){
        không xin lại mỗi khi máy khác nối / rớt (tránh cả phòng gửi qua lại hàng chờ khi một điện thoại 4G chập chờn) */
     if(m.open){
       if(m.tv === false){ banner(BANNER.notv); tvVang = true; }
-      else{ if(tvVang || bannerNow === BANNER.notv) banner(''); if(m.you || tvVang) send('hello'); tvVang = false; }
+      else{ banner(''); if(m.you || tvVang) send('hello'); tvVang = false; }   // vào / nối lại phòng xong: luôn xoá dòng báo cũ ("Đang nối vào phòng…", "Mất kết nối…", "TV mạng yếu") và mở lại thanh điều khiển
     } else banner(BANNER[m.reason === 'notopen' ? 'waiting' : 'closed']);
   };
   bc.onstatus = s => { if(bc.tablet && s === 'rotated') return showPair('Máy tính bảng đã được gỡ khỏi phòng (hoặc phòng đã gán máy khác).');
