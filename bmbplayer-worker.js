@@ -3335,6 +3335,10 @@ export class Room extends DurableObject {
       const c = await this.cfg(); if(!c.open) return;
       const p = m.payload || {}; if(!ACTIONS.has(p.action)) return;
       const cid = CMD_TTL[p.action] && CID_RE.test(m.cid || '') ? m.cid : '';
+      /* age = tuổi lệnh do máy gửi tự đo (không phụ thuộc đồng hồ máy): hạn tính từ lúc khách bấm, không phải lúc máy chủ nhận.
+         Lệnh đã quá hạn thì bỏ — kể cả lần gửi lại sát hạn, để lệnh không "sống lại" thêm một vòng hạn mới. */
+      const age = cid ? Math.max(0, Math.min(Number(m.age) || 0, CMD_TTL[p.action])) : 0;
+      if(cid && age >= CMD_TTL[p.action]) return;
       let pend = null;
       if(cid){                                                        // lệnh có mã: đã thấy thì không làm lại (không đếm bài 2 lần, không xin mix 2 lần)
         pend = this.pendGon(await this.ctx.storage.get('pend'), now);
@@ -3378,7 +3382,7 @@ export class Room extends DurableObject {
       }
       pend = this.pendGon(await this.ctx.storage.get('pend'), now);   // đọc lại: lệnh mix có chờ D1, trong lúc đó Room có thể đã xử lý lệnh khác
       if(pend.some(x => x.cid === cid)) return;
-      const e = { cid, m: JSON.stringify({ type: 'cmd', payload: out, cid }), t: now, ttl: CMD_TTL[out.action], f: 0, ok: 0 };
+      const e = { cid, m: JSON.stringify({ type: 'cmd', payload: out, cid }), t: now - age, ttl: CMD_TTL[out.action], f: 0, ok: 0 };
       pend.push(e); if(pend.length > PEND_MAX) pend.splice(0, pend.length - PEND_MAX);
       const song = this.tvSong();
       await this.guiTv([e], now);                                     // vẫn gửi cả khi TV im: mạng TV chậm chứ chưa chết thì TV vẫn nhận

@@ -53,7 +53,9 @@
     const CQ = []; let cqReady = false, cqTimer = null;
     const mkCid = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; let r; try{ r = crypto.getRandomValues(new Uint8Array(12)); }catch(e){ r = Array.from({ length: 12 }, () => Math.floor(Math.random() * 256)); } let o = ''; for(let i = 0; i < 12; i++) o += a[r[i] % 62]; return o; };
     const cqEmit = () => { if(ch.onpend) try{ ch.onpend(CQ.slice()); }catch(e){} };
-    const cqSend = it => { if(!cqReady || !sock || sock.readyState !== 1) return false; try{ sock.send(it.s); it.sent = Date.now(); it.n++; return true; }catch(e){ return false; } };
+    /* age = tuổi lệnh (ms) lúc gửi: máy chủ tính hạn theo đúng tuổi này, lệnh gửi lại sát hạn không bị coi là lệnh mới (không "sống lại") */
+    const cqSend = it => { if(!cqReady || !sock || sock.readyState !== 1) return false; const age = Date.now() - it.at; if(age >= it.ttl) return false;
+      try{ sock.send(JSON.stringify({ type: 'cmd', payload: it.p, cid: it.cid, age })); it.sent = Date.now(); it.n++; return true; }catch(e){ return false; } };
     const cqFlush = () => { let k = 0; for(const it of CQ){ if(k >= 8) break; if(!it.sent || Date.now() - it.sent > 8000){ if(cqSend(it)) k++; } } };   // tối đa 8 lệnh/lượt (máy chủ giới hạn 15 tin/giây)
     function cqTick(){
       const now = Date.now(); let doi = false;
@@ -179,7 +181,7 @@
       const ttl = !isTv && payload && RELY[payload.action];
       if(!ttl){ ch.postMessage({ type: 'cmd', payload }); return ''; }
       if(payload.action === 'play' || payload.action === 'mute' || payload.action === 'karaoke') for(let i = CQ.length - 1; i >= 0; i--) if(CQ[i].p.action === payload.action) CQ.splice(i, 1);
-      const cid = mkCid(), it = { cid, p: payload, ttl, at: Date.now(), sent: 0, n: 0, s: JSON.stringify({ type: 'cmd', payload, cid }) };
+      const cid = mkCid(), it = { cid, p: payload, ttl, at: Date.now(), sent: 0, n: 0 };
       CQ.push(it); if(CQ.length > 40) CQ.shift();
       cqSend(it); cqEmit();
       if(!cqTimer) cqTimer = setInterval(cqTick, 2000);
