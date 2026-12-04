@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
 <title>BMBPlayer — Chọn bài & gọi lễ tân</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -534,6 +534,10 @@
   #paneSearch #searchBox{ transition:transform .22s ease, box-shadow .2s }
   #paneSearch #searchBox.sbHide{ transform:translateY(-110%); pointer-events:none; box-shadow:none }
   body.wide #paneSearch #searchBox{ z-index:25 }
+
+  /* Bàn phím đang mở (giao diện đứng): ẩn thanh điều khiển dưới, thanh "đang phát", thanh giỏ gọi món → ô tìm + danh sách có chỗ, không còn thanh tua nổi trên bàn phím */
+  body.kb:not(.wide) #dock, body.kb:not(.wide) #now, body.kb:not(.wide) #odBar{ display:none !important }
+  body.kb:not(.wide) .list, body.kb:not(.wide) #odPane{ padding-bottom:16px !important }
 </style>
 </head>
 <body>
@@ -1792,6 +1796,14 @@ function markStuck(){
 addEventListener('scroll', markStuck, { passive:true });
 $('paneSearch').addEventListener('scroll', markStuck, { passive:true });
 stickTop();
+/* Bàn phím mở: gõ vào ô chữ → body.kb (ẩn thanh dưới), kéo trang về đầu để ô tìm nằm ngay dưới thanh trên; đóng bàn phím thì trả lại. Chỉ đổi 1 class, không tốn máy. */
+(function(){
+  let t = 0;
+  const isTxt = e => e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && !/^(range|checkbox|radio|button)$/.test(e.type || '');
+  document.addEventListener('focusin', e => { if(!isTxt(e.target)) return; clearTimeout(t); document.body.classList.add('kb');
+    if(e.target.id === 'q' && !document.body.classList.contains('wide')) setTimeout(() => { if(document.activeElement === e.target) scrollTo(0, 0); }, 320); });
+  document.addEventListener('focusout', () => { clearTimeout(t); t = setTimeout(() => { if(!isTxt(document.activeElement)) document.body.classList.remove('kb'); }, 200); });
+})();
 /* Ô tìm tự ẩn khi cuộn xuống, cuộn ngược lên (dù chỉ một chút) hoặc về đầu danh sách thì hiện lại. Chỉ 1 bộ nghe cuộn nhẹ, đổi 1 class, không đo bố cục. */
 (function(){
   const sb = $('searchBox'), pane = $('paneSearch'); let last = 0, acc = 0, hidden = false;
