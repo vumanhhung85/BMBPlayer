@@ -412,8 +412,14 @@ window.addEventListener('pagehide', () => { const o = kdRead(); if(!(o && o.s ==
 })();
 const $ = id => document.getElementById(id);
 const sleepless = () => {};
-let roomName = '';
-function paintRoomTag(extra){ $('roomTag').textContent = 'PHÒNG ' + (roomName || ROOM) + (extra ? ' · ' + extra : ''); }
+let roomName = '', roomAbbr = '';
+/* Viết tắt chi nhánh từ chữ cái đầu mỗi từ (Tây Hòa → TH, Nguyễn Văn Tăng → NVT): nhìn TV là biết đang gán chi nhánh nào */
+function abbrCn(n){
+  const w = String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/^\s*chi\s*nh[a]nh\s+/i, '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+  return w.map(x => x[0]).join('').toUpperCase().slice(0, 4);
+}
+function suffAbbr(){ return roomAbbr ? ' - ' + roomAbbr : ''; }
+function paintRoomTag(extra){ $('roomTag').textContent = 'PHÒNG ' + (roomName || ROOM) + suffAbbr() + (extra ? ' · ' + extra : ''); }
 paintRoomTag();
 if(location.protocol === 'file:') $('fileWarn').style.display = 'block';
 
@@ -523,7 +529,7 @@ function tagPhong(el, side, name){
 let shownQr = '';
 function paintGuestQr(tok, name){
   tok = tok || '';
-  if(name){ $('gqrRoom').textContent = 'Phòng ' + name; tagPhong($('gqrTag'), 'var(--gqrS)', name); }
+  if(name){ $('gqrRoom').textContent = 'Phòng ' + name + suffAbbr(); tagPhong($('gqrTag'), 'var(--gqrS)', name); }
   if(tok === shownQr) return;
   shownQr = tok;
   if(!tok){ $('gqr').style.display = 'none'; document.body.classList.remove('hasqr'); return; }
@@ -1742,13 +1748,14 @@ if(bc.ws){
     if(lastSession !== null && m.session !== lastSession) resetSession();     // phòng đóng/mở lại = phiên hát mới, xoá hàng chờ cũ
     lastSession = m.session; roomOpen = !!m.open; window.__bmbOpen = roomOpen;   /* APK 2.4: chỉ hỏi cập nhật khi phòng đóng */
     if(m.name) roomName = m.name;
+    roomAbbr = abbrCn(m.bname);
     /* mặc định cho tua; chỉ khi admin tắt (Worker báo seek:false) mới không */
     applyCl(m.cl);
     if(m.lib) libSet(m.lib);                                 // thư viện video lưu sẵn của chi nhánh (công tắc + NAS + vé)
     ngheOn = m.nghe !== false; if(listen && !ngheOn) mixStop();     // admin tắt Nghe nhạc giữa chừng: thoát về karaoke
     { const was = seekOn; seekOn = m.seek !== false; nPeers = (m.remotes || 0) + (m.tablets || 0); if(was !== seekOn) setTimeout(push, 0); }
     paintGuestQr(m.open ? m.qr : '', m.name);
-    if(!m.open){ resetSession(); roomNote((roomName ? (/^ph[oò]ng\b/i.test(roomName) ? roomName : 'Phòng ' + roomName) : 'Phòng') + ' chưa mở — chờ nhân viên mở phòng'); paintRoomTag(); connTxt = ''; $('hint').textContent = HINT0; }
+    if(!m.open){ resetSession(); roomNote((roomName ? (/^ph[oò]ng\b/i.test(roomName) ? roomName : 'Phòng ' + roomName) + suffAbbr() : 'Phòng') + ' chưa mở — chờ nhân viên mở phòng'); paintRoomTag(); connTxt = ''; $('hint').textContent = HINT0; }
     else {
       roomNote('');
       const n = (m.remotes || 0) + (m.tablets || 0);
