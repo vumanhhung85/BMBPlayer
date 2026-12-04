@@ -1366,6 +1366,74 @@ public class MainActivity extends Activity {
         return o.toString();
     }
 
+    /** 3.3 — chẩn đoán khi hát: thông tin máy cho tab Kết nối (trang TV gửi kèm dòng "khởi động" và số đo từng bài).
+     *  mf/md = hãng/model · an = bản Android · sdk · wv/wvp = bản và gói WebView · ram/ramf = RAM tổng/trống (MB) · low = máy báo thiếu RAM
+     *  st = bộ nhớ trong còn trống (MB) · th = mức nóng máy (Android 10+: 0 bình thường, 1 nhẹ, 2 vừa, 3 nặng, 4 nghiêm trọng, 5 khẩn, 6 sắp tắt) */
+    private String devInfo() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            o.put("mf", Build.MANUFACTURER); o.put("md", Build.MODEL); o.put("an", Build.VERSION.RELEASE); o.put("sdk", Build.VERSION.SDK_INT);
+            if (Build.VERSION.SDK_INT >= 26) {
+                try { android.content.pm.PackageInfo pi = WebView.getCurrentWebViewPackage(); if (pi != null) { o.put("wv", pi.versionName); o.put("wvp", pi.packageName); } } catch (Throwable ignored) {}
+            }
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (am != null) {
+                try {
+                    android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+                    am.getMemoryInfo(mi);
+                    o.put("ram", mi.totalMem / 1048576L); o.put("ramf", mi.availMem / 1048576L); o.put("low", mi.lowMemory ? 1 : 0);
+                } catch (Throwable ignored) {}
+            }
+            try { android.os.StatFs sf = new android.os.StatFs(getFilesDir().getAbsolutePath()); o.put("st", sf.getAvailableBytes() / 1048576L); } catch (Throwable ignored) {}
+            if (Build.VERSION.SDK_INT >= 29) {
+                try { android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE); if (pm != null) o.put("th", pm.getCurrentThermalStatus()); } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+        return o.toString();
+    }
+
+    /** 3.3 — mạng thật của máy (trình duyệt trong app không đọc được): t = e dây LAN / w wifi / m di động / o khác / n không mạng,
+     *  r = sóng wifi (dBm), ls = tốc độ liên kết wifi (Mb/s), f = tần số wifi (MHz). Không đọc tên wifi (cần quyền vị trí). */
+    @SuppressWarnings("deprecation")
+    private String netInfo() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            String t = "n";
+            if (cm != null) {
+                if (Build.VERSION.SDK_INT >= 23) {
+                    Network nw = cm.getActiveNetwork();
+                    NetworkCapabilities nc = nw == null ? null : cm.getNetworkCapabilities(nw);
+                    if (nc != null) {
+                        if (nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) t = "e";
+                        else if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) t = "w";
+                        else if (nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) t = "m";
+                        else t = "o";
+                    }
+                } else {
+                    NetworkInfo ni = cm.getActiveNetworkInfo();
+                    if (ni != null && ni.isConnected()) {
+                        int ty = ni.getType();
+                        t = ty == ConnectivityManager.TYPE_ETHERNET ? "e" : ty == ConnectivityManager.TYPE_WIFI ? "w" : ty == ConnectivityManager.TYPE_MOBILE ? "m" : "o";
+                    }
+                }
+            }
+            o.put("t", t);
+            if ("w".equals(t)) {
+                try {
+                    android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                    android.net.wifi.WifiInfo wi = wm == null ? null : wm.getConnectionInfo();
+                    if (wi != null) {
+                        int r = wi.getRssi(); if (r > -127 && r < 0) o.put("r", r);
+                        int ls = wi.getLinkSpeed(); if (ls > 0) o.put("ls", ls);
+                        if (Build.VERSION.SDK_INT >= 21) { int f = wi.getFrequency(); if (f > 0) o.put("f", f); }
+                    }
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+        return o.toString();
+    }
+
     private String statsLine() {
         int g = prefs.getInt("n_gone", 0), h = prefs.getInt("n_hang", 0), c = prefs.getInt("n_crash", 0),
             n = prefs.getInt("n_night", 0), k = prefs.getInt("n_cache", 0);
@@ -1412,6 +1480,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String bootInfo() { return MainActivity.this.bootInfo(); }   // 3.2: xem MainActivity.bootInfo
+
+        @JavascriptInterface
+        public String devInfo() { return MainActivity.this.devInfo(); }     // 3.3: máy gì, Android mấy, WebView bản nào, RAM / bộ nhớ trống, nóng máy
+
+        @JavascriptInterface
+        public String netInfo() { return MainActivity.this.netInfo(); }     // 3.3: mạng thật (dây / wifi, sóng, tốc độ liên kết)
 
         @JavascriptInterface
         public int getVolume() { return volPct(); }
