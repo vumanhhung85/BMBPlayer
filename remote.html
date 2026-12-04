@@ -1275,7 +1275,7 @@ async function renderKho(){
       if(!(en ? hotCacheEn : hotCache)){
         box.replaceChildren(hotHead(en, null), el('div', 'hint', 'Đang tải…'));
         let d;
-        try{ d = await kapi('/api/kho/hot?limit=100', null, en); }
+        try{ d = await kapi('/api/kho/hot?limit=200', null, en); }
         catch(e){ if(en){ if(seq === khoSeq) renderKho(); return 0; } throw e; }        // kho Anh lỗi → enOff() đã tắt, vẽ lại bài hot Việt
         feedReset();
         if(en){ hotCacheEn = d.items || []; sugCacheEn = d.suggest || []; }
