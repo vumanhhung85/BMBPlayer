@@ -2361,25 +2361,30 @@ async function adminKnTongQuan(env, body) {
     dongLoat: dongLoat.results, nhaMang: nhaMang.results, mat: matTk, matNguyenNhan: nn, matTop: taiTop.results, dauDuLieu: dauDl ? dauDl.t : null, phat: phatTong, phatTop,
     giu: { tb: KN_GIU_TB, dt: KN_GIU_DT, th: KN_GIU_TH }, now: Date.now() });
 }
-/* ---------- 12/2026: 🩺 Chẩn đoán khi hát (chỉ admin) ----------
-   Gom ở một chỗ những gì cần để bắt lỗi khi khách hát: lệnh của khách có tới TV không, lỗi trang, quầy báo lỗi theo loại, bài hay lỗi,
-   chất lượng phát theo ngày (180 ngày), tỉ lệ bài có vấn đề theo số phòng đang mở cùng lúc, mạng và máy của từng TV. */
+/* ---------- 12/2026: Chẩn đoán khi hát (chỉ admin) — dữ liệu cho các mục sẵn có của tab Kết nối ----------
+   lenh = lệnh của khách có tới TV không · js = lỗi trang · bao = quầy báo lỗi theo loại · bai = bài hay có vấn đề · tai = tỉ lệ bài có vấn đề theo số phòng đang mở
+   ngay = chất lượng phát theo ngày (180 ngày) · tv = mạng thật và máy của từng TV. Mỗi mục của quầy chỉ xin phần mình cần (phan), có thể lọc 1 phòng (phong). */
+const KN_CD_PHAN = ['lenh', 'js', 'bao', 'bai', 'tai', 'ngay', 'tv'];
 async function adminKnChanDoan(env, body) {
   const [q, loi] = await knPhien(env, body);
   if (loi) return loi;
-  const [w, b] = knCn(q, 'cn'), dai = +body.dai === 180 ? 180 : +body.dai === 90 ? 90 : 30, tuDai = ngayKinhDoanh(Date.now() - dai * 86400000);
+  const phan = new Set(Array.isArray(body.phan) ? body.phan.filter(x => KN_CD_PHAN.includes(x)) : KN_CD_PHAN), co = k => phan.has(k);
+  const phong = s(body.phong, 40);
+  let [w, b] = knCn(q, 'cn'); if (phong) { w += ' AND phong_id = ?'; b = b.concat([phong]); }
+  const dai = +body.dai === 180 ? 180 : +body.dai === 90 ? 90 : +body.dai === 7 ? 7 : 30, tuDai = ngayKinhDoanh(Date.now() - dai * 86400000);
   const pj = x => { try { return JSON.parse(x || '{}') || {}; } catch (e) { return {}; } };
+  const RONG = Promise.resolve({ results: [] }), Q = (bat, sql, ...v) => bat ? env.DB.prepare(sql).bind(...v).all() : RONG;
   const [lenhR, jsR, lagR, phatR, moR, ngayR, phongR, kdR, ten] = await Promise.all([
-    env.DB.prepare(`SELECT cn, phong_id, phong, role, dg FROM kn_sk WHERE ev = 'lenh' AND t >= ?${w} ORDER BY t DESC LIMIT 20000`).bind(q.tu, ...b).all(),
-    env.DB.prepare(`SELECT t, cn, phong, role, ua, dg FROM kn_sk WHERE ev = 'jsloi' AND t >= ?${w} ORDER BY t DESC LIMIT 3000`).bind(q.tu, ...b).all(),
-    env.DB.prepare(`SELECT t, cn, phong_id, phong, dg FROM kn_sk WHERE ev = 'lag' AND t >= ?${w} ORDER BY t DESC LIMIT 500`).bind(q.tu, ...b).all(),
-    env.DB.prepare(`SELECT t, cn, phong_id, phong, dg FROM kn_sk WHERE ev = 'phat' AND t >= ?${w} ORDER BY t DESC LIMIT 20000`).bind(q.tu, ...b).all(),
-    env.DB.prepare(`SELECT t, cn, phong_id, ev FROM kn_sk WHERE ev IN ('mo', 'dong') AND t >= ?${w} ORDER BY t LIMIT 50000`).bind(q.tu - 2 * 86400000, ...b).all(),
-    env.DB.prepare(`SELECT ngay, SUM(n) AS n, SUM(bao) AS bao, SUM(xau) AS xau, SUM(bn) AS bn, SUM(bms) AS bms, SUM(st) AS st, SUM(stn) AS stn, SUM(err) AS err, SUM(fb) AS fb,
-      SUM(mu) AS mu, SUM(lk) AS lk, SUM(q7) AS q7, SUM(q10) AS q10, SUM(qt) AS qt FROM kn_phat_ngay WHERE ngay >= ?${w} GROUP BY ngay ORDER BY ngay`).bind(tuDai, ...b).all(),
-    env.DB.prepare(`SELECT cn, phong_id, MAX(phong) AS phong, SUM(n) AS n, SUM(bao) AS bao, SUM(xau) AS xau, SUM(bn) AS bn, SUM(bms) AS bms, SUM(st) AS st, SUM(stn) AS stn,
-      SUM(err) AS err, SUM(lk) AS lk, SUM(q10) AS q10, SUM(q7) AS q7, SUM(qt) AS qt FROM kn_phat_ngay WHERE ngay >= ?${w} GROUP BY phong_id ORDER BY SUM(xau) DESC LIMIT 60`).bind(q.tuNgay, ...b).all(),
-    env.DB.prepare(`SELECT t, cn, phong_id, phong, ua, dg FROM kn_sk WHERE ev = 'kd' AND t >= ?${w} ORDER BY t DESC LIMIT 2000`).bind(Date.now() - 30 * 86400000, ...b).all(),
+    Q(co('lenh'), `SELECT cn, phong_id, phong, role, dg FROM kn_sk WHERE ev = 'lenh' AND t >= ?${w} ORDER BY t DESC LIMIT 20000`, q.tu, ...b),
+    Q(co('js'), `SELECT t, cn, phong, role, ua, dg FROM kn_sk WHERE ev = 'jsloi' AND t >= ?${w} ORDER BY t DESC LIMIT 3000`, q.tu, ...b),
+    Q(co('bao'), `SELECT t, cn, phong_id, phong, dg FROM kn_sk WHERE ev = 'lag' AND t >= ?${w} ORDER BY t DESC LIMIT 500`, q.tu, ...b),
+    Q(co('bai') || co('tai') || co('tv'), `SELECT t, cn, phong_id, phong, dg FROM kn_sk WHERE ev = 'phat' AND t >= ?${w} ORDER BY t DESC LIMIT 20000`, q.tu, ...b),
+    Q(co('tai') && !phong, `SELECT t, cn, phong_id, ev FROM kn_sk WHERE ev IN ('mo', 'dong') AND t >= ?${w} ORDER BY t LIMIT 50000`, q.tu - 2 * 86400000, ...b),
+    Q(co('ngay'), `SELECT ngay, SUM(n) AS n, SUM(bao) AS bao, SUM(xau) AS xau, SUM(bn) AS bn, SUM(bms) AS bms, SUM(st) AS st, SUM(stn) AS stn, SUM(err) AS err, SUM(fb) AS fb,
+      SUM(mu) AS mu, SUM(lk) AS lk, SUM(q7) AS q7, SUM(q10) AS q10, SUM(qt) AS qt FROM kn_phat_ngay WHERE ngay >= ?${w} GROUP BY ngay ORDER BY ngay`, tuDai, ...b),
+    Q(co('ngay'), `SELECT cn, phong_id, MAX(phong) AS phong, SUM(n) AS n, SUM(bao) AS bao, SUM(xau) AS xau, SUM(bn) AS bn, SUM(bms) AS bms, SUM(st) AS st, SUM(stn) AS stn,
+      SUM(err) AS err, SUM(lk) AS lk, SUM(q10) AS q10, SUM(q7) AS q7, SUM(qt) AS qt FROM kn_phat_ngay WHERE ngay >= ?${w} GROUP BY phong_id ORDER BY SUM(xau) DESC LIMIT 60`, tuDai, ...b),
+    Q(co('tv'), `SELECT t, cn, phong_id, phong, ua, dg FROM kn_sk WHERE ev = 'kd' AND t >= ?${w} ORDER BY t DESC LIMIT 2000`, Date.now() - 30 * 86400000, ...b),
     knTenCn(env)
   ]);
   /* 1. Lệnh của khách: tổng theo loại máy + phòng có nhiều lệnh mất / chậm nhất */
@@ -2394,8 +2399,8 @@ async function adminKnChanDoan(env, body) {
   }
   const gon = o => { if (!o) return null; const a = o.p90.sort((x, y) => x - y); return { n: o.n, ok: o.ok, re: o.re, ex: o.ex, la: o.ok ? Math.round(o.ls / o.ok) : null, lx: o.lx || null,
     p90: a.length ? a[Math.floor(a.length / 2)] : null, exa: o.exa, bc: o.bc }; };
-  const lenhTop = Object.values(lenhPh).map(x => Object.assign({ cn: x.cn, phong_id: x.phong_id, phong: x.phong }, gon(x)))
-    .filter(x => x.ex > 0 || (x.la || 0) > 3000 || x.re > 0).sort((a, c) => c.ex - a.ex || (c.la || 0) - (a.la || 0)).slice(0, 15);
+  const lenhPhong = Object.values(lenhPh).map(x => Object.assign({ cn: x.cn, phong_id: x.phong_id, phong: x.phong }, gon(x)));
+  const lenhTop = lenhPhong.filter(x => x.ex > 0 || (x.la || 0) > 3000 || x.re > 0).sort((a, c) => c.ex - a.ex || (c.la || 0) - (a.la || 0)).slice(0, 15);
   /* 2. Lỗi trang: gộp theo câu lỗi + file */
   const jsG = {};
   for (const r of jsR.results || []) {
@@ -2411,7 +2416,9 @@ async function adminKnChanDoan(env, body) {
     .sort((a, c) => c.may - a.may || c.cuoi - a.cuoi).slice(0, 40);
   /* 3. Quầy báo lỗi theo loại */
   const baoLoai = {}, baoDs = [];
-  for (const r of lagR.results || []) { const g = pj(r.dg), l = g.loai || 'lag'; baoLoai[l] = (baoLoai[l] || 0) + 1; if (baoDs.length < 60) baoDs.push({ t: r.t, cn: r.cn, phong_id: r.phong_id, phong: r.phong, loai: l, by: g.by, gc: g.gc, tv: g.tv }); }
+  const baoPhong = {};
+  for (const r of lagR.results || []) { const g = pj(r.dg), l = g.loai || 'lag'; baoLoai[l] = (baoLoai[l] || 0) + 1; if (baoDs.length < 60) baoDs.push({ t: r.t, cn: r.cn, phong_id: r.phong_id, phong: r.phong, loai: l, by: g.by, gc: g.gc, tv: g.tv });
+    const bp = baoPhong[r.phong_id] = baoPhong[r.phong_id] || { n: 0, cuoi: 0, loai: '' }; bp.n++; if (r.t > bp.cuoi) { bp.cuoi = r.t; bp.loai = l; } }
   /* 4. Bài hay lỗi (theo mã video) + 5. tỉ lệ bài có vấn đề theo số phòng đang mở cùng lúc ở chi nhánh */
   const bai = {}, phatRows = phatR.results || [];
   for (const r of phatRows) {
@@ -2460,8 +2467,8 @@ async function adminKnChanDoan(env, body) {
     const g = pj(r.dg);
     o.may = { mf: g.mf, md: g.md, an: g.an, sdk: g.sdk, wv: g.wv, ram: g.ram, st: g.st, th: g.th, t: r.t }; o.ua = r.ua || "";
   }
-  return ok({ ngay: q.ngay, cn: q.cn, ten, dai, lenh: { remote: gon(lenh.remote), tablet: gon(lenh.tablet) }, lenhTop, jsloi, jsDong: (jsR.results || []).length,
-    baoLoai, baoDs, baiLoi, tai, theoNgay: ngayR.results, theoPhong: phongR.results,
+  return ok({ ngay: q.ngay, cn: q.cn, phong, phan: [...phan], ten, dai, lenh: { remote: gon(lenh.remote), tablet: gon(lenh.tablet) }, lenhTop, lenhPhong: body.moiPhong ? lenhPhong : undefined, jsloi, jsDong: (jsR.results || []).length,
+    baoLoai, baoDs, baoPhong, baiLoi: co('bai') ? baiLoi : undefined, tai, theoNgay: co('ngay') ? ngayR.results : undefined, theoPhong: co('ngay') ? phongR.results : undefined,
     tv: Object.values(tv).sort((a, c) => String(a.cn).localeCompare(String(c.cn)) || String(a.phong).localeCompare(String(c.phong), 'vi', { numeric: true })), now: Date.now() });
 }
 async function adminKnNhatKy(env, body) {
