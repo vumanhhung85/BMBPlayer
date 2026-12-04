@@ -396,6 +396,7 @@ async function handleApi(request, env, ctx) {
         case 'quay.phong':               res = await quayPhong(env, body, ctx); break;
         case 'quay.hg':                  res = await quayHg(env, body); break;
         case 'quay.baoLag':              res = await quayBaoLag(env, body); break;
+        case 'quay.loiTrang':            res = await quayLoiTrang(env, body); break;
         case 'quay.hgSet':               res = await quayHgSet(env, body); break;
         case 'quay.tv':                  res = await quayTv(env, body); break;
         case 'quay.nhatKy':              res = await quayNhatKy(env, body); break;
@@ -405,6 +406,7 @@ async function handleApi(request, env, ctx) {
         case 'admin.knIpLs':             res = await adminKnIpLs(env, body); break;
         case 'admin.knMay':              res = await adminKnMay(env, body); break;
         case 'admin.knCl':               res = await adminKnCl(env, body); break;
+        case 'admin.knChanDoan':         res = await adminKnChanDoan(env, body); break;
         case 'admin.baiChon':            res = await adminBaiChon(env, body); break;
         case 'admin.knXuHuong':          res = await adminKnXuHuong(env, body); break;
         case 'admin.knCanhBao':          res = await adminKnCanhBao(env, body); break;
@@ -1395,8 +1397,21 @@ async function quayBaoLag(env, body) {
   if (loi) return loi;
   const [p, loi2] = await phongCuaChiNhanh(env, ss, s(body.roomId, 60));
   if (loi2) return loi2;
-  const r = await call(roomStub(env, p.id), '/lag', { id: p.id, by: ss.u });
+  const loai = BAO_LOI.includes(body.loai) ? body.loai : 'lag', ghiChu = String(body.ghiChu || '').replace(/[<>&"]/g, '').slice(0, 80);
+  const r = await call(roomStub(env, p.id), '/lag', { id: p.id, by: ss.u, loai, ghiChu });
   return ok({ tv: r.tv || 0, lap: r.lap ? 1 : 0 });
+}
+/* 12/2026: loại lỗi nhân viên quầy chọn khi bấm "Báo lỗi" (nút cũ "Báo lag" = loại 'lag'). Sau này mở cho máy tính bảng phòng thì thêm công tắc, không đổi danh sách. */
+const BAO_LOI = ['lag', 'tieng', 'lech', 'den', 'dung', 'sai', 'kara', 'khac'];
+// quay.loiTrang {l:[…]} — 12/2026: trang quầy tự báo lỗi JavaScript (xem quay.html, bắt lỗi trang). Mỗi phiên tối đa 1 lần / 30 giây.
+async function quayLoiTrang(env, body) {
+  const [ss, loi] = await canPhien(env, body);
+  if (loi) return loi;
+  const l = jeLoc(body.l); if (!l.length || !env.DB) return ok({});
+  await knBang(env);
+  await env.DB.prepare(`INSERT INTO kn_sk (t, cn, phong_id, phong, ev, role, ip, ua, dg) VALUES (?,?,?,?,?,?,?,?,?)`)
+    .bind(Date.now(), ss.b || '', '', '', 'jsloi', 'quay', '', uaGon(String(body.ua || '').slice(0, 300)) || null, JSON.stringify({ pg: 'quay', by: String(ss.u || '').replace(/[^\w.@-]/g, '').slice(0, 40) || undefined, l })).run();
+  return ok({});
 }
 // quay.hg {roomId, min | add} — nhân viên đặt / thêm / tắt nhắc giờ cho phòng đang mở (min = 0 → tắt; tính từ bây giờ)
 async function quayHg(env, body) {
@@ -2187,7 +2202,15 @@ async function knBang(env) {
     // Đếm lượt chọn bài (KHÔNG bao giờ dọn): mỗi dòng = 1 bản video (id) / 1 chi nhánh / 1 ngày kinh doanh. Dùng để chọn ra top bài hay được hát nhất.
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS bai_chon (ngay TEXT NOT NULL, cn TEXT NOT NULL DEFAULT '', id TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, ten TEXT,
       PRIMARY KEY (ngay, cn, id))`),
-    env.DB.prepare('CREATE INDEX IF NOT EXISTS bai_chon_id ON bai_chon (id)')
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS bai_chon_id ON bai_chon (id)'),
+    /* 12/2026: chất lượng phát theo ngày × TV (cộng dồn từ tin 'pq'), giữ 180 ngày như kn_ngay → xem TV nào xấu dần mà không phụ thuộc 30 ngày chi tiết.
+       n = số bài (cả bài êm chỉ đếm), bao = số bài có báo riêng, xau = bài có vấn đề, bn/bms = đứng hình, st/stn = tổng / số lần đo thời gian mở bài,
+       err = lỗi trình phát, fb = phải đổi nguồn, mu = ms tắt tiếng, lk = ms trình duyệt chặn tiếng / chờ chạm, q7/q10/qt = bài 720p / 1080p+ / dưới 720p */
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS kn_phat_ngay (ngay TEXT NOT NULL, cn TEXT NOT NULL DEFAULT '', phong_id TEXT NOT NULL, phong TEXT NOT NULL DEFAULT '',
+      n INTEGER NOT NULL DEFAULT 0, bao INTEGER NOT NULL DEFAULT 0, xau INTEGER NOT NULL DEFAULT 0, bn INTEGER NOT NULL DEFAULT 0, bms INTEGER NOT NULL DEFAULT 0,
+      st INTEGER NOT NULL DEFAULT 0, stn INTEGER NOT NULL DEFAULT 0, err INTEGER NOT NULL DEFAULT 0, fb INTEGER NOT NULL DEFAULT 0, mu INTEGER NOT NULL DEFAULT 0,
+      lk INTEGER NOT NULL DEFAULT 0, q7 INTEGER NOT NULL DEFAULT 0, q10 INTEGER NOT NULL DEFAULT 0, qt INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (ngay, phong_id))`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS kn_phat_ngay_cn ON kn_phat_ngay (cn, ngay)')
   ]);
   await env.DB.prepare('ALTER TABLE kn_sk ADD COLUMN dg TEXT').run().catch(() => {});      // bảng tạo từ bản đầu chưa có cột dg (báo cáo từ phía máy)
   knSan = true;
@@ -2217,9 +2240,10 @@ async function knGhi(env, c, e) {
   if (!env.DB) return;
   await knBang(env);
   const ngay = ngayKinhDoanh(e.t), cn = c.branch || '', pid = c.rid || '', ph = c.name || '';
-  if (e.ev === 'tai' || e.ev === 'phat' || e.ev === 'lag' || e.ev === 'lagtv' || e.ev === 'kd') {                 // báo cáo từ phía máy (nối lại / chất lượng phát 1 bài): chỉ lưu chi tiết, không cộng vào số đếm
+  if (e.ev === 'tai' || e.ev === 'phat' || e.ev === 'lag' || e.ev === 'lagtv' || e.ev === 'kd' || e.ev === 'lenh' || e.ev === 'jsloi') {                 // báo cáo từ phía máy (nối lại / chất lượng phát 1 bài): chỉ lưu chi tiết, không cộng vào số đếm
     await env.DB.prepare(`INSERT INTO kn_sk (t, cn, phong_id, phong, ev, role, ip, isp, dev, ua, dg) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(e.t, cn, pid, ph, e.ev, e.role || '', String(e.ip || ''), e.isp || null, e.dev || null, e.ua || null, JSON.stringify(e.dg || {})).run();
+    if (e.ev === 'phat' && pid) await knPhatNgay(env, ngay, cn, pid, ph, e.dg || {}).catch(err => console.error('knPhatNgay', err));   // 12/2026: tổng hợp chất lượng phát theo ngày (giữ 180 ngày)
     return;
   }
   const role = e.role || 'phong', rot = knRot(e) ? 1 : 0, ip = String(e.ip || '');
@@ -2276,6 +2300,7 @@ async function knDon(env) {
     env.DB.prepare(`DELETE FROM kn_sk WHERE id IN (SELECT id FROM kn_sk WHERE t < ? AND role = 'remote' LIMIT 20000)`).bind(now - KN_GIU_DT * 86400000),
     env.DB.prepare('DELETE FROM kn_ngay WHERE ngay < ?').bind(ngTH),
     env.DB.prepare('DELETE FROM kn_ip_ngay WHERE ngay < ?').bind(ngTH),
+    env.DB.prepare('DELETE FROM kn_phat_ngay WHERE ngay < ?').bind(ngTH),
     env.DB.prepare('DELETE FROM kn_ip WHERE cuoi < ?').bind(now - KN_GIU_TH * 86400000)
   ]);
 }
@@ -2336,6 +2361,109 @@ async function adminKnTongQuan(env, body) {
     dongLoat: dongLoat.results, nhaMang: nhaMang.results, mat: matTk, matNguyenNhan: nn, matTop: taiTop.results, dauDuLieu: dauDl ? dauDl.t : null, phat: phatTong, phatTop,
     giu: { tb: KN_GIU_TB, dt: KN_GIU_DT, th: KN_GIU_TH }, now: Date.now() });
 }
+/* ---------- 12/2026: 🩺 Chẩn đoán khi hát (chỉ admin) ----------
+   Gom ở một chỗ những gì cần để bắt lỗi khi khách hát: lệnh của khách có tới TV không, lỗi trang, quầy báo lỗi theo loại, bài hay lỗi,
+   chất lượng phát theo ngày (180 ngày), tỉ lệ bài có vấn đề theo số phòng đang mở cùng lúc, mạng và máy của từng TV. */
+async function adminKnChanDoan(env, body) {
+  const [q, loi] = await knPhien(env, body);
+  if (loi) return loi;
+  const [w, b] = knCn(q, 'cn'), dai = +body.dai === 180 ? 180 : +body.dai === 90 ? 90 : 30, tuDai = ngayKinhDoanh(Date.now() - dai * 86400000);
+  const pj = x => { try { return JSON.parse(x || '{}') || {}; } catch (e) { return {}; } };
+  const [lenhR, jsR, lagR, phatR, moR, ngayR, phongR, kdR, ten] = await Promise.all([
+    env.DB.prepare(`SELECT cn, phong_id, phong, role, dg FROM kn_sk WHERE ev = 'lenh' AND t >= ?${w} ORDER BY t DESC LIMIT 20000`).bind(q.tu, ...b).all(),
+    env.DB.prepare(`SELECT t, cn, phong, role, ua, dg FROM kn_sk WHERE ev = 'jsloi' AND t >= ?${w} ORDER BY t DESC LIMIT 3000`).bind(q.tu, ...b).all(),
+    env.DB.prepare(`SELECT t, cn, phong_id, phong, dg FROM kn_sk WHERE ev = 'lag' AND t >= ?${w} ORDER BY t DESC LIMIT 500`).bind(q.tu, ...b).all(),
+    env.DB.prepare(`SELECT t, cn, phong_id, phong, dg FROM kn_sk WHERE ev = 'phat' AND t >= ?${w} ORDER BY t DESC LIMIT 20000`).bind(q.tu, ...b).all(),
+    env.DB.prepare(`SELECT t, cn, phong_id, ev FROM kn_sk WHERE ev IN ('mo', 'dong') AND t >= ?${w} ORDER BY t LIMIT 50000`).bind(q.tu - 2 * 86400000, ...b).all(),
+    env.DB.prepare(`SELECT ngay, SUM(n) AS n, SUM(bao) AS bao, SUM(xau) AS xau, SUM(bn) AS bn, SUM(bms) AS bms, SUM(st) AS st, SUM(stn) AS stn, SUM(err) AS err, SUM(fb) AS fb,
+      SUM(mu) AS mu, SUM(lk) AS lk, SUM(q7) AS q7, SUM(q10) AS q10, SUM(qt) AS qt FROM kn_phat_ngay WHERE ngay >= ?${w} GROUP BY ngay ORDER BY ngay`).bind(tuDai, ...b).all(),
+    env.DB.prepare(`SELECT cn, phong_id, MAX(phong) AS phong, SUM(n) AS n, SUM(bao) AS bao, SUM(xau) AS xau, SUM(bn) AS bn, SUM(bms) AS bms, SUM(st) AS st, SUM(stn) AS stn,
+      SUM(err) AS err, SUM(lk) AS lk, SUM(q10) AS q10, SUM(q7) AS q7, SUM(qt) AS qt FROM kn_phat_ngay WHERE ngay >= ?${w} GROUP BY phong_id ORDER BY SUM(xau) DESC LIMIT 60`).bind(q.tuNgay, ...b).all(),
+    env.DB.prepare(`SELECT t, cn, phong_id, phong, ua, dg FROM kn_sk WHERE ev = 'kd' AND t >= ?${w} ORDER BY t DESC LIMIT 2000`).bind(Date.now() - 30 * 86400000, ...b).all(),
+    knTenCn(env)
+  ]);
+  /* 1. Lệnh của khách: tổng theo loại máy + phòng có nhiều lệnh mất / chậm nhất */
+  const lenh = { remote: null, tablet: null }, lenhPh = {};
+  const cong = (o, g) => { o.n += g.n || 0; o.ok += g.ok || 0; o.re += g.re || 0; o.ex += g.ex || 0; if (g.la != null && g.ok) { o.ls += g.la * g.ok; } if ((g.lx || 0) > o.lx) o.lx = g.lx;
+    if (g.p90 != null) o.p90.push(g.p90); if (g.exa) for (const k of Object.keys(g.exa)) o.exa[k] = (o.exa[k] || 0) + (+g.exa[k] || 0); o.bc++; };
+  const moi = () => ({ n: 0, ok: 0, re: 0, ex: 0, ls: 0, lx: 0, p90: [], exa: {}, bc: 0 });
+  for (const r of lenhR.results || []) {
+    const g = pj(r.dg), k = r.role === 'tablet' ? 'tablet' : 'remote';
+    cong(lenh[k] = lenh[k] || moi(), g);
+    const ph = lenhPh[r.phong_id] = lenhPh[r.phong_id] || Object.assign(moi(), { cn: r.cn, phong_id: r.phong_id, phong: r.phong }); cong(ph, g);
+  }
+  const gon = o => { if (!o) return null; const a = o.p90.sort((x, y) => x - y); return { n: o.n, ok: o.ok, re: o.re, ex: o.ex, la: o.ok ? Math.round(o.ls / o.ok) : null, lx: o.lx || null,
+    p90: a.length ? a[Math.floor(a.length / 2)] : null, exa: o.exa, bc: o.bc }; };
+  const lenhTop = Object.values(lenhPh).map(x => Object.assign({ cn: x.cn, phong_id: x.phong_id, phong: x.phong }, gon(x)))
+    .filter(x => x.ex > 0 || (x.la || 0) > 3000 || x.re > 0).sort((a, c) => c.ex - a.ex || (c.la || 0) - (a.la || 0)).slice(0, 15);
+  /* 2. Lỗi trang: gộp theo câu lỗi + file */
+  const jsG = {};
+  for (const r of jsR.results || []) {
+    const g = pj(r.dg);
+    for (const e of g.l || []) {
+      const k = (e.k || 'e') + '|' + (e.m || '') + '|' + (e.s || '') + '|' + (e.ln || '');
+      const o = jsG[k] = jsG[k] || { k: e.k, m: e.m, s: e.s, ln: e.ln, n: 0, may: 0, cuoi: 0, vai: {}, pg: {}, cn: {}, ua: '' };
+      o.n += e.n || 1; o.may++; if (r.t > o.cuoi) { o.cuoi = r.t; o.ua = r.ua || o.ua; }
+      o.vai[r.role || '?'] = 1; if (g.pg) o.pg[g.pg] = 1; if (r.cn) o.cn[r.cn] = 1;
+    }
+  }
+  const jsloi = Object.values(jsG).map(o => Object.assign(o, { vai: Object.keys(o.vai), pg: Object.keys(o.pg), cn: Object.keys(o.cn) }))
+    .sort((a, c) => c.may - a.may || c.cuoi - a.cuoi).slice(0, 40);
+  /* 3. Quầy báo lỗi theo loại */
+  const baoLoai = {}, baoDs = [];
+  for (const r of lagR.results || []) { const g = pj(r.dg), l = g.loai || 'lag'; baoLoai[l] = (baoLoai[l] || 0) + 1; if (baoDs.length < 60) baoDs.push({ t: r.t, cn: r.cn, phong_id: r.phong_id, phong: r.phong, loai: l, by: g.by, gc: g.gc, tv: g.tv }); }
+  /* 4. Bài hay lỗi (theo mã video) + 5. tỉ lệ bài có vấn đề theo số phòng đang mở cùng lúc ở chi nhánh */
+  const bai = {}, phatRows = phatR.results || [];
+  for (const r of phatRows) {
+    const g = pj(r.dg); r.g = g; if (!g.id) continue;
+    const xau = knPhatXau(g) || g.err || g.fb;
+    if (!xau) continue;
+    const o = bai[g.id] = bai[g.id] || { id: g.id, n: 0, err: {}, fb: 0, bn: 0, bms: 0, cham: 0, phong: {}, cuoi: 0 };
+    o.n++; if (g.err) o.err[g.err] = (o.err[g.err] || 0) + 1; if (g.fb) o.fb++; o.bn += g.bn || 0; o.bms += g.bms || 0; if ((g.st || 0) > 6000) o.cham++;
+    o.phong[r.phong_id] = 1; if (r.t > o.cuoi) o.cuoi = r.t;
+  }
+  const baiLoi = Object.values(bai).map(o => Object.assign(o, { soPhong: Object.keys(o.phong).length, phong: undefined }))
+    .sort((a, c) => c.soPhong - a.soPhong || c.n - a.n).slice(0, 40);
+  if (baiLoi.length) {
+    const ids = baiLoi.map(x => x.id), tm = {};
+    const rs = await env.DB.prepare(`SELECT id, MAX(ten) AS ten FROM bai_chon WHERE id IN (${ids.map(() => '?').join(',')}) GROUP BY id`).bind(...ids).all().catch(() => ({ results: [] }));
+    for (const r of rs.results || []) tm[r.id] = r.ten;
+    for (const x of baiLoi) x.ten = tm[x.id] || '';
+  }
+  // số phòng đang mở ở chi nhánh tại thời điểm t (dựng lại từ sự kiện mở / đóng phòng)
+  const mo = {}; for (const r of moR.results || []) (mo[r.cn] = mo[r.cn] || []).push(r);
+  const tai = {}, bucket = k => k <= 2 ? '1–2' : k <= 5 ? '3–5' : k <= 10 ? '6–10' : '>10';
+  for (const cn of Object.keys(mo)) {
+    const evs = mo[cn], rows = phatRows.filter(r => r.cn === cn).sort((a, c) => a.t - c.t), dang = new Set(); let i = 0;
+    for (const r of rows) {
+      while (i < evs.length && evs[i].t <= r.t) { if (evs[i].ev === 'mo') dang.add(evs[i].phong_id); else dang.delete(evs[i].phong_id); i++; }
+      const k = bucket(Math.max(1, dang.size)), o = tai[k] = tai[k] || { bai: 0, xau: 0, bn: 0 };
+      o.bai += 1 + (r.g.sk || 0); if (knPhatXau(r.g)) o.xau++; o.bn += r.g.bn || 0;
+    }
+  }
+  /* 6. Mạng và máy từng TV: bản ghi phát mới nhất có mạng thật / lệch giờ / thử YouTube + dòng khởi động mới nhất có thông tin máy */
+  const tv = {};
+  for (const r of phatRows) {
+    const o = tv[r.phong_id] = tv[r.phong_id] || { cn: r.cn, phong_id: r.phong_id, phong: r.phong, t: r.t };
+    const g = r.g;
+    if (!o.nt && g.nt) { o.nt = g.nt; o.ntT = r.t; }
+    if (o.lech == null && g.lech != null) o.lech = g.lech;
+    if (o.ytm == null && g.ytm != null) { o.ytm = g.ytm; o.ytx = g.ytx; }
+    o.ytf = (o.ytf || 0) + (g.ytf || 0);
+    if (o.rf == null && g.rf != null) o.rf = g.rf;
+    if (o.th == null && g.th != null) o.th = g.th;
+    if (o.mem == null && g.mem) o.mem = g.mem;
+  }
+  for (const r of kdR.results || []) {
+    const o = tv[r.phong_id] = tv[r.phong_id] || { cn: r.cn, phong_id: r.phong_id, phong: r.phong, t: r.t };
+    if (o.may) continue;
+    const g = pj(r.dg);
+    o.may = { mf: g.mf, md: g.md, an: g.an, sdk: g.sdk, wv: g.wv, ram: g.ram, st: g.st, th: g.th, t: r.t }; o.ua = r.ua || "";
+  }
+  return ok({ ngay: q.ngay, cn: q.cn, ten, dai, lenh: { remote: gon(lenh.remote), tablet: gon(lenh.tablet) }, lenhTop, jsloi, jsDong: (jsR.results || []).length,
+    baoLoai, baoDs, baiLoi, tai, theoNgay: ngayR.results, theoPhong: phongR.results,
+    tv: Object.values(tv).sort((a, c) => String(a.cn).localeCompare(String(c.cn)) || String(a.phong).localeCompare(String(c.phong), 'vi', { numeric: true })), now: Date.now() });
+}
 async function adminKnNhatKy(env, body) {
   const [q, loi] = await knPhien(env, body);
   if (loi) return loi;
@@ -2343,11 +2471,11 @@ async function adminKnNhatKy(env, body) {
   if (q.cn) { sql += ' AND cn = ?'; b.push(q.cn); }
   const pid = s(body.phong, 40), role = s(body.role, 10), ev = s(body.ev, 10), ip = s(body.ip, 64), truoc = +body.truoc || 0, quanh = +body.quanh || 0;
   if (pid) { sql += ' AND phong_id = ?'; b.push(pid); }
-  if (['tv', 'tablet', 'remote'].includes(role)) { sql += ' AND role = ?'; b.push(role); }
+  if (['tv', 'tablet', 'remote', 'quay'].includes(role)) { sql += ' AND role = ?'; b.push(role); }
   if (ev === 'rot') sql += ` AND (ev = 'dut' OR (ev = 'cat' AND code = 4007))`;
-  else if (['noi', 'dut', 'cat', 'tuchoi', 'mo', 'dong', 'loi', 'xoa', 'tai', 'phat', 'hg', 'kd'].includes(ev)) { sql += ' AND ev = ?'; b.push(ev); }
+  else if (['noi', 'dut', 'cat', 'tuchoi', 'mo', 'dong', 'loi', 'xoa', 'tai', 'phat', 'hg', 'kd', 'lenh', 'jsloi'].includes(ev)) { sql += ' AND ev = ?'; b.push(ev); }
   else if (ev === 'lag') sql += ` AND ev IN ('lag', 'lagtv')`;         // nhân viên báo lag + số đo TV gửi ngay lúc đó
-  else sql += ` AND ev <> 'phat'`;                                  // báo cáo từng bài hát nhiều → chỉ hiện khi lọc "Phát nhạc trên TV"
+  else sql += ` AND ev NOT IN ('phat', 'lenh')`;                    // báo cáo từng bài hát / số đo lệnh nhiều → chỉ hiện khi lọc riêng
   if (ip) { sql += ' AND ip = ?'; b.push(ip); }
   if (quanh) { sql += ' AND t BETWEEN ? AND ?'; b.push(quanh - 120000, quanh + 120000); }     // ±2 phút quanh 1 sự cố
   if (truoc) { sql += ' AND t < ?'; b.push(truoc); }
@@ -2384,6 +2512,17 @@ const knPhatXau = g => (g.bn || 0) > 0 || (g.st || 0) > 6000 || (g.ltms || 0) > 
 /* Lọc các số đo thêm của tin 'pq' / 'lags' từ TV (11/2026): bs mốc đứng hình [[giây từ lúc mở bài, độ dài ×0,1 giây]…], bfm/bfa/bfl/bfn bộ đệm video (giây),
    rt/rtx/rtl ping TV ↔ Cloudflare (TB / cao nhất ms / số ping mất), net/nrtt/dl mạng do trình duyệt báo, lag số lần quầy báo lag trong bài, skq/skp bài êm theo nguồn:độ nét / tổng giây. */
 const pqN1 = (v, mx) => Number.isFinite(+v) && v !== '' && v !== null ? Math.max(0, Math.min(mx, Math.round(+v * 10) / 10)) : undefined;
+/* 12/2026: làm sạch danh sách lỗi trang gửi từ máy (TV / máy tính bảng / điện thoại qua kênh phòng, quầy qua quay.loiTrang) */
+function jeLoc(l) {
+  if (!Array.isArray(l)) return [];
+  const nu = (v, mx) => Number.isFinite(+v) && v !== '' && v !== null ? Math.max(0, Math.min(mx, Math.round(+v))) : undefined;
+  return l.slice(0, 5).map(x => x && typeof x === 'object' ? {
+    k: ['e', 'r', 'res'].includes(x.k) ? x.k : 'e',
+    m: String(x.m || '').replace(/[<>&"]/g, '').slice(0, 160),
+    s: String(x.s || '').replace(/[^\w.-]/g, '').slice(0, 40) || undefined,
+    ln: nu(x.ln, 999999), c: nu(x.c, 99999), n: nu(x.n, 9999) || 1
+  } : null).filter(x => x && x.m);
+}
 function pqThem(g) {
   const nu = (v, mx) => Number.isFinite(+v) && v !== '' && v !== null ? Math.max(0, Math.min(mx, Math.round(+v))) : undefined, o = {};
   if (Array.isArray(g.bs) && g.bs.length) {
@@ -2399,7 +2538,31 @@ function pqThem(g) {
     for (const k of Object.keys(g.skq)) { if (i >= 12) break; const n = nu(g.skq[k], 999); if (/^(yt|r2|nas):[a-z0-9]{1,10}$/.test(k) && n) { q[k] = n; i++; } }
     if (i) o.skq = q;
   }
+  /* 12/2026 — chẩn đoán khi hát (xem index.html pqEnd): mu/lk = ms tắt tiếng / bị trình duyệt chặn tiếng (chờ chạm) trong bài, vo = âm lượng cuối bài,
+     lech = đồng hồ TV lệch so với máy chủ (giây, + là TV chạy nhanh), ytm/ytx/ytf = thử mở youtube.com: lần cuối / chậm nhất (ms) / số lần không tới,
+     nt = mạng thật do app Android báo (t: e dây LAN, w wifi, m 4G, o khác · r sóng wifi dBm · ls tốc độ liên kết Mb/s · f tần số MHz),
+     rf = RAM còn trống (MB), th = mức nóng máy (0 bình thường … 6 sắp tắt; Android 10+) */
+  o.mu = nu(g.mu, 86400000) || undefined; o.lk = nu(g.lk, 86400000) || undefined; o.vo = nu(g.vo, 100);
+  if (Number.isFinite(+g.ck) && +g.ck > 0) { const l = Math.round((+g.ck - Date.now()) / 1000); o.lech = Math.max(-31536000, Math.min(31536000, l)); }
+  o.ytm = nu(g.ytm, 60000); o.ytx = nu(g.ytx, 60000); o.ytf = nu(g.ytf, 999) || undefined;
+  if (g.nt && typeof g.nt === 'object') {
+    const n = g.nt, t = ['e', 'w', 'm', 'o', 'n'].includes(n.t) ? n.t : undefined;
+    const nt = { t, r: Number.isFinite(+n.r) ? Math.max(-127, Math.min(0, Math.round(+n.r))) : undefined, ls: nu(n.ls, 100000), f: nu(n.f, 99999) };
+    if (t) o.nt = nt;
+  }
+  o.rf = nu(g.rf, 1e6); o.th = nu(g.th, 9);
   return o;
+}
+async function knPhatNgay(env, ngay, cn, pid, ph, g) {
+  const sk = +g.sk || 0, xau = knPhatXau(g) || g.err || g.fb ? 1 : 0, q = String(g.qmx || g.q || '');
+  const qs = { hd720: 'q7', hd1080: 'q10', hd1440: 'q10', hd2160: 'q10', highres: 'q10', tiny: 'qt', small: 'qt', medium: 'qt', large: 'qt' }[q] || '';
+  let q7 = qs === 'q7' ? 1 : 0, q10 = qs === 'q10' ? 1 : 0, qt = qs === 'qt' ? 1 : 0;
+  if (g.skq) for (const k of Object.keys(g.skq)) { const v = +g.skq[k] || 0, x = k.split(':')[1] || ''; if (x === 'hd720') q7 += v; else if (/^(hd1080|hd1440|hd2160|highres)$/.test(x)) q10 += v; else if (/^(tiny|small|medium|large)$/.test(x)) qt += v; }
+  await env.DB.prepare(`INSERT INTO kn_phat_ngay (ngay, cn, phong_id, phong, n, bao, xau, bn, bms, st, stn, err, fb, mu, lk, q7, q10, qt) VALUES (?,?,?,?,?,1,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(ngay, phong_id) DO UPDATE SET cn = excluded.cn, phong = excluded.phong, n = n + excluded.n, bao = bao + 1, xau = xau + excluded.xau, bn = bn + excluded.bn,
+    bms = bms + excluded.bms, st = st + excluded.st, stn = stn + excluded.stn, err = err + excluded.err, fb = fb + excluded.fb, mu = mu + excluded.mu, lk = lk + excluded.lk,
+    q7 = q7 + excluded.q7, q10 = q10 + excluded.q10, qt = qt + excluded.qt`)
+    .bind(ngay, cn, pid, ph, 1 + sk, xau, +g.bn || 0, +g.bms || 0, g.st != null ? +g.st : 0, g.st != null ? 1 : 0, g.err ? 1 : 0, g.fb ? 1 : 0, +g.mu || 0, +g.lk || 0, q7, q10, qt).run();
 }
 function knPhatTk(rows) {
   const o = { n: 0, xau: 0, dau: 0, dauXau: 0, sau: 0, sauXau: 0, bn: 0, bms: 0, st: [], q: {}, lt: 0, man: '', cl: 0 };
@@ -2887,7 +3050,7 @@ export class Room extends DurableObject {
     const e = Object.assign({ t: Date.now(), ev }, o || {});
     try{ console.log('nk', this.nkRid || '', JSON.stringify(e)); }catch(x){}
     this.nkQ = (this.nkQ || Promise.resolve()).then(async () => {          // xếp hàng: nhiều sự kiện cùng lúc không ghi đè nhau
-      if(ev !== 'phat' && ev !== 'lagtv'){                                 // báo cáo phát nhạc từng bài / số đo TV lúc báo lag không chiếm chỗ 60 dòng nhật ký của phòng
+      if(ev !== 'phat' && ev !== 'lagtv' && ev !== 'lenh' && ev !== 'jsloi'){   // 12/2026: số đo lệnh / lỗi trang cũng chỉ lưu D1                                 // báo cáo phát nhạc từng bài / số đo TV lúc báo lag không chiếm chỗ 60 dòng nhật ký của phòng
         let l = (await this.ctx.storage.get('nk')) || [];
         const e2 = Object.assign({}, e); delete e2.ua; delete e2.asn; delete e2.colo;     // 60 dòng trong phòng: gọn, chi tiết máy nằm ở D1
         l.push(e2); if(l.length > 60) l = l.slice(-60);
@@ -3136,7 +3299,8 @@ export class Room extends DurableObject {
       const now = Date.now(), tvs = this.sockets('tv');
       if(now - ((await this.ctx.storage.get('lagT')) || 0) < 20000) return jres({ ok: true, lap: 1, tv: tvs.length });
       await this.ctx.storage.put('lagT', now);
-      await this.ghi('lag', { role: 'quay', dg: { by: String(body.by || '').replace(/[^\w.@-]/g, '').slice(0, 40) || undefined, tv: tvs.length, k: now } });
+      await this.ghi('lag', { role: 'quay', dg: { by: String(body.by || '').replace(/[^\w.@-]/g, '').slice(0, 40) || undefined, tv: tvs.length, k: now,
+        loai: BAO_LOI.includes(body.loai) && body.loai !== 'lag' ? body.loai : undefined, gc: String(body.ghiChu || '').slice(0, 80) || undefined } });
       const msg = JSON.stringify({ type: 'lagq', k: now });
       for(const w of tvs){ try{ w.send(msg); }catch(e){} }
       return jres({ ok: true, tv: tvs.length });
@@ -3263,21 +3427,44 @@ export class Room extends DurableObject {
       return;
     }
 
+    if(m.type === 'ct'){                                 // 12/2026: điện thoại / máy tính bảng báo lệnh có tới TV không (độ trễ bấm → TV nhận, gửi lại, lệnh hết hạn) — xem phong-channel.js CT
+      if(a.role === 'tv' || now - (a.ctT || 0) < 50000 || data.length > 700) return;
+      a.ctT = now; try{ ws.serializeAttachment(a); }catch(e){}
+      const g = m.d || {}, nu = (v, mx) => Number.isFinite(+v) && v !== '' && v !== null ? Math.max(0, Math.min(mx, Math.round(+v))) : undefined;
+      const exa = {}; if(g.exa && typeof g.exa === 'object') for(const k of Object.keys(g.exa).slice(0, 12)) if(ACTIONS.has(k)) exa[k] = nu(g.exa[k], 999);
+      const dg = { n: nu(g.n, 9999), ok: nu(g.ok, 9999), la: nu(g.la, 600000), p50: nu(g.p50, 600000), p90: nu(g.p90, 600000), lx: nu(g.lx, 600000), re: nu(g.re, 9999),
+        ex: nu(g.ex, 9999), exa: Object.keys(exa).length ? exa : undefined, pd: nu(g.pd, 99) };
+      if(!dg.n && !dg.ex) return;
+      await this.ghi('lenh', { role: a.role, ip: netKey(a.ip), isp: a.isp, dev: (a.dev || '').slice(0, 8) || undefined, ua: a.ua, dg });
+      return;
+    }
+
+    if(m.type === 'je'){                                 // 12/2026: lỗi trang (JavaScript) trên TV / máy tính bảng / điện thoại — xem phong-channel.js (window.__bmbJE)
+      if(now - (a.jeT || 0) < 25000 || data.length > 2500) return;
+      a.jeT = now; try{ ws.serializeAttachment(a); }catch(e){}
+      const l = jeLoc(m.d && m.d.l); if(!l.length) return;
+      await this.ghi('jsloi', { role: a.role, ip: netKey(a.ip), isp: a.isp, ua: a.ua, dg: { pg: String((m.d || {}).pg || '').replace(/[^\w-]/g, '').slice(0, 12) || undefined, l } });
+      return;
+    }
+
     if(m.type === 'kd'){                                 // 11/2026: TV báo vì sao trang vừa mở lại (máy mới bật / app văng / trình hiển thị dựng lại / tải lại có chủ đích) — xem index.html kdTinh
-      if(a.role !== 'tv' || a.kdOk || data.length > 1500) return;
+      if(a.role !== 'tv' || a.kdOk || data.length > 1800) return;
       a.kdOk = 1; try{ ws.serializeAttachment(a); }catch(e){}
       const g = m.d || {}, nu = (v, mx) => Number.isFinite(+v) && v !== '' && v !== null ? Math.max(0, Math.min(mx, Math.round(+v))) : undefined, tx = (v, n) => String(v == null ? '' : v).replace(/[^\w.-]/g, '').slice(0, n) || undefined;
       const KD_K = ['dau', 'bat', 'capnhat', 'app', 'web', 'tai', 'dot'], NAM = 400 * 86400000, T9 = 9e15;
       const dg = { k: KD_K.includes(g.k) ? g.k : undefined, nav: tx(g.nav, 12), gap: nu(g.gap, NAM), pd: nu(g.pd, NAM), pn: nu(g.pn, 99999), bye: tx(g.bye, 10), yt: nu(g.yt, 99),
         up: nu(g.up, NAM), pup: nu(g.pup, NAM), aup: nu(g.aup, NAM), wup: Number.isFinite(+g.wup) && +g.wup >= 0 ? nu(g.wup, NAM) : undefined, boot: g.boot ? 1 : undefined, lw: tx(g.lw, 8), lwt: nu(g.lwt, T9),
         sdk: nu(g.sdk, 99), ng: nu(g.ng, 1e6), nh: nu(g.nh, 1e6), nc: nu(g.nc, 1e6), nn: nu(g.nn, 1e6), upd: nu(g.upd, T9), ram: nu(g.ram, 1e6), ramf: nu(g.ramf, 1e6), low: g.low ? 1 : undefined,
-        ex: nu(g.ex, 99), ext: nu(g.ext, T9), exd: g.exd == null ? undefined : String(g.exd).replace(/[<>&"']/g, '').slice(0, 60) };
+        ex: nu(g.ex, 99), ext: nu(g.ext, T9), exd: g.exd == null ? undefined : String(g.exd).replace(/[<>&"']/g, '').slice(0, 60),
+        // 12/2026 (APK 3.3+): hãng / model / bản Android / bản WebView / dung lượng trống (MB) / mức nóng máy
+        mf: g.mf == null ? undefined : String(g.mf).replace(/[<>&"']/g, '').slice(0, 24), md: g.md == null ? undefined : String(g.md).replace(/[<>&"']/g, '').slice(0, 32),
+        an: tx(g.an, 10), wv: tx(g.wv, 20), wvp: tx(g.wvp, 40), st: nu(g.st, 1e8), th: nu(g.th, 9) };
       await this.ghi('kd', { role: 'tv', ip: netKey(a.ip), isp: a.isp, ua: a.ua, dg });
       return;
     }
 
     if(m.type === 'pq'){                                 // TV báo chất lượng phát 1 bài (mở bài bao lâu, đứng hình, độ phân giải, CPU bận) — xem index.html
-      if(a.role !== 'tv' || now - (a.pqT || 0) < 8000 || data.length > 1800) return;      // 11/2026: 700 → 1800 byte vì tin có thêm số đo khung hình / đổi độ nét / bộ đệm / ping / mốc đứng hình
+      if(a.role !== 'tv' || now - (a.pqT || 0) < 8000 || data.length > 2200) return;      // 12/2026: 1800 → 2200 byte (thêm âm thanh, lệch giờ, thử YouTube, mạng thật từ app)      // 11/2026: 700 → 1800 byte vì tin có thêm số đo khung hình / đổi độ nét / bộ đệm / ping / mốc đứng hình
       a.pqT = now; try{ ws.serializeAttachment(a); }catch(e){}
       const g = m.d || {}, nu = (v, mx) => Number.isFinite(+v) && v !== '' && v !== null ? Math.max(0, Math.min(mx, Math.round(+v))) : undefined, tx = (v, n) => String(v == null ? '' : v).replace(/[^\w.-]/g, '').slice(0, n) || undefined;
       const dg = { n: nu(g.n, 9999), st: nu(g.st, 600000), bn: nu(g.bn, 999), bms: nu(g.bms, 3600000), q: tx(g.q, 10), qmx: tx(g.qmx, 10), ltn: nu(g.ltn, 99999), ltms: nu(g.ltms, 3600000),
@@ -3292,7 +3479,7 @@ export class Room extends DurableObject {
     }
 
     if(m.type === 'lags'){                               // TV trả lời "Báo lag" của quầy: số đo ngay lúc đó (bài, giây thứ mấy, trạng thái, bộ đệm, ping…) — xem index.html lagSnap
-      if(a.role !== 'tv' || now - (a.lgT || 0) < 15000 || data.length > 1200) return;
+      if(a.role !== 'tv' || now - (a.lgT || 0) < 15000 || data.length > 1600) return;
       a.lgT = now; try{ ws.serializeAttachment(a); }catch(e){}
       const g = m.d || {}, nu = (v, mx) => Number.isFinite(+v) && v !== '' && v !== null ? Math.max(0, Math.min(mx, Math.round(+v))) : undefined, tx = (v, n) => String(v == null ? '' : v).replace(/[^\w.-]/g, '').slice(0, n) || undefined;
       const dg = Object.assign({ k: nu(g.k, 9e15), ps: Number.isFinite(+g.ps) ? Math.max(-9, Math.min(9, Math.round(+g.ps))) : undefined, t: nu(g.t, 86400), dur: nu(g.dur, 86400), q: tx(g.q, 10),

@@ -51,6 +51,20 @@
        Âm lượng / tua / hello không cần: chậm thì khách kéo lại, để lâu gửi lại còn sai ý. */
     const RELY = { add: 180000, mix: 180000, prio: 60000, up: 60000, remove: 60000, next: 30000, replay: 30000, karaoke: 30000, play: 20000, mute: 20000 };
     const CQ = []; let cqReady = false, cqTimer = null;
+    /* 12/2026 — chẩn đoán khi hát: lệnh của khách có tới TV không. Mỗi lệnh có mã: đếm số lệnh, số lệnh TV đã nhận, thời gian từ lúc bấm tới lúc
+       TV báo nhận (ms), số lần phải gửi lại, số lệnh hết hạn bị bỏ (khách phải chọn lại). Gom lại rồi gửi 1 tin {type:'ct'} mỗi 3 phút khi có lệnh
+       (lệnh hết hạn thì gửi sớm). Không gửi khi không có lệnh → phòng không hát không tốn gì. */
+    const CT = { n: 0, ok: 0, ls: 0, lx: 0, lt: [], re: 0, ex: 0, exa: {}, t: 0 };
+    const ctAck = it => { const d = Date.now() - it.at; CT.ok++; CT.ls += d; if(d > CT.lx) CT.lx = d; if(CT.lt.length < 60) CT.lt.push(d); if(it.n > 1) CT.re += it.n - 1; };
+    const ctSend = force => {
+      if(isTv || !CT.n && !CT.ex) return;
+      if(!force && Date.now() - CT.t < 180000) return;
+      if(!sock || sock.readyState !== 1) return;
+      const a = CT.lt.slice().sort((x, y) => x - y), p = k => a.length ? a[Math.min(a.length - 1, Math.floor(k * a.length))] : undefined;
+      const d = { n: CT.n, ok: CT.ok, la: CT.ok ? Math.round(CT.ls / CT.ok) : undefined, p50: p(.5), p90: p(.9), lx: CT.lx || undefined, re: CT.re, ex: CT.ex, exa: CT.ex ? CT.exa : undefined, pd: CQ.length };
+      try{ sock.send(JSON.stringify({ type: 'ct', d })); }catch(e){ return; }
+      CT.n = CT.ok = CT.ls = CT.lx = CT.re = CT.ex = 0; CT.lt = []; CT.exa = {}; CT.t = Date.now();
+    };
     const mkCid = () => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; let r; try{ r = crypto.getRandomValues(new Uint8Array(12)); }catch(e){ r = Array.from({ length: 12 }, () => Math.floor(Math.random() * 256)); } let o = ''; for(let i = 0; i < 12; i++) o += a[r[i] % 62]; return o; };
     const cqEmit = () => { if(ch.onpend) try{ ch.onpend(CQ.slice()); }catch(e){} };
     /* age = tuổi lệnh (ms) lúc gửi: máy chủ tính hạn theo đúng tuổi này, lệnh gửi lại sát hạn không bị coi là lệnh mới (không "sống lại") */
@@ -59,8 +73,8 @@
     const cqFlush = () => { let k = 0; for(const it of CQ){ if(k >= 8) break; if(!it.sent || Date.now() - it.sent > 8000){ if(cqSend(it)) k++; } } };   // tối đa 8 lệnh/lượt (máy chủ giới hạn 15 tin/giây)
     function cqTick(){
       const now = Date.now(); let doi = false;
-      for(let i = CQ.length - 1; i >= 0; i--){ const it = CQ[i]; if(now - it.at > it.ttl){ CQ.splice(i, 1); doi = true; if(ch.oncmdfail) try{ ch.oncmdfail(it.p, it.cid); }catch(e){} } }
-      cqFlush(); if(doi) cqEmit();
+      for(let i = CQ.length - 1; i >= 0; i--){ const it = CQ[i]; if(now - it.at > it.ttl){ CQ.splice(i, 1); doi = true; CT.ex++; const ac = String(it.p.action || '?').slice(0, 8); CT.exa[ac] = (CT.exa[ac] || 0) + 1; if(CT.re < 9999) CT.re += Math.max(0, it.n - 1); if(ch.oncmdfail) try{ ch.oncmdfail(it.p, it.cid); }catch(e){} } }
+      cqFlush(); if(doi){ cqEmit(); ctSend(true); }
       if(!CQ.length){ clearInterval(cqTimer); cqTimer = null; }
     }
     /* TV: nhớ mã lệnh đã làm (30 phút) → lệnh trùng chỉ báo nhận lại, không làm lần 2. Báo nhận gộp lô sau 40 ms. */
@@ -77,6 +91,13 @@
       if(!loss) return; const l = loss; loss = null;
       const a = rtts.length ? Math.round(rtts.reduce((x, y) => x + y, 0) / rtts.length) : undefined, mx = rtts.length ? Math.max.apply(null, rtts) : undefined;
       try{ sock.send(JSON.stringify({ type: 'dg', d: Object.assign({ down: Date.now() - l.at, why: l.why, tries: l.tries, on: l.on ? 1 : 0, hid: l.hid ? 1 : 0, rtt: a, rttMax: mx }, netInfo()) })); }catch(e){}
+    };
+    /* 12/2026: lỗi trang (JavaScript) gom ở window.__bmbJE (xem cuối file) → gửi {type:'je'} khi kênh đang mở, tối đa 1 lần / 30 giây */
+    let jeT = 0;
+    const jeSend = () => {
+      const J = window.__bmbJE; if(!J || !J.q.length || !sock || sock.readyState !== 1 || Date.now() - jeT < 30000) return;
+      jeT = Date.now();
+      try{ sock.send(JSON.stringify({ type: 'je', d: { pg: J.pg, l: J.q.splice(0, 5) } })); }catch(e){}
     };
     const setStatus = (s, info) => { ch.status = s; if(ch.onstatus) ch.onstatus(s, info); };
     function schedule(ms){ clearTimeout(timer); timer = setTimeout(connect, ms); }
@@ -112,10 +133,11 @@
         if(tries === 3 || tries % 10 === 0) checkToken();
         schedule(Math.min(15000, 800 * Math.pow(1.7, tries)));
       }, OPEN_MS);
-      sock.onopen = () => { clearTimeout(openT); if(loss) loss.tries = tries; tries = 0; lastRx = Date.now(); try{ sock.send('sync'); }catch(e){} sendDiag(); clearInterval(ping);
+      sock.onopen = () => { clearTimeout(openT); if(loss) loss.tries = tries; tries = 0; lastRx = Date.now(); try{ sock.send('sync'); }catch(e){} sendDiag(); setTimeout(jeSend, 2500); clearInterval(ping);
         ping = setInterval(() => {
           if(Date.now() - lastRx > SILENT_MS) return recycle();          // lâu không nhận được gì (kể cả 'pong'): socket đã chết ngầm → nối lại (TV 35 giây, máy khác 100 giây)
           if(pingT) R.lost++;
+          ctSend(false); jeSend();
           pingT = Date.now(); try{ sock.send('ping'); }catch(e){}
         }, PING_MS); };
       sock.onmessage = ev => {
@@ -130,7 +152,7 @@
         }
         if(m.type === 'ack' && !isTv && Array.isArray(m.c)){
           const ds = new Set(m.c); let doi = false;
-          for(let i = CQ.length - 1; i >= 0; i--) if(ds.has(CQ[i].cid)){ CQ.splice(i, 1); doi = true; }
+          for(let i = CQ.length - 1; i >= 0; i--) if(ds.has(CQ[i].cid)){ ctAck(CQ[i]); CQ.splice(i, 1); doi = true; }
           if(doi) cqEmit();
         }
         if(isTv && m.type === 'cmd' && typeof m.cid === 'string' && m.cid){
@@ -183,6 +205,7 @@
       if(payload.action === 'play' || payload.action === 'mute' || payload.action === 'karaoke') for(let i = CQ.length - 1; i >= 0; i--) if(CQ[i].p.action === payload.action) CQ.splice(i, 1);
       const cid = mkCid(), it = { cid, p: payload, ttl, at: Date.now(), sent: 0, n: 0 };
       CQ.push(it); if(CQ.length > 40) CQ.shift();
+      CT.n++;
       cqSend(it); cqEmit();
       if(!cqTimer) cqTimer = setInterval(cqTick, 2000);
       return cid;
@@ -194,8 +217,36 @@
     ch.close = () => { stopped = true; try{ sock.close(); }catch(e){} };
     document.addEventListener('visibilitychange', () => {   // điện thoại ngủ máy rồi mở lại: nối lại ngay (hoặc làm tươi trạng thái nếu còn nối)
       if(document.visibilityState === 'visible') probe();
+      else ctSend(true);                                     // 12/2026: khách tắt màn hình / rời trang → gửi nốt số đo lệnh (nếu kênh còn mở)
     });
     connect();
     return ch;
   };
+  /* ---- 12/2026: bắt lỗi trang (JavaScript) trên TV, máy tính bảng, điện thoại khách ----
+     Gom tối đa 20 lỗi khác nhau mỗi lần mở trang (lỗi lặp lại chỉ tăng số lần), kênh phòng gửi dần lên Worker (tab 🔌 Kết nối → 🩺 Chẩn đoán khi hát).
+     Không gửi nội dung trang, chỉ câu lỗi, tên file, dòng/cột. Lỗi do tiện ích trình duyệt hoặc trang khác (thông báo "Script error.") bỏ qua. */
+  const J = window.__bmbJE = { q: [], seen: {}, n: 0, pg: (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '').slice(0, 12) || 'index' };
+  const jeAdd = (k, m, src, ln, col) => {
+    m = String(m || '').replace(/[<>]/g, '').slice(0, 160); if(!m || /^Script error\.?$/i.test(m)) return;
+    src = String(src || '').split('?')[0].split('/').pop().slice(0, 40);
+    if(src && !/\.(html?|js)$/i.test(src)) return;
+    const key = k + m + src + ln;
+    if(J.seen[key]){ J.seen[key].n++; return; }
+    if(J.n >= 20) return;
+    J.n++; const e = { k, m, s: src || undefined, ln: +ln || undefined, c: +col || undefined, n: 1, t: Date.now() };
+    J.seen[key] = e; J.q.push(e);
+  };
+  window.addEventListener('error', ev => {
+    try{
+      const el = ev.target;
+      if(el && el !== window && el.tagName){                       // tải file hỏng: chỉ quan tâm script của chính trang (ảnh, video có chỗ xử lý riêng)
+        if(el.tagName === 'SCRIPT') jeAdd('res', 'Không tải được ' + String(el.src || '').split('?')[0].split('/').pop(), '', 0, 0);
+        return;
+      }
+      jeAdd('e', ev.message, ev.filename, ev.lineno, ev.colno);
+    }catch(x){}
+  }, true);
+  window.addEventListener('unhandledrejection', ev => {
+    try{ const r = ev.reason; jeAdd('r', r && r.message ? r.message : String(r), r && r.stack ? (/\/([\w.-]+\.(?:html?|js))/.exec(r.stack) || [])[1] : '', 0, 0); }catch(x){}
+  });
 })();

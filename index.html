@@ -368,12 +368,17 @@ function kdBeat(extra){
   try{ localStorage.setItem(KD_KEY, JSON.stringify(Object.assign({ s: KD_T0, hb: Date.now(), n, o0: KD_D ? KD_D.o0 : undefined }, extra || {}))); }catch(e){}
 }
 function kdBye(why){ kdBeat({ bye: why, bt: Date.now() }); }
+/* 12/2026 (APK 3.3+): BMBNative.devInfo() = hãng, model, bản Android, bản WebView, dung lượng trống, mức nóng; BMBNative.netInfo() = mạng thật (dây / wifi, sóng, tốc độ liên kết).
+   APK cũ không có hai hàm này → trả null, trang chạy như cũ. */
+function kdDev(){ try{ return window.BMBNative && typeof BMBNative.devInfo === 'function' ? JSON.parse(BMBNative.devInfo() || '{}') : null; }catch(e){ return null; } }
+function natNet(){ try{ return window.BMBNative && typeof BMBNative.netInfo === 'function' ? JSON.parse(BMBNative.netInfo() || '{}') : null; }catch(e){ return null; } }
 function kdNative(){ try{ return window.BMBNative && typeof BMBNative.bootInfo === 'function' ? JSON.parse(BMBNative.bootInfo() || '{}') : null; }catch(e){ return null; } }
 function kdTinh(){
   const now = Date.now(), p = KD_PREV, nv = kdNative();
   let nav = ''; try{ const e = performance.getEntriesByType && performance.getEntriesByType('navigation')[0]; nav = e ? e.type : (performance.navigation ? ['navigate', 'reload', 'back_forward'][performance.navigation.type] || '' : ''); }catch(e){}
   const d = { nav };
   if(nv) ['up', 'pup', 'aup', 'wup', 'boot', 'lw', 'lwt', 'sdk', 'ng', 'nh', 'nc', 'nn', 'upd', 'ram', 'ramf', 'low', 'ex', 'ext', 'exd'].forEach(k => { if(nv[k] != null) d[k] = nv[k]; });
+  const dv = kdDev(); if(dv) ['mf', 'md', 'an', 'wv', 'wvp', 'st', 'th'].forEach(k => { if(dv[k] != null) d[k] = dv[k]; });   // 12/2026 (APK 3.3+): máy gì, Android mấy, WebView bản nào
   const hb = p && p.hb ? p.hb : 0;
   if(hb){ d.gap = Math.max(0, KD_T0 - hb); d.pd = Math.max(0, hb - (p.s || hb)); d.pn = p.n || 0; if(p.bye) d.bye = p.bye; }
   const clockOk = !hb || now >= hb;                                                          // TV mất điện có thể mất giờ cho tới khi có mạng
@@ -570,7 +575,7 @@ function pqStart(id){
   pqEnd('next');
   PQ.n++; PQ.c = { id, n: PQ.n, t0: Date.now(), st: null, bn: 0, bms: 0, bT: 0, bLast: 0, q: {}, ltN: LT.n, ltMs: LT.ms, seekT: 0, lock: false, src: 'yt', fb: '',
     df: 0, tf: 0, qc: 0, qd: 0, qp: -1, fn: 0, fs: 0, fj: 0, fjj: 0, fmx: 0,
-    bs: [], bfn: 0, bfs: 0, bfm: 1e9, bfl: 0, lag: 0, r0: null };
+    bs: [], bfn: 0, bfs: 0, bfm: 1e9, bfl: 0, lag: 0, r0: null, mu: 0, lk: 0, y0: YP.f };
   const R = bc.rtt; if(R){ PQ.c.r0 = { n: R.n, sum: R.sum, lost: R.lost }; R.max = 0; }
 }
 function pqState(st){
@@ -629,7 +634,7 @@ function lagSnap(k){
       fj: c.fj, fjj: c.fjj, fmx: Math.round(c.fmx), ltms: Math.round(LT.ms - c.ltMs), pl: Math.round((now - c.t0) / 1000) });
     if(c.bfn){ d.bfm = r1(c.bfm); d.bfa = r1(c.bfs / c.bfn); }
   }
-  Object.assign(d, pqNet(c)); if(bc.rtt) d.rtn = bc.rtt.last || undefined;
+  Object.assign(d, pqNet(c), pqMore(c)); if(bc.rtt) d.rtn = bc.rtt.last || undefined;
   bc.postMessage({ type: 'lags', d });
 }
 function pqQ(){ const c = PQ.c; if(!c || !ready) return; try{ const q = P().getPlaybackQuality(); if(q && q !== 'unknown') c.q[q] = (c.q[q] || 0) + 1; }catch(e){} pqFrames(c); }
@@ -664,6 +669,32 @@ function fjFrame(t){
   FJ = null;
 }
 setInterval(() => { try{ if(PQ.c && ready && P().getPlayerState() === 1){ pqQ(); pqBuf(); fjMaybe(); pfTick(); } }catch(e){} }, 5000);
+/* 12/2026 — chẩn đoán khi hát: trong bài, bao lâu TV ở trạng thái tắt tiếng (người bấm / âm lượng 0) hay bị trình duyệt chặn tiếng / chờ chạm (lock).
+   Đo thô theo nhịp 5 giây (đủ để biết "cả bài không có tiếng" hay chỉ vài giây). */
+setInterval(() => { const c = PQ.c; if(!c) return; if(userMuted || vol === 0) c.mu += 5000; if(lock) c.lk += 5000; }, 5000);
+/* 12/2026 — thử mở youtube.com mỗi 5 phút (gói rất nhỏ, như netUp): ping của kênh phòng chỉ đo tới Cloudflare, cái này đo đường ra YouTube.
+   ytm = lần cuối (ms), ytx = chậm nhất kể từ lần báo trước, ytf = số lần không tới trong 4 giây. */
+const YP = { last: null, max: 0, f: 0 };
+function ypRun(){
+  if(!bc.ws || document.hidden) return;
+  const t0 = Date.now(); let ctl = null; try{ ctl = new AbortController(); }catch(e){}
+  const tm = setTimeout(() => { try{ if(ctl) ctl.abort(); }catch(e){} }, 4000);
+  fetch('https://www.youtube.com/generate_204?bmb=' + t0, { mode:'no-cors', cache:'no-store', signal: ctl ? ctl.signal : undefined })
+    .then(() => { const d = Date.now() - t0; YP.last = d; if(d > YP.max) YP.max = d; }, () => { YP.f++; YP.last = null; })
+    .finally(() => clearTimeout(tm));
+}
+setTimeout(ypRun, 20000); setInterval(ypRun, 5 * 60000);
+/* số đo chung cho tin 'pq' và 'lags' (âm thanh, lệch giờ, thử YouTube, mạng thật và RAM trống do app Android báo) */
+function pqMore(c){
+  const o = { vo: vol, ck: Date.now() };
+  if(c){ if(c.mu) o.mu = c.mu; if(c.lk) o.lk = c.lk; }
+  if(YP.last != null) o.ytm = YP.last;
+  if(YP.max) o.ytx = YP.max;
+  if(c && YP.f > (c.y0 || 0)) o.ytf = YP.f - (c.y0 || 0);
+  const n = natNet(); if(n && n.t) o.nt = { t: n.t, r: n.r, ls: n.ls, f: n.f };
+  const dv = kdDev(); if(dv){ if(dv.ramf != null) o.rf = dv.ramf; if(dv.th != null) o.th = dv.th; }
+  return o;
+}
 function pqEnd(why, err){
   const c = PQ.c; if(!c) return;
   PQ.c = null;
@@ -683,8 +714,8 @@ function pqEnd(why, err){
   bc.postMessage({ type: 'pq', d: Object.assign({ n: c.n, st: c.lock ? null : c.st, bn: c.bn, bms: Math.round(c.bms), q, qmx, ltn: LT.n - c.ltN, ltms, pl,
     up: Math.round(performance.now() / 1000), sk: PQ.sk, cl: clCap, ac: clAdmin ? 0 : (clCap ? 1 : 0), df: c.df, tf: c.tf, qc: c.qc, qd: c.qd, fn: c.fn, fs: Math.round(c.fs), fj: c.fj, fjj: c.fjj, fmx: Math.round(c.fmx), vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio || 1, hc: navigator.hardwareConcurrency || null, mem, err: err || null, why, id: c.id, src: c.src || 'yt', fb: c.fb || null,
     bs: c.bs.length ? c.bs : undefined, bfn: c.bfn || undefined, bfm: c.bfn ? Math.round(c.bfm * 10) / 10 : undefined, bfa: c.bfn ? Math.round(c.bfs / c.bfn * 10) / 10 : undefined, bfl: c.bfn ? c.bfl : undefined,
-    lag: c.lag || undefined, skq: PQ.sk ? PQ.skq : undefined, skp: PQ.sk ? PQ.skp : undefined }, pqNet(c)) });
-  PQ.sk = 0; PQ.skq = {}; PQ.skp = 0;
+    lag: c.lag || undefined, skq: PQ.sk ? PQ.skq : undefined, skp: PQ.sk ? PQ.skp : undefined }, pqNet(c), pqMore(c)) });
+  PQ.sk = 0; PQ.skq = {}; PQ.skp = 0; YP.max = 0;
 }
 
 /* ---------- Khởi tạo trình phát ---------- */

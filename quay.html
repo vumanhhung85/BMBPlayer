@@ -261,6 +261,16 @@ tbody tr:hover td{background:#FBF8FE}
 .modal-box textarea{resize:vertical;min-height:80px;font-family:inherit}
 .modal-box .actions{display:flex;gap:10px;margin-top:20px}
 .modal-box .actions .btn{flex:1}
+.bloai{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bloai button{border:1px solid var(--line);background:linear-gradient(135deg,#fff,#F6EEFF);border-radius:14px;padding:11px 10px;font:inherit;font-size:13.5px;font-weight:700;color:var(--grape);cursor:pointer;text-align:left;transition:transform .15s,box-shadow .15s}
+.bloai button:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(88,28,135,.18)}
+.bloai button small{display:block;font-weight:500;color:var(--txt-mute);font-size:11.5px;margin-top:2px}
+@media (max-width:420px){.bloai{grid-template-columns:1fr}}
+.cdbar{height:8px;border-radius:99px;background:#EFE7F8;overflow:hidden;min-width:60px}
+.cdbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#22c55e,#eab308 60%,#ef4444)}
+.cdsec{margin:18px 0 8px;font-family:var(--fh);font-size:16px;font-weight:800;color:var(--grape)}
+.cdpill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;background:#EFE7F8;color:var(--grape);margin:1px 2px}
+.cdpill.r{background:#FFE4E8;color:#B4123A}.cdpill.g{background:#DCF7E8;color:#11724A}.cdpill.y{background:#FFF3CC;color:#8a6d00}
 .modal-box .chk{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--txt-dim);margin:4px 0 6px;cursor:pointer}
 .modal-box .chk input{width:18px;height:18px;accent-color:var(--purple)}
 .selcn{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:999px;
@@ -734,7 +744,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       <button class="btn btn-ghost btn-sm" id="knTai">↻ Tải lại</button>
       <button class="btn btn-ghost btn-sm" id="knChep" title="Chép tóm tắt để gửi kỹ thuật">📋 Chép báo cáo</button>
     </div>
-    <div class="knsub" id="knSub"><button data-s="tq" class="on">📊 Tổng quan</button><button data-s="may">📺 Thiết bị từng phòng</button><button data-s="nas">📀 NAS quán</button><button data-s="nk">🧾 Nhật ký</button><button data-s="ip">🌐 IP &amp; nhà mạng</button><button data-s="xh">📈 Xu hướng tuần</button><button data-s="cb">🔔 Cảnh báo Telegram</button><button data-s="bh">🎤 Bài hay chọn</button></div>
+    <div class="knsub" id="knSub"><button data-s="tq" class="on">📊 Tổng quan</button><button data-s="may">📺 Thiết bị từng phòng</button><button data-s="nas">📀 NAS quán</button><button data-s="nk">🧾 Nhật ký</button><button data-s="ip">🌐 IP &amp; nhà mạng</button><button data-s="xh">📈 Xu hướng tuần</button><button data-s="cb">🔔 Cảnh báo Telegram</button><button data-s="bh">🎤 Bài hay chọn</button><button data-s="chd">🩺 Chẩn đoán khi hát</button></div>
     <div id="knBody"><div class="mut">Đang tải…</div></div>
     <div class="hint" style="margin-top:14px">Lưu trữ: <b>chi tiết từng sự kiện</b> của TV / máy tính bảng / mở-đóng phòng giữ <b>30 ngày</b>, của điện thoại khách giữ <b>7 ngày</b> (theo dõi nhanh); <b>số liệu tổng hợp theo ngày</b> và <b>danh sách IP</b> giữ <b>180 ngày</b> (theo dõi lâu). “Rớt” = máy tự mất kết nối hoặc im lặng quá lâu bị hệ thống ngắt (số đếm ở Tổng quan tính cả ba loại). Trong <b>Nhật ký</b>, TV rớt được tô màu theo loại: <b style="background:#FFF6D6;color:#8a6d00;border-radius:6px;padding:1px 6px">vàng nhạt = chớp mạng</b> (nối lại dưới 5 giây), <b style="color:#6b6480">xám = TV tắt / khởi động lại</b> (thường cúp điện lúc không có khách), <b style="color:var(--bad)">đỏ = mất mạng từ 5 giây</b>, <b style="color:#B7791F">cam = TV/app khởi động lại ngoài ý muốn</b>. Mỗi lần trang TV mở lại, TV tự ghi một dòng <b>⏻ TV khởi động</b> nói rõ vì sao (TV vừa bật nguồn, app văng, Android tắt vì thiếu RAM, trang tải lại có chủ đích…); TV chạy app 3.2 trở lên mới có số đo của máy. Một ngày tính từ 06:00 sáng. <b>Đếm lượt chọn bài</b> (tab Bài hay chọn) giữ vĩnh viễn.</div>
   </div>
@@ -913,6 +923,16 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   </div>
 </div>
 
+<!-- 12/2026: Modal Báo lỗi có phân loại (nhân viên quầy chọn loại lỗi khách gặp → ghi vào nhật ký + TV gửi số đo lúc đó). Chỉ ở quầy; sau này mở cho máy tính bảng phòng thì thêm công tắc. -->
+<div class="modal-overlay" id="baoLoi">
+  <div class="modal-box">
+    <h3 id="baoLoiTen">Báo lỗi phòng</h3>
+    <div class="hint" style="margin-bottom:10px">Chọn đúng loại lỗi khách đang gặp. TV sẽ gửi ngay số đo lúc này về cho admin (tab Kết nối → 🩺 Chẩn đoán khi hát).</div>
+    <div class="bloai" id="baoLoiDs"></div>
+    <div class="fld" style="margin-top:10px"><input id="baoLoiGc" maxlength="80" placeholder="Ghi chú thêm (không bắt buộc), ví dụ: bài 'Em của ngày hôm qua'"></div>
+    <div class="actions"><button class="btn btn-ghost btn-sm" id="baoLoiHuy">Huỷ</button></div>
+  </div>
+</div>
 <!-- Modal QR khách (khi TV hỏng / khách cần quét trên điện thoại nhân viên) -->
 <div class="modal-overlay" id="qrKhach">
   <div class="modal-box" style="text-align:center">
@@ -1094,6 +1114,30 @@ function api(action, data){
     body: JSON.stringify(data)
   }).then(function(r){ return r.json(); });
 }
+/* 12/2026: bắt lỗi trang (JavaScript) của chính trang quầy → gửi Worker (quay.loiTrang) để admin thấy ở 🩺 Chẩn đoán khi hát.
+   Tối đa 20 lỗi khác nhau mỗi lần mở trang, gửi gộp 30 giây/lần, chỉ khi đã đăng nhập và chọn chi nhánh. */
+var JEQ = { q: [], seen: {}, n: 0, t: 0 };
+function jeAdd(k, m, src, ln, col){
+  m = String(m || '').replace(/[<>]/g, '').slice(0, 160); if(!m || /^Script error\.?$/i.test(m)) return;
+  src = String(src || '').split('?')[0].split('/').pop().slice(0, 40);
+  if(src && !/\.(html?|js)$/i.test(src)) return;
+  var key = k + m + src + ln;
+  if(JEQ.seen[key]){ JEQ.seen[key].n++; return; }
+  if(JEQ.n >= 20) return;
+  JEQ.n++; var e = { k: k, m: m, s: src || undefined, ln: +ln || undefined, c: +col || undefined, n: 1 }; JEQ.seen[key] = e; JEQ.q.push(e);
+}
+window.addEventListener('error', function(ev){
+  try{ var el = ev.target;
+    if(el && el !== window && el.tagName){ if(el.tagName === 'SCRIPT') jeAdd('res', 'Không tải được ' + String(el.src || '').split('?')[0].split('/').pop(), '', 0, 0); return; }
+    jeAdd('e', ev.message, ev.filename, ev.lineno, ev.colno);
+  }catch(x){}
+}, true);
+window.addEventListener('unhandledrejection', function(ev){ try{ var r = ev.reason; if(r && r.message === 'het_phien') return; jeAdd('r', r && r.message ? r.message : String(r), '', 0, 0); }catch(x){} });
+setInterval(function(){
+  if(!JEQ.q.length || !S.tok || !S.branch || Date.now() - JEQ.t < 30000) return;
+  JEQ.t = Date.now();
+  api('quay.loiTrang', { l: JEQ.q.splice(0, 5), ua: navigator.userAgent.slice(0, 80) }).catch(function(){});
+}, 10000);
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function hhmm(iso){ var d = new Date(iso); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
@@ -1757,7 +1801,8 @@ function tvAct(act, id){
     if(!confirm('Đổi QR khách phòng '+x.roomName+'? Điện thoại đang nối bị ngắt, khách quét lại mã mới trên TV.')) return;
     api('quay.doiQr', {roomId:id}).then(function(r){ if(!r || !r.ok) alert((r&&r.msg)||'Không đổi được.'); sauTv(); }); return;
   }
-  if(act==='baolag'){
+  if(act==='baolag'){ baoLoiMo(id, x.roomName); return; }
+  if(act==='baolag0'){
     api('quay.baoLag', {roomId:id}).then(function(r){
       if(!r || !r.ok) alert((r&&r.msg)||'Chưa ghi được, thử lại.');
       else if(r.lap) toast('Phòng '+x.roomName+' vừa được báo lag rồi — cảm ơn, đã ghi nhận.');
@@ -2635,6 +2680,38 @@ $('btnMkCancel').addEventListener('click', closeMkModal);
 $('btnMkSubmit').addEventListener('click', submitMk);
 $('btnPhongThem').addEventListener('click', phongThem);
 $('btnQrDong').addEventListener('click', function(){ $('qrKhach').classList.remove('show'); });
+/* ---------- 12/2026: Báo lỗi có phân loại (chỉ quầy) ---------- */
+var BAO_LOAI = [
+  ['lag', '🐌 Giật, lag', 'hình đứng, chờ tải'],
+  ['tieng', '🔇 Không có tiếng', 'có hình nhưng im'],
+  ['lech', '🎚 Lệch hình và tiếng', 'lời chạy không khớp nhạc'],
+  ['den', '⬛ TV đen', 'không lên hình / màn chờ'],
+  ['dung', '⏸ Đứng bài', 'treo, bấm không ăn'],
+  ['sai', '🔀 Sai bài', 'không theo hàng chờ'],
+  ['kara', '🎤 Không phải karaoke', 'không có lời / bản lỗi'],
+  ['khac', '❓ Lỗi khác', 'ghi rõ ở ô bên dưới']
+];
+var BL = { id: '', ten: '' };
+function baoLoiMo(id, ten){
+  BL.id = id; BL.ten = ten || '';
+  $('baoLoiTen').textContent = 'Báo lỗi phòng ' + BL.ten;
+  $('baoLoiGc').value = '';
+  $('baoLoiDs').innerHTML = BAO_LOAI.map(function(o){ return '<button type="button" data-loai="'+o[0]+'">'+o[1]+'<small>'+o[2]+'</small></button>'; }).join('');
+  $('baoLoi').classList.add('show');
+}
+$('baoLoiHuy').addEventListener('click', function(){ $('baoLoi').classList.remove('show'); });
+$('baoLoi').addEventListener('click', function(ev){ if(ev.target === this) this.classList.remove('show'); });
+$('baoLoiDs').addEventListener('click', function(ev){
+  var el = ev.target.closest('[data-loai]'); if(!el || !BL.id) return;
+  var loai = el.getAttribute('data-loai'), gc = $('baoLoiGc').value.trim(), ten = BL.ten;
+  if(loai === 'khac' && !gc){ $('baoLoiGc').focus(); toast('Ghi vài chữ khách gặp lỗi gì nhé.'); return; }
+  $('baoLoi').classList.remove('show');
+  api('quay.baoLag', {roomId: BL.id, loai: loai, ghiChu: gc}).then(function(r){
+    if(!r || !r.ok) alert((r&&r.msg)||'Chưa ghi được, thử lại.');
+    else if(r.lap) toast('Phòng '+ten+' vừa được báo lỗi rồi (chờ 20 giây mới báo tiếp) — đã ghi nhận.');
+    else toast(r.tv ? 'Đã ghi lỗi phòng '+ten+' — TV đang gửi số đo về cho admin.' : 'Đã ghi lỗi phòng '+ten+', nhưng TV đang không nối nên chưa có số đo.');
+  }).catch(function(){ alert('Chưa ghi được, kiểm tra mạng rồi thử lại.'); });
+});
 $('btnQrCopy').addEventListener('click', function(){ chep(S.qrUrl, 'Đã chép liên kết khách'); });
 window.addEventListener('hashchange', function(){ var c = maGan(location.hash); if(c){ GAN = c; if(S.tok){ moTabTv(); drawTv(); } } });
 if(GAN) $('lgGan').style.display = 'flex';
@@ -2993,7 +3070,7 @@ vtNutDangNhap();
 
 /* =================== Tab 🔌 Kết nối (chỉ admin) =================== */
 var KN = { ngay: 7, cn: '', sub: 'tq', nk: [], nkHet: false, loc: { phong: '', phongTen: '', role: '', ev: '', ip: '', quanh: 0 }, ten: {}, tq: null, ipXem: '', tuan: 8, cb: null };
-var KN_VAI = { tv: 'TV', tablet: 'MTB', remote: 'ĐT', phong: 'Phòng' };
+var KN_VAI = { tv: 'TV', tablet: 'MTB', remote: 'ĐT', phong: 'Phòng', quay: 'Quầy' };
 function knZ(n){ return (n<10?'0':'')+n; }
 function knTg(t){ var d = new Date(t); return knZ(d.getDate())+'/'+knZ(d.getMonth()+1)+' '+knZ(d.getHours())+':'+knZ(d.getMinutes())+':'+knZ(d.getSeconds()); }
 function knTgN(t){ if(!t) return '—'; var d = new Date(t); return knZ(d.getDate())+'/'+knZ(d.getMonth()+1)+' '+knZ(d.getHours())+':'+knZ(d.getMinutes()); }
@@ -3127,7 +3204,12 @@ function knSuKien(e, pl){
       + (p.lag?'<div class="knsm"><b>🐌 quầy đã báo lag '+p.lag+' lần trong bài này</b></div>':'');
     cls = (xau || p.lag) ? 'kn-ev-cat' : 'kn-ev-noi'; }
   else if(e.ev==='lag'){ var lg = {}; try{ lg = JSON.parse(e.dg||'{}'); }catch(x){}
-    tx = '🐌 <b>QUẦY BÁO LAG</b>'+(lg.by?' · '+esc(lg.by):'')+(lg.tv?'':' · TV không nối lúc báo'); cls = 'kn-ev-rot'; }
+    tx = '🛠 <b>QUẦY BÁO LỖI: '+esc(knLoaiTen(lg.loai||'lag')).toUpperCase()+'</b>'+(lg.by?' · '+esc(lg.by):'')+(lg.tv?'':' · TV không nối lúc báo')+(lg.gc?'<div class="knsm">“'+esc(lg.gc)+'”</div>':''); cls = 'kn-ev-rot'; }
+  else if(e.ev==='lenh'){ var lc = {}; try{ lc = JSON.parse(e.dg||'{}'); }catch(x){}
+    tx = '📨 lệnh khách: '+(lc.n||0)+' lệnh, TV nhận '+(lc.ok||0)+(lc.la!=null?' · trễ TB '+knMs(lc.la):'')+(lc.lx?' · chậm nhất '+knMs(lc.lx):'')+(lc.re?' · <b>gửi lại '+lc.re+' lần</b>':'')+(lc.ex?' · <b>MẤT '+lc.ex+' lệnh</b> ('+knExa(lc.exa)+')':'');
+    cls = lc.ex ? 'kn-ev-rot' : (lc.re || (lc.la||0) > 3000) ? 'kn-ev-cat' : 'kn-ev-noi'; }
+  else if(e.ev==='jsloi'){ var jl = {}; try{ jl = JSON.parse(e.dg||'{}'); }catch(x){}
+    tx = '🐞 lỗi trang '+esc(jl.pg||'')+(jl.by?' · '+esc(jl.by):'')+(jl.l||[]).map(function(x){ return '<div class="knsm">'+esc(x.m)+(x.s?' — '+esc(x.s)+(x.ln?':'+x.ln:''):'')+(x.n>1?' ×'+x.n:'')+'</div>'; }).join(''); cls = 'kn-ev-cat'; }
   else if(e.ev==='lagtv'){ var l2 = {}; try{ l2 = JSON.parse(e.dg||'{}'); }catch(x){}
     tx = '↳ số đo TV lúc báo lag:'+knDoNet(l2)+'<div class="knsm">'+knLagDong(l2)+'</div>'; cls = 'kn-ev-rot'; }
   else if(e.ev==='hg'){ tx = '⏱ Nhắc giờ: '+esc(e.why||'đổi'); cls = 'kn-ev-cat'; }
@@ -3170,6 +3252,7 @@ function knVe(){
   else if(KN.sub==='xh') knXh();
   else if(KN.sub==='cb') knCb();
   else if(KN.sub==='bh') knBh();
+  else if(KN.sub==='chd') knChd();
 }
 /* ---------- Tổng quan ---------- */
 function knTq(){
@@ -3329,8 +3412,8 @@ function knMay(){
 /* ---------- Nhật ký ---------- */
 function knNkLoc(){
   var L = KN.loc, h = '<div class="knf">'
-    + '<select id="knfRole"><option value="">Mọi thiết bị</option><option value="tv">TV</option><option value="tablet">Máy tính bảng</option><option value="remote">Điện thoại khách</option></select>'
-    + '<select id="knfEv"><option value="">Mọi sự kiện</option><option value="rot">Chỉ RỚT</option><option value="noi">Nối vào</option><option value="tai">Nối lại (máy tự báo)</option><option value="kd">⏻ TV khởi động (vì sao mở lại)</option><option value="phat">🎵 Phát nhạc trên TV (giật/đứng hình)</option><option value="lag">🐌 Quầy báo lag</option><option value="cat">Server cắt</option><option value="tuchoi">Bị từ chối</option><option value="hg">⏱ Nhắc giờ (khách đổi)</option><option value="mo">Mở phòng</option><option value="dong">Đóng phòng</option></select>'
+    + '<select id="knfRole"><option value="">Mọi thiết bị</option><option value="tv">TV</option><option value="tablet">Máy tính bảng</option><option value="remote">Điện thoại khách</option><option value="quay">Quầy</option></select>'
+    + '<select id="knfEv"><option value="">Mọi sự kiện</option><option value="rot">Chỉ RỚT</option><option value="noi">Nối vào</option><option value="tai">Nối lại (máy tự báo)</option><option value="kd">⏻ TV khởi động (vì sao mở lại)</option><option value="phat">🎵 Phát nhạc trên TV (giật/đứng hình)</option><option value="lag">🛠 Quầy báo lỗi</option><option value="lenh">📨 Lệnh khách (trễ / mất)</option><option value="jsloi">🐞 Lỗi trang</option><option value="cat">Server cắt</option><option value="tuchoi">Bị từ chối</option><option value="hg">⏱ Nhắc giờ (khách đổi)</option><option value="mo">Mở phòng</option><option value="dong">Đóng phòng</option></select>'
     + '<input id="knfIp" placeholder="Lọc IP" style="width:150px" value="'+esc(L.ip)+'">'
     + (L.phong ? '<span class="knchip">Phòng '+esc(L.phongTen)+'<button data-bo="phong" title="Bỏ lọc">✕</button></span>' : '')
     + (L.quanh ? '<span class="knchip">±2 phút quanh '+knTg(L.quanh)+'<button data-bo="quanh" title="Bỏ lọc">✕</button></span>' : '')
@@ -3364,6 +3447,107 @@ function knCsv(){
   a.download = 'ket-noi-'+(KN.cn||'tat-ca')+'-'+new Date().toISOString().slice(0,10)+'.csv'; document.body.appendChild(a); a.click(); a.remove();
 }
 /* ---------- Bài hay chọn (đếm lượt bấm Chọn / Ưu tiên trên điện thoại và máy tính bảng, giữ vĩnh viễn) ---------- */
+/* ---------- 12/2026: 🩺 Chẩn đoán khi hát ----------
+   Một chỗ để bắt lỗi khi khách hát: lệnh khách có tới TV không, quầy báo lỗi theo loại, bài hay lỗi, lỗi trang, chất lượng phát theo ngày,
+   tỉ lệ bài có vấn đề theo số phòng đang mở, mạng thật và máy của từng TV (mạng thật / máy cần APK 3.3). */
+function knLoaiTen(l){ var o = (typeof BAO_LOAI !== 'undefined' ? BAO_LOAI : []).filter(function(x){ return x[0]===l; })[0]; return o ? o[1].replace(/^\S+\s/, '') : (l==='lag' ? 'Giật, lag' : l); }
+function knMs(ms){ if(ms==null) return '—'; return ms < 1000 ? Math.round(ms)+' ms' : (ms/1000).toFixed(ms < 10000 ? 1 : 0).replace('.', ',')+' giây'; }
+var KN_LENH = { add:'chọn bài', mix:'nghe nhạc', prio:'ưu tiên', up:'lên đầu', remove:'xoá bài', next:'qua bài', replay:'hát lại', karaoke:'về karaoke', play:'phát/dừng', mute:'tắt tiếng' };
+function knExa(o){ return Object.keys(o||{}).map(function(k){ return (KN_LENH[k]||k)+' '+o[k]; }).join(', ') || '—'; }
+var KN_YTERR = { 2:'mã video sai', 5:'lỗi trình phát', 100:'video đã xoá / riêng tư', 101:'cấm nhúng', 150:'cấm nhúng', 153:'thiếu nguồn trang' };
+function knPct(a, b){ return b ? Math.round(100*a/b) : 0; }
+function knBar(p){ p = Math.max(0, Math.min(100, p)); return '<div class="cdbar" title="'+p+'%"><i style="width:'+Math.max(p, p?3:0)+'%"></i></div>'; }
+function knSong(r){ if(r==null) return ''; return r >= -55 ? 'mạnh' : r >= -67 ? 'khá' : r >= -75 ? 'yếu' : 'rất yếu'; }
+function knNt(n){
+  if(!n || !n.t) return '<span class="knsm">chưa có (cần APK 3.3)</span>';
+  if(n.t==='e') return '<span class="cdpill g">🔌 Dây LAN</span>'+(n.ls?' <span class="knsm">'+n.ls+' Mb/s</span>':'');
+  if(n.t==='w') return '<span class="cdpill '+(n.r!=null && n.r < -70 ? 'r' : n.r!=null && n.r < -62 ? 'y' : 'g')+'">📶 Wifi'+(n.r!=null?' '+n.r+' dBm ('+knSong(n.r)+')':'')+'</span>'
+    + '<span class="knsm"> '+(n.ls?n.ls+' Mb/s':'')+(n.f?' · '+(n.f>=4900?'5 GHz':'2,4 GHz'):'')+'</span>';
+  return '<span class="cdpill y">'+(n.t==='m'?'📱 4G/5G':n.t==='n'?'⛔ không mạng':'Mạng khác')+'</span>';
+}
+function knChd(){
+  var dai = KN.chdDai || 30;
+  knGoi('admin.knChanDoan', { dai: dai }).then(function(r){ KN.chd = r; knChdVe(r); }).catch(knLoi);
+}
+function knChdVe(r){
+  var dai = r.dai || 30, h = '', L = r.lenh || {};
+  h += '<div class="knnote">Mục này gom các số đo để <b>bắt lỗi khi khách hát</b>. Khoảng xem theo nút ngày ở trên (trừ “Theo ngày”, có nút riêng). Số đo lệnh và lỗi trang chỉ có từ khi bản này được cập nhật; mạng thật và thông tin máy cần TV cài <b>APK 3.3</b>.</div>';
+  /* A. Lệnh của khách */
+  h += '<div class="cdsec">📨 Lệnh của khách có tới TV không</div><div class="stats">';
+  [['remote','Điện thoại khách'],['tablet','Máy tính bảng']].forEach(function(o){
+    var x = L[o[0]];
+    if(!x){ h += '<div class="stat"><div class="k">'+o[1]+'</div><div class="v" style="font-size:16px">chưa có số đo</div></div>'; return; }
+    var mat = knPct(x.ex, x.n), cls = x.ex ? 'r' : (x.la||0) > 2000 ? 'y' : 'g';
+    h += '<div class="stat '+cls+'"><div class="k">'+o[1]+' · '+knSo(x.n)+' lệnh</div><div class="v" style="font-size:22px">trễ '+knMs(x.la)+'</div>'
+      + '<div class="knsm">TV nhận '+knSo(x.ok)+' · chậm nhất '+knMs(x.lx)+' · gửi lại '+knSo(x.re)+' lần<br><b style="color:'+(x.ex?'var(--bad)':'var(--ok)')+'">mất '+knSo(x.ex)+' lệnh ('+mat+'%)</b>'+(x.ex?' — '+esc(knExa(x.exa)):'')+'</div></div>';
+  });
+  h += '</div>';
+  var lt = r.lenhTop || [];
+  if(lt.length) h += '<div class="tblwrap"><table><thead><tr><th>Phòng</th><th>Lệnh</th><th>Trễ TB</th><th>Chậm nhất</th><th>Gửi lại</th><th>Mất</th></tr></thead><tbody>'
+    + lt.map(function(x){ return '<tr class="kn-tr" data-nk-cn="'+esc(x.cn)+'" data-nk-phong="'+esc(x.phong_id)+'" data-nk-ten="'+esc(x.phong)+'" data-nk-ev="lenh"><td><b>'+esc(x.phong)+'</b><div class="knsm">'+esc(knTenCn(x.cn))+'</div></td><td>'+knSo(x.n)+'</td><td>'+knMs(x.la)+'</td><td>'+knMs(x.lx)+'</td><td>'+knSo(x.re)+'</td><td>'+(x.ex?'<b style="color:var(--bad)">'+x.ex+'</b> <span class="knsm">'+esc(knExa(x.exa))+'</span>':'0')+'</td></tr>'; }).join('')
+    + '</tbody></table></div>';
+  else h += '<div class="knsm">Chưa phòng nào có lệnh bị mất, phải gửi lại hay trễ quá 3 giây.</div>';
+  h += '<div class="knsm" style="margin-top:6px">Trễ = từ lúc khách bấm tới lúc TV báo đã nhận. “Mất” = lệnh hết hạn mà TV chưa nhận (khách phải chọn lại). Bấm một dòng để xem nhật ký phòng đó.</div>';
+  /* B. Quầy báo lỗi */
+  var bl = r.baoLoai || {}, blk = Object.keys(bl).sort(function(a,b){ return bl[b]-bl[a]; });
+  h += '<div class="cdsec">🛠 Quầy báo lỗi</div>';
+  h += blk.length ? '<div style="margin-bottom:8px">'+blk.map(function(k){ return '<span class="cdpill r">'+esc(knLoaiTen(k))+' · '+bl[k]+'</span>'; }).join(' ')+'</div>' : '<div class="knsm">Chưa có lần báo lỗi nào trong khoảng này.</div>';
+  var bd = r.baoDs || [];
+  if(bd.length) h += '<div class="tblwrap"><table><thead><tr><th>Lúc</th><th>Phòng</th><th>Loại</th><th>Ghi chú</th><th></th></tr></thead><tbody>'
+    + bd.slice(0, 30).map(function(x){ return '<tr><td>'+knTg(x.t)+'</td><td><b>'+esc(x.phong)+'</b><div class="knsm">'+esc(knTenCn(x.cn))+'</div></td><td>'+esc(knLoaiTen(x.loai))+(x.tv?'':' <span class="knsm">(TV không nối)</span>')+'</td><td>'+esc(x.gc||'')+(x.by?'<div class="knsm">'+esc(x.by)+'</div>':'')+'</td>'
+      + '<td><button class="btn btn-ghost btn-sm" data-nk-cn="'+esc(x.cn)+'" data-nk-phong="'+esc(x.phong_id)+'" data-nk-ten="'+esc(x.phong)+'" data-quanh="'+x.t+'">±2 phút</button></td></tr>'; }).join('')
+    + '</tbody></table></div>';
+  /* C. Bài hay lỗi */
+  var bai = r.baiLoi || [];
+  h += '<div class="cdsec">🎵 Bài hay có vấn đề</div>';
+  if(bai.length) h += '<div class="tblwrap"><table><thead><tr><th>Bài</th><th>Số phòng</th><th>Số lần</th><th>Lỗi trình phát</th><th>Đổi nguồn</th><th>Đứng hình</th><th>Mở chậm</th><th>Lần cuối</th></tr></thead><tbody>'
+    + bai.map(function(x){ var er = Object.keys(x.err||{}).map(function(k){ return '<span class="cdpill r">'+k+' '+esc(KN_YTERR[k]||'')+' ×'+x.err[k]+'</span>'; }).join(' ');
+      return '<tr><td><b>'+esc(x.ten||'(chưa có tên)')+'</b><div class="knsm"><a href="https://www.youtube.com/watch?v='+esc(x.id)+'" target="_blank" rel="noopener">'+esc(x.id)+'</a></div></td><td><b>'+x.soPhong+'</b></td><td>'+x.n+'</td><td>'+(er||'—')+'</td><td>'+(x.fb||'—')+'</td><td>'+(x.bn?x.bn+' lần ('+knDown(x.bms)+')':'—')+'</td><td>'+(x.cham||'—')+'</td><td>'+knTgN(x.cuoi)+'</td></tr>'; }).join('')
+    + '</tbody></table></div><div class="knsm" style="margin-top:6px">Một bài có vấn đề ở <b>nhiều phòng</b> thì lỗi do bài (bản video), nên gỡ hoặc thay bản khác trong kho. Chỉ ở một phòng thì xem TV/mạng phòng đó.</div>';
+  else h += '<div class="knsm">Chưa có bài nào có vấn đề trong khoảng này.</div>';
+  /* D. Lỗi trang */
+  var js = r.jsloi || [];
+  h += '<div class="cdsec">🐞 Lỗi trang (JavaScript)</div>';
+  if(js.length) h += '<div class="tblwrap"><table><thead><tr><th>Lỗi</th><th>Ở đâu</th><th>Số máy</th><th>Số lần</th><th>Lần cuối</th></tr></thead><tbody>'
+    + js.map(function(x){ return '<tr><td><b>'+esc(x.m)+'</b><div class="knsm">'+(x.k==='r'?'lỗi chưa bắt (promise)':x.k==='res'?'không tải được file':'lỗi trang')+(x.s?' · '+esc(x.s)+(x.ln?' dòng '+x.ln:''):'')+'</div></td>'
+      + '<td>'+(x.vai||[]).map(function(v){ return '<span class="cdpill">'+esc(KN_VAI[v]||v)+'</span>'; }).join('')+'<div class="knsm">'+esc((x.cn||[]).map(knTenCn).join(', '))+'</div></td><td>'+x.may+'</td><td>'+x.n+'</td><td>'+knTgN(x.cuoi)+'<div class="knsm">'+esc(x.ua||'')+'</div></td></tr>'; }).join('')
+    + '</tbody></table></div>';
+  else h += '<div class="knsm">Chưa ghi nhận lỗi trang nào.</div>';
+  /* E. Tải lúc hát */
+  var tai = r.tai || {}, tk = ['1–2','3–5','6–10','>10'].filter(function(k){ return tai[k]; });
+  h += '<div class="cdsec">🏟 Bài có vấn đề theo số phòng đang mở cùng lúc</div>';
+  if(tk.length) h += '<div class="tblwrap"><table><thead><tr><th>Số phòng mở cùng lúc (cùng chi nhánh)</th><th>Số bài</th><th>Có vấn đề</th><th></th><th>Đứng hình / 100 bài</th></tr></thead><tbody>'
+    + tk.map(function(k){ var x = tai[k], p = knPct(x.xau, x.bai); return '<tr><td><b>'+k+' phòng</b></td><td>'+knSo(x.bai)+'</td><td>'+p+'%</td><td>'+knBar(p)+'</td><td>'+(x.bai?Math.round(100*x.bn/x.bai):0)+'</td></tr>'; }).join('')
+    + '</tbody></table></div><div class="knsm" style="margin-top:6px">Tỉ lệ tăng rõ khi nhiều phòng cùng hát ⇒ đường mạng quán không đủ cho giờ cao điểm. Không tăng ⇒ lỗi nằm ở từng TV / từng bài.</div>';
+  else h += '<div class="knsm">Chưa đủ dữ liệu mở / đóng phòng trong khoảng này.</div>';
+  /* F. Theo ngày */
+  var nd = r.theoNgay || [];
+  h += '<div class="cdsec">📅 Chất lượng phát theo ngày</div><div class="knf"><span class="knsm">Xem</span><div class="knseg" id="knChdDai">'+[[30,'30 ngày'],[90,'90 ngày'],[180,'180 ngày']].map(function(o){ return '<button data-dai="'+o[0]+'"'+(o[0]===dai?' class="on"':'')+'>'+o[1]+'</button>'; }).join('')+'</div></div>';
+  if(nd.length) h += '<div class="tblwrap"><table><thead><tr><th>Ngày</th><th>Số bài</th><th>Có vấn đề</th><th></th><th>Đứng hình</th><th>Mở bài TB</th><th>Lỗi phát</th><th>Tắt tiếng / bị chặn tiếng</th><th>1080p · 720p · thấp hơn</th></tr></thead><tbody>'
+    + nd.slice().reverse().map(function(x){ var p = knPct(x.xau, x.bao), q = (+x.q10||0)+(+x.q7||0)+(+x.qt||0);
+      return '<tr><td>'+knBhNgay(x.ngay)+'</td><td>'+knSo(x.n)+'</td><td>'+p+'%</td><td>'+knBar(p)+'</td><td>'+(x.bn?x.bn+' lần ('+knDown(x.bms)+')':'—')+'</td><td>'+(x.stn?knMs(x.st/x.stn):'—')+'</td><td>'+(x.err||'—')+'</td>'
+        + '<td>'+(x.mu?knDown(x.mu):'—')+' / '+(x.lk?'<b>'+knDown(x.lk)+'</b>':'—')+'</td><td class="knsm">'+(q?knPct(x.q10,q)+'% · '+knPct(x.q7,q)+'% · '+knPct(x.qt,q)+'%':'—')+'</td></tr>'; }).join('')
+    + '</tbody></table></div><div class="knsm" style="margin-top:6px">“Có vấn đề” tính trên các bài TV báo riêng (5 bài đầu sau khi bật + mọi bài xấu). Bảng ngày giữ 180 ngày, chỉ có từ khi bản này được cập nhật.</div>';
+  else h += '<div class="knsm">Chưa có dữ liệu theo ngày (bắt đầu đếm từ khi bản này được cập nhật).</div>';
+  var tp = (r.theoPhong || []).filter(function(x){ return +x.xau > 0; });
+  if(tp.length) h += '<div class="tblwrap" style="margin-top:10px"><table><thead><tr><th>TV phòng</th><th>Số bài</th><th>Có vấn đề</th><th>Đứng hình</th><th>Mở bài TB</th><th>Bị chặn tiếng</th></tr></thead><tbody>'
+    + tp.slice(0, 20).map(function(x){ return '<tr class="kn-tr" data-nk-cn="'+esc(x.cn)+'" data-nk-phong="'+esc(x.phong_id)+'" data-nk-ten="'+esc(x.phong)+'" data-nk-ev="phat"><td><b>'+esc(x.phong)+'</b><div class="knsm">'+esc(knTenCn(x.cn))+'</div></td><td>'+knSo(x.n)+'</td><td>'+x.xau+' ('+knPct(x.xau, x.bao)+'%)</td><td>'+(x.bn?x.bn+' lần':'—')+'</td><td>'+(x.stn?knMs(x.st/x.stn):'—')+'</td><td>'+(x.lk?knDown(x.lk):'—')+'</td></tr>'; }).join('')
+    + '</tbody></table></div>';
+  /* G. Mạng & máy từng TV */
+  var tv = r.tv || [];
+  h += '<div class="cdsec">📺 Mạng thật và máy của từng TV</div>';
+  if(tv.length) h += '<div class="tblwrap"><table><thead><tr><th>TV phòng</th><th>Mạng</th><th>Máy</th><th>RAM trống</th><th>Nóng máy</th><th>Lệch giờ</th><th>Tới YouTube</th></tr></thead><tbody>'
+    + tv.map(function(x){ var m = x.may || {}, th = x.th != null ? x.th : m.th;
+      return '<tr><td><b>'+esc(x.phong)+'</b><div class="knsm">'+esc(knTenCn(x.cn))+'</div></td><td>'+knNt(x.nt)+'</td>'
+        + '<td>'+(m.md ? '<b>'+esc((m.mf?m.mf+' ':'')+m.md)+'</b><div class="knsm">Android '+esc(m.an||'?')+(m.wv?' · WebView '+esc(m.wv):'')+(m.ram?' · RAM '+(m.ram/1024).toFixed(1).replace('.', ',')+'GB':'')+(m.st!=null?' · trống '+(m.st/1024).toFixed(1).replace('.', ',')+'GB':'')+'</div>' : '<span class="knsm">'+esc(x.ua||'chưa có (cần APK 3.3)')+(x.mem?' · '+x.mem+'GB':'')+'</span>')+'</td>'
+        + '<td>'+(x.rf!=null?(x.rf < 300 ? '<b style="color:var(--bad)">'+x.rf+' MB</b>' : x.rf+' MB'):'—')+'</td>'
+        + '<td>'+(th!=null?(th>=3?'<span class="cdpill r">nóng ('+th+')</span>':th>=1?'<span class="cdpill y">ấm ('+th+')</span>':'<span class="cdpill g">bình thường</span>'):'—')+'</td>'
+        + '<td>'+(x.lech!=null?(Math.abs(x.lech)>=120?'<b style="color:var(--bad)">'+(x.lech>0?'nhanh ':'chậm ')+knTuoi(Math.abs(x.lech))+'</b>':Math.abs(x.lech)>=10?(x.lech>0?'nhanh ':'chậm ')+x.lech+'s':'đúng giờ'):'—')+'</td>'
+        + '<td>'+(x.ytm!=null?knMs(x.ytm)+(x.ytx&&x.ytx>x.ytm?' <span class="knsm">(chậm nhất '+knMs(x.ytx)+')</span>':''):'—')+(x.ytf?' <span class="cdpill r">không tới '+x.ytf+' lần</span>':'')+'</td></tr>'; }).join('')
+    + '</tbody></table></div><div class="knsm" style="margin-top:6px">Wifi dưới −70 dBm là sóng yếu, dễ giật; TV nên cắm dây. RAM trống dưới 300 MB dễ đứng hình hoặc app tự tắt. “Tới YouTube” là thời gian TV mở thử youtube.com (5 phút/lần), khác với ping tới máy chủ BMB.</div>';
+  else h += '<div class="knsm">Chưa có số đo TV nào trong khoảng này.</div>';
+  $('knBody').innerHTML = h;
+}
 function knBhNgay(d){ return d ? d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4) : '—'; }
 function knBh(){
   var ky = KN.bhKy || 0;
@@ -3606,6 +3790,7 @@ $('knBody').addEventListener('click', function(ev){
   }
   if((el = t.closest('[data-bo]'))){ var k = el.getAttribute('data-bo'); if(k==='phong'){ KN.loc.phong = ''; KN.loc.phongTen = ''; } else KN.loc[k] = 0; KN.nk = []; knNk(); return; }
   if((el = t.closest('[data-tuan]'))){ KN.tuan = +el.getAttribute('data-tuan'); knVe(); return; }
+  if((el = t.closest('#knChdDai button'))){ KN.chdDai = +el.getAttribute('data-dai') || 30; knVe(); return; }
   if(t.id==='cbLuu'){ t.disabled = true; knGoi('admin.knCanhBaoLuu', { bat: $('cbBat').checked?1:0, nguong: +$('cbNguong').value, cuaSo: +$('cbCuaSo').value, imLang: +$('cbIm').value })
     .then(function(x){ KN.cb = x; knCbVe(x); toast('Đã lưu cài đặt cảnh báo.'); }).catch(function(e){ t.disabled = false; toast(e.message||'Không lưu được.'); }); return; }
   if(t.id==='cbThu'){ t.disabled = true; knGoi('admin.knCanhBaoThu').then(function(){ t.disabled = false; toast('Đã gửi tin thử, kiểm tra Telegram.'); }).catch(function(e){ t.disabled = false; toast(e.message||'Không gửi được.'); }); return; }
@@ -3812,7 +3997,7 @@ function drawerHtml(x){
   h += '<div class="row">';
   if(canGan) h += b('gan', GANNET.same === false ? 'btn-bad' : 'btn-y', GANNET.same === false ? 'Vẫn gán (chắc chắn '+tenMayT()+' ở đây)' : 'Gán '+tenMayT()+' này vào đây');
   if(!GAN) h += b('quet', 'btn-ghost', sic('tv')+' Gán TV &amp; MTB');
-  if(x.tv && x.open) h += b('baolag', 'btn-ghost', '🐌 Báo lag');
+  if(x.tv && x.open) h += b('baolag', 'btn-ghost', '🛠 Báo lỗi');
   if(x.tv) h += b('gotv', 'btn-ghost', 'Gỡ TV');
   if(S.quanLy && x.tablets) h += b('gomtb', 'btn-ghost', 'Gỡ MTB');
   if(S.vaiTro === 'admin' && x.tokTv) h += b('lktv', 'btn-ghost', 'Chép liên kết TV');
