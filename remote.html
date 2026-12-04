@@ -1803,6 +1803,15 @@ stickTop();
   document.addEventListener('focusin', e => { if(!isTxt(e.target)) return; clearTimeout(t); document.body.classList.add('kb');
     if(e.target.id === 'q' && !document.body.classList.contains('wide')) setTimeout(() => { if(document.activeElement === e.target) scrollTo(0, 0); }, 320); });
   document.addEventListener('focusout', () => { clearTimeout(t); t = setTimeout(() => { if(!isTxt(document.activeElement)) document.body.classList.remove('kb'); }, 200); });
+  /* Android: nút hạ bàn phím chỉ giấu bàn phím, ô tìm vẫn giữ con trỏ (không có focusout) → theo dõi chiều cao màn hình: cao trở lại thì bỏ chế độ bàn phím + thả ô nhập */
+  let full = 0;
+  const hh = () => (window.visualViewport ? visualViewport.height : innerHeight);
+  const kbOff = () => { document.body.classList.remove('kb'); const a = document.activeElement; if(isTxt(a)) a.blur(); };
+  const onSize = () => { const h = hh(); if(!document.body.classList.contains('kb')){ full = Math.max(full * .98, h); return; } if(full && h >= full * .85) kbOff(); };
+  full = hh();
+  try{ visualViewport.addEventListener('resize', onSize); }catch(e){}
+  addEventListener('resize', onSize);
+  document.addEventListener('pointerdown', e => { if(document.body.classList.contains('kb') && !isTxt(e.target) && !e.target.closest('#searchBox')) kbOff(); }, true);
 })();
 /* Ô tìm tự ẩn khi cuộn xuống, cuộn ngược lên (dù chỉ một chút) hoặc về đầu danh sách thì hiện lại. Chỉ 1 bộ nghe cuộn nhẹ, đổi 1 class, không đo bố cục. */
 (function(){
