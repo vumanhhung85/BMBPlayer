@@ -503,6 +503,37 @@
   #ngStrip button{flex:0 0 auto; border:1.5px solid rgba(255,255,255,.55); background:rgba(255,255,255,.14); color:#fff; border-radius:999px; padding:7px 11px; font:inherit; font-size:12.5px; font-weight:800}
   #ngStrip button.hot{background:#FFD21A; border-color:#FFD21A; color:#3A0F5A}
   #ngStrip button:active{transform:scale(.95)}
+
+  /* ===== Máy tính bảng ngang (04/12/2026): cột phải gọn, nhường chỗ cho hàng chờ; ô tìm tự ẩn khi cuộn xuống ===== */
+  body.wide .sNow{ display:flex; align-items:stretch; gap:10px; padding:8px 10px; background:var(--tint); border-bottom:1px solid var(--line) }
+  body.wide .sNow .th{ flex:0 0 112px; width:112px; max-height:none; aspect-ratio:16/9; border-radius:10px; box-shadow:0 4px 12px -6px rgba(75,18,114,.6) }
+  body.wide .sNow .idle{ font-size:10px; text-align:center; padding:0 6px; line-height:1.3 }
+  body.wide .sNow .tt{ flex:1; min-width:0; padding:0; background:none; -webkit-line-clamp:3; font-size:14px; align-self:center }
+  body.wide .sCtl{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px 4px; border-bottom:none }
+  body.wide .sg{ display:flex; align-items:center; gap:6px }
+  body.wide .sgv{ gap:2px; padding:2px 4px; border-radius:99px; background:linear-gradient(135deg,#FFF1C2,#FFE08A); border:1.5px solid #F2B705 }
+  body.wide .sCtl button{ padding:0; gap:0 }
+  body.wide .sCtl .l{ display:none }
+  body.wide .sCtl .i{ width:40px; height:40px }
+  body.wide .sCtl .i svg{ width:21px; height:21px }
+  body.wide .sCtl button.primary .i{ width:48px; height:48px } body.wide .sCtl button.primary .i svg{ width:26px; height:26px }
+  body.wide .sgv .i{ width:34px; height:34px; border-width:0; background:transparent; color:#5B2B00 } body.wide .sgv .i svg{ width:19px; height:19px }
+  body.wide .sgv button.off .i{ color:#D6314F }
+  body.wide .sVolN{ min-width:26px; text-align:center; font-size:16px; font-weight:900; color:#5B2B00; font-variant-numeric:tabular-nums }
+  body.wide #side .seekRow{ padding:0 10px 6px; gap:6px }
+  body.wide #side .seekRow .sk{ min-width:0; height:26px; padding:0 8px; font-size:11px; border-radius:13px }
+  body.wide #side .seekRow .tm{ min-width:30px; font-size:11px }
+  body.wide #side .seekRow input{ height:26px }
+  body.wide #side .seekRow input::-webkit-slider-runnable-track{ height:3px; border-radius:2px }
+  body.wide #side .seekRow input::-moz-range-track{ height:3px } body.wide #side .seekRow input::-moz-range-progress{ height:3px }
+  body.wide #side .seekRow input::-webkit-slider-thumb{ width:14px; height:14px; margin-top:-5.5px; border-width:2px }
+  body.wide #side .seekRow input::-moz-range-thumb{ width:10px; height:10px }
+  body.wide .sHead{ padding:6px 12px 4px; border-top:1px solid var(--line) }
+  body.wide .sList .row{ padding:6px 4px } body.wide .sList .row img{ width:88px; height:50px }
+  /* Ô tìm: cuộn xuống thì trượt ẩn (không đổi bố cục nên không giật), chỉ cần cuộn ngược lên một chút là hiện lại */
+  #paneSearch #searchBox{ transition:transform .22s ease, box-shadow .2s }
+  #paneSearch #searchBox.sbHide{ transform:translateY(-110%); pointer-events:none; box-shadow:none }
+  body.wide #paneSearch #searchBox{ z-index:25 }
 </style>
 </head>
 <body>
@@ -625,15 +656,19 @@
 <aside id="side">
   <div class="sNow"><div class="th" id="sTh"><span class="idle">VUI LÒNG CHỌN BÀI HÁT</span></div><div class="tt" id="sTitle">—</div></div>
   <div class="sCtl">
-    <button class="primary" id="sPlay"><span class="i"></span><span class="l">Phát</span></button>
-    <button id="sNext"><span class="i"></span><span class="l">Qua bài</span></button>
-    <button id="sReplay"><span class="i"></span><span class="l">Hát lại</span></button>
-    <button id="sMute"><span class="i"></span><span class="l">Tắt tiếng</span></button>
-    <button id="sDown"><span class="i"></span><span class="l">Giảm âm</span></button>
-    <button id="sUp"><span class="i"></span><span class="l">Tăng âm</span></button>
+    <div class="sg">
+      <button class="primary" id="sPlay" title="Phát / Dừng"><span class="i"></span><span class="l">Phát</span></button>
+      <button id="sNext" title="Qua bài"><span class="i"></span><span class="l">Qua bài</span></button>
+      <button id="sReplay" title="Hát lại"><span class="i"></span><span class="l">Hát lại</span></button>
+    </div>
+    <div class="sg sgv" title="Âm lượng">
+      <button id="sMute" title="Tắt / bật tiếng"><span class="i"></span><span class="l">Tắt tiếng</span></button>
+      <button id="sDown" title="Giảm âm"><span class="i"></span><span class="l">Giảm âm</span></button>
+      <b class="sVolN" id="sVolN">–</b>
+      <button id="sUp" title="Tăng âm"><span class="i"></span><span class="l">Tăng âm</span></button>
+    </div>
   </div>
   <div class="seekHost"></div>
-  <div class="sVol">Âm lượng <b id="sVolN">–</b></div>
   <div class="sHead">BÀI KẾ TIẾP (<span id="sCount">0</span>)</div>
   <div class="sList" id="sList"></div>
 </aside>
@@ -1757,6 +1792,24 @@ function markStuck(){
 addEventListener('scroll', markStuck, { passive:true });
 $('paneSearch').addEventListener('scroll', markStuck, { passive:true });
 stickTop();
+/* Ô tìm tự ẩn khi cuộn xuống, cuộn ngược lên (dù chỉ một chút) hoặc về đầu danh sách thì hiện lại. Chỉ 1 bộ nghe cuộn nhẹ, đổi 1 class, không đo bố cục. */
+(function(){
+  const sb = $('searchBox'), pane = $('paneSearch'); let last = 0, acc = 0, hidden = false;
+  const set = h => { if(h !== hidden){ hidden = h; sb.classList.toggle('sbHide', h); } };
+  const onScroll = () => {
+    const wide = document.body.classList.contains('wide');
+    const y = wide ? pane.scrollTop : scrollY, d = y - last; last = y;
+    if(y < 24 || document.activeElement === $('q')){ acc = 0; set(false); return; }
+    if(d === 0) return;
+    if((d > 0) !== (acc > 0)) acc = 0;             // đổi chiều thì đếm lại
+    acc += d;
+    if(acc > 30) set(true);                        // cuộn xuống ~30px → ẩn
+    else if(acc < -6) set(false);                  // cuộn lên ~6px → hiện lại
+  };
+  addEventListener('scroll', onScroll, { passive:true });
+  pane.addEventListener('scroll', onScroll, { passive:true });
+  $('q').addEventListener('focus', () => set(false));
+})();
 $('uiBtn').onclick = e => { e.stopPropagation(); $('uiMenu').classList.toggle('show'); };
 document.addEventListener('click', e => { if(!e.target.closest('#uiMenu') && !e.target.closest('#uiBtn')) $('uiMenu').classList.remove('show'); });
 document.querySelectorAll('#uiMenu .uiSeg button').forEach(b => b.onclick = () => {
