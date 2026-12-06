@@ -111,3 +111,77 @@ body.wide.lon #dock .vol{ display:none !important }
 
 /* Gọi phục vụ: thanh giỏ nằm trên thanh dưới, chừa cột phải */
 body.wide.lon #odBar{ right: calc(var(--lonR) + 12px); bottom: calc(var(--lonH) + 10px) }
+
+/* ---- Gọi phục vụ trên màn lớn: trái = ô dịch vụ to nhiều màu, phải = nước uống dạng thẻ, ghi chú bên dưới ---- */
+body.wide.lon #paneOrder{ padding: clamp(10px,1.4vh,20px) clamp(14px,1.4vw,28px) 0 }
+body.wide.lon #odPane{ display:grid; grid-template-columns: minmax(0,1.05fr) minmax(0,1fr); column-gap: clamp(16px,2vw,40px); align-items:start;
+  padding: 0 0 calc(var(--lonH) + 90px) }
+body.wide.lon #odPane > .odH:nth-child(1){ grid-column:1; grid-row:1 }
+body.wide.lon #odSv{ grid-column:1; grid-row:2 }
+body.wide.lon #odPane > .odH:nth-child(3){ grid-column:2; grid-row:1 }
+body.wide.lon #odDr{ grid-column:2; grid-row:2 / span 2 }
+body.wide.lon #odNote{ grid-column:1; grid-row:3; min-height: clamp(70px,9vh,120px); font-size: var(--lonFs); border-radius:14px; margin-top: 14px }
+body.wide.lon #odPane > .odTiny{ grid-column:1; grid-row:4; font-size: calc(var(--lonFs) * .8); text-align:left }
+body.wide.lon .odH{ font-size: clamp(15px,1.15vw,22px); font-weight:900; color:#4B1272; letter-spacing:.8px; margin: 6px 2px 12px; display:flex; align-items:center; justify-content:space-between }
+body.wide.lon .odH .lsbtn{ font-size: clamp(13px,.95vw,18px); padding: 8px 16px; border-radius:999px }
+body.wide.lon .svgrid{ grid-template-columns: repeat(auto-fill, minmax(clamp(130px,10vw,200px),1fr)); gap: clamp(10px,1vw,18px) }
+body.wide.lon .svbtn{ flex-direction:column; justify-content:center; min-height: clamp(110px,15vh,180px); border-radius: 20px; border:none; color:#fff; font-weight:900; font-size: var(--lonFs);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:12px; text-align:center;
+  box-shadow: 0 10px 22px -12px rgba(42,13,69,.7); transition: transform .12s }
+body.wide.lon .svbtn:active{ transform: scale(.95) }
+body.wide.lon .svbtn .ico, body.wide.lon .svbtn .ico.ph, body.wide.lon .svbtn.on .ico{ width: clamp(60px,4.6vw,88px); height: clamp(60px,4.6vw,88px); border-radius: 50%;
+  background: rgba(255,255,255,.22); display:grid; place-items:center; font-size: clamp(30px,2.4vw,46px); line-height:1; flex:none }
+body.wide.lon .svbtn .tx, body.wide.lon .svbtn.on .tx{ color:#fff; text-align:center; font-size: var(--lonFs); text-shadow: 0 1px 2px rgba(0,0,0,.35) }
+body.wide.lon .svbtn:nth-child(6n+1){ background: linear-gradient(135deg,#8B5CF6,#6D28D9) }
+body.wide.lon .svbtn:nth-child(6n+2){ background: linear-gradient(135deg,#EC4899,#BE185D) }
+body.wide.lon .svbtn:nth-child(6n+3){ background: linear-gradient(135deg,#06B6D4,#0E7490) }
+body.wide.lon .svbtn:nth-child(6n+4){ background: linear-gradient(135deg,#F59E0B,#C2410C) }
+body.wide.lon .svbtn:nth-child(6n+5){ background: linear-gradient(135deg,#10B981,#047857) }
+body.wide.lon .svbtn:nth-child(6n+6){ background: linear-gradient(135deg,#F43F5E,#9F1239) }
+body.wide.lon .svbtn.on{ box-shadow: 0 0 0 5px #FFD21A, 0 12px 26px -10px rgba(255,159,26,.9); transform: translateY(-3px) }
+body.wide.lon .svbtn.on::after{ content:'✓ Đã chọn'; font-size: calc(var(--lonFs) * .75); background:#FFD21A; color:#3A0F5A; border-radius:999px; padding: 3px 12px }
+body.wide.lon #odDr{ display:grid; grid-template-columns: repeat(auto-fill, minmax(clamp(200px,14vw,280px),1fr)); gap: clamp(8px,.8vw,14px) }
+body.wide.lon .drow{ margin:0; padding: clamp(10px,1.2vh,16px) 14px; border-radius:16px; min-height: clamp(64px,8vh,92px); flex-wrap:wrap; row-gap:8px }
+body.wide.lon .drow .di{ flex: 1 1 60% }
+body.wide.lon .drow.on .di{ flex-basis:100% }            /* đã chọn: tên bài nước một dòng riêng, nút − số + xuống dưới, không bị bóp chữ */
+body.wide.lon .drow.on .qty{ margin-left:auto }
+body.wide.lon .drow .dic{ width: clamp(44px,3.4vw,60px); height: clamp(44px,3.4vw,60px); font-size: clamp(22px,1.8vw,32px) }
+body.wide.lon .drow .dtx{ font-size: var(--lonFs); white-space:normal; line-height:1.25 }
+body.wide.lon .qty button{ width: clamp(40px,3vw,54px); height: clamp(40px,3vw,54px); font-size: clamp(20px,1.6vw,28px) }
+body.wide.lon .qty .qn{ font-size: clamp(18px,1.4vw,26px); width: 2em }
+body.wide.lon #odBar{ left: clamp(14px,1.4vw,28px); padding: 12px 16px; border-radius: 18px; font-size: var(--lonFs) }
+body.wide.lon #odBar button{ font-size: var(--lonFs); padding: 12px 22px; border-radius: 14px }
+body.wide.lon #odSendBtn{ background: linear-gradient(135deg,#FF8A00,#F26A1B) !important; color:#fff !important; font-weight:900 }
+body.wide.lon #hgBox{ max-width: 760px }
+body.wide.lon .odOv .odCard{ width: min(620px, 92vw); font-size: var(--lonFs); padding: 26px }
+body.wide.lon .odOv .odCard h3{ font-size: clamp(20px,1.6vw,30px) }
+body.wide.lon .odOv .odCard button{ font-size: var(--lonFs); padding: 14px 20px }
+
+/* ---- Màn chờ (không ai chạm ~90 giây) ---- */
+#lonIdle{ display:none }
+body.lon #lonIdle{ position:fixed; inset:0; z-index:90; display:flex; flex-direction:column; align-items:center; justify-content:center; gap: 4vh;
+  opacity:0; pointer-events:none; transition: opacity .6s; background:#14061F; overflow:hidden; color:#fff }
+body.lon #lonIdle.on{ opacity:1; pointer-events:auto }
+#lonIdle .liBg{ position:absolute; inset:-60%; background: radial-gradient(circle at 20% 30%,rgba(236,72,153,.45),transparent 40%), radial-gradient(circle at 80% 70%,rgba(139,92,246,.55),transparent 45%), radial-gradient(circle at 60% 10%,rgba(34,211,238,.3),transparent 35%);
+  animation: liSpin 40s linear infinite; will-change: transform }
+@keyframes liSpin{ to{ transform: rotate(360deg) } }
+#lonIdle .liBox{ position:relative; display:flex; align-items:center; gap: 4vw; width: min(92vw, 1600px) }
+#lonIdle .liTh{ position:relative; flex: 0 0 52%; aspect-ratio:16/9; border-radius: 24px; overflow:hidden; background: linear-gradient(135deg,#4B1272,#2A0D45);
+  box-shadow: 0 0 0 4px #FFD21A, 0 30px 60px -20px rgba(0,0,0,.9) }
+#lonIdle .liTh img{ width:100%; height:100%; object-fit:cover; display:block }
+#lonIdle .liNo{ display:none; position:absolute; inset:0; align-items:center; justify-content:center; font-size: 10vw }
+#lonIdle.noTh .liNo{ display:flex } #lonIdle.noTh .liTh img{ display:none }
+#lonIdle.playing .liTh{ animation: liPulse 2.4s ease-in-out infinite }
+@keyframes liPulse{ 50%{ transform: scale(1.015) } }
+#lonIdle .liInfo{ flex:1; min-width:0 }
+#lonIdle .liRoom{ display:inline-block; background:#FFD21A; color:#3A0F5A; font-weight:900; font-size: clamp(16px,1.4vw,28px); padding: 6px 18px; border-radius:999px; margin-bottom: 2vh }
+#lonIdle .liLb{ color:#F9A8D4; font-weight:900; letter-spacing: 2px; font-size: clamp(14px,1.1vw,22px) }
+#lonIdle .liT{ font-size: clamp(26px,2.6vw,52px); font-weight:900; line-height:1.2; margin: 1vh 0 3vh; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
+#lonIdle .liNh{ color:#C4B5FD; font-weight:800; letter-spacing:1.5px; font-size: clamp(12px,.95vw,18px); margin-bottom: 8px }
+#lonIdle .liR{ display:flex; gap: 12px; align-items:center; font-size: clamp(15px,1.25vw,24px); padding: 8px 0; border-top: 1px solid rgba(255,255,255,.12); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#lonIdle .liR b{ flex:none; width: 1.8em; height: 1.8em; border-radius:50%; background: rgba(255,255,255,.14); display:flex; align-items:center; justify-content:center; font-size:.8em }
+#lonIdle .liFoot{ position:relative; display:flex; gap: 3vw; align-items:center }
+#lonIdle .liTap{ font-size: clamp(18px,1.6vw,30px); font-weight:800; color:#FFE9A8; animation: liBlink 1.8s ease-in-out infinite }
+@keyframes liBlink{ 50%{ opacity:.35 } }
+#lonIdle .liOd{ border:none; border-radius:999px; padding: 14px 30px; font: inherit; font-weight:900; font-size: clamp(16px,1.3vw,26px); color:#fff; background: linear-gradient(135deg,#FF8A00,#F26A1B); box-shadow: 0 10px 24px -8px rgba(242,106,27,.8) }
+@media (prefers-reduced-motion: reduce){ #lonIdle .liBg, #lonIdle.playing .liTh, #lonIdle .liTap{ animation:none } }

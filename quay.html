@@ -818,6 +818,15 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
         <details class="more"><summary>Chi tiết hoạt động</summary>Khách cũng tự đặt được giờ trên remote. Hết giờ phòng vẫn mở và đồng hồ đếm tăng +phút. Khi phòng hết giờ quầy được báo (chuông + chip) và Telegram (người đã kết nối) để vào hỏi khách. Quản lý bật/tắt cho chi nhánh của mình; admin chọn được nhiều chi nhánh một lần. Chi nhánh chưa chỉnh hoặc mở sau luôn tắt. Tắt giữa chừng thì phòng đang mở không hỏi giờ nữa; tivi ẩn đồng hồ nhắc khi tivi / điện thoại nối lại.</details>
       </div>
 
+      <div class="scard" id="kpSec" style="display:none">
+        <div class="schd"><b>🔐 Mã PIN máy chọn bài màn lớn</b><span class="scope cn">📍 Chi nhánh này</span><span class="schip" id="kpChip">…</span></div>
+        <p class="sdesc">Máy chọn bài màn lớn đặt trong phòng: muốn mở menu nhân viên (đổi chế độ, Wi-Fi, thoát app) phải nhập mã này. Khách bấm nhầm không mở được.</p>
+        <div class="fld"><input class="lb" id="kpPin" type="password" inputmode="numeric" maxlength="8" placeholder="Mã mới: 4 đến 8 chữ số" autocomplete="new-password"></div>
+        <div class="actions wrap"><button class="btn btn-y btn-sm" id="kpLuu">Lưu mã PIN</button><button class="btn btn-ghost btn-sm" id="kpXoa" style="display:none">Bỏ mã PIN</button></div>
+        <div class="hint" id="kpNote"></div>
+        <details class="more"><summary>Cách mở menu trên máy màn lớn</summary>Giữ ngón tay 3 giây ở góc trên bên phải màn hình, thả ra, rồi chạm thêm 5 lần vào góc đó trong 10 giây → nhập mã PIN. Máy giữ mã trong máy nên mất mạng vẫn nhập được. Chưa đặt mã thì menu mở không cần mã. Quên mã: quản lý đặt mã mới ở đây (máy đang nối nhận ngay).</details>
+      </div>
+
       <div class="scard">
         <div class="schd"><b>⭐ In QR đánh giá Google Maps</b><span class="scope cn">📍 Chi nhánh này</span></div>
         <p class="sdesc">Thẻ riêng (khác màu QR trên tivi), không có số phòng, để khách quét và đánh giá chi nhánh.</p>
@@ -1681,6 +1690,7 @@ function hienTheoQuyen(){
   $('btnThuHoiMtb').style.display = S.quanLy ? '' : 'none';
   $('btnNhatKy').style.display = S.quanLy ? '' : 'none';
   $('hgAdmin').style.display = S.quanLy ? '' : 'none';
+  $('kpSec').style.display = S.quanLy ? '' : 'none';
   $('btnToCdCn').parentNode.style.display = S.quanLy ? '' : 'none';   /* nhân viên quầy không vào được Cài đặt */
   $('selCN').style.display       = S.vaiTro==='admin' ? '' : 'none';
   $('tabKetNoi').style.display   = S.vaiTro==='admin' ? '' : 'none';   /* 🔌 Kết nối: chỉ admin */
@@ -1860,6 +1870,12 @@ function tvAct(act, id){
     api('quay.doiQr', {roomId:id}).then(function(r){ if(!r || !r.ok) alert((r&&r.msg)||'Không đổi được.'); sauTv(); }); return;
   }
   if(act==='baolag'){ baoLoiMo(id, x.roomName); return; }
+  if(act==='tlmtb'){
+    api('quay.taiLaiMtb', {roomId:id}).then(function(r){
+      if(!r || !r.ok) alert((r&&r.msg)||'Chưa gửi được, thử lại.');
+      else toast(r.n ? 'Máy chọn bài phòng '+x.roomName+' đang tải lại (vài giây).' : 'Máy chọn bài phòng '+x.roomName+' đang không nối mạng — cần vào phòng kiểm tra.');
+    }); return;
+  }
   if(act==='baolag0'){
     api('quay.baoLag', {roomId:id}).then(function(r){
       if(!r || !r.ok) alert((r&&r.msg)||'Chưa ghi được, thử lại.');
@@ -3286,7 +3302,29 @@ $('btnCdToQuay').addEventListener('click', function(){ cdToQuay(false); });
 $('btnToCdCn').addEventListener('click', function(){ showPage('p7'); cdChon('cn'); });
 $('knBody').addEventListener('click', function(ev){ var b = ev.target.closest('[data-cdgo]'); if(b){ showPage('p7'); cdChon(b.getAttribute('data-cdgo')); } });
 $('libToKn').addEventListener('click', function(){ KN.sub = 'nas'; showPage('p8'); });
-function cdMo(){ cdNhom(); hgSwDraw(); hgDsVe(); vtVe(); if(S.vaiTro === 'admin'){ seekVe(); ngheVe(); decoVe(); scoreVe(); libVe(); } if(S.sieuAdmin) apkVe();
+/* 12/2026: mã PIN menu nhân viên của máy chọn bài màn lớn (APK 3.4) — theo chi nhánh đang chọn */
+function kpVe(){
+  if(!S.quanLy) return;
+  api('quay.kpin', {}).then(function(r){
+    if(!r || !r.ok){ $('kpNote').textContent = (r && r.msg) || 'Chưa tải được.'; return; }
+    cdChip('kpChip', !!r.co, 'ĐÃ ĐẶT', 'CHƯA ĐẶT');
+    $('kpXoa').style.display = r.co ? '' : 'none';
+    $('kpNote').textContent = r.co ? 'Đặt lúc ' + new Date(r.at).toLocaleString('vi-VN') + (r.by ? ' bởi ' + r.by : '') + '.' : 'Chưa đặt: menu nhân viên trên máy màn lớn mở không cần mã.';
+  });
+}
+$('kpLuu').addEventListener('click', function(){
+  var v = $('kpPin').value.trim();
+  if(!/^\d{4,8}$/.test(v)){ alert('Mã PIN gồm 4 đến 8 chữ số.'); return; }
+  api('quay.kpin', {pin:v}).then(function(r){
+    if(!r || !r.ok) return alert((r&&r.msg)||'Chưa lưu được.');
+    $('kpPin').value = ''; toast('Đã lưu mã PIN' + (r.may ? ', đã gửi tới ' + r.may + ' máy chọn bài đang nối.' : '. Máy chọn bài nhận khi nối lại.')); kpVe();
+  });
+});
+$('kpXoa').addEventListener('click', function(){
+  if(!confirm('Bỏ mã PIN? Menu nhân viên trên máy chọn bài màn lớn sẽ mở không cần mã.')) return;
+  api('quay.kpin', {xoa:1}).then(function(r){ if(!r || !r.ok) return alert((r&&r.msg)||'Chưa bỏ được.'); toast('Đã bỏ mã PIN.'); kpVe(); });
+});
+function cdMo(){ cdNhom(); hgSwDraw(); hgDsVe(); vtVe(); kpVe(); if(S.vaiTro === 'admin'){ seekVe(); ngheVe(); decoVe(); scoreVe(); libVe(); } if(S.sieuAdmin) apkVe();
   var tg = tgDuocNhan(); $('tgSecCd').style.display = tg ? '' : 'none'; if(tg) tgTai($('tgHostCd')); else clearInterval(TG.timer); }
 $('lgVt').addEventListener('click', vtDangNhap);
 $('vtBat').addEventListener('click', vtBat);
@@ -3417,6 +3455,7 @@ function knSuKien(e, pl){
     else { tx = (c===4007?'MẤT TÍN HIỆU (im lặng, hệ thống ngắt) · mã 4007':'server cắt · mã '+c+' — '+esc(e.why||''))+(e.n?' ('+e.n+' máy)':'')+(e.im!=null&&e.im>=0?' · im '+e.im+'s':''); cls = c===4007 ? (e.role==='tv'?'kn-ev-rot':'kn-ev-nhe') : 'kn-ev-cat'; }
   }
   else if(e.ev==='tuchoi'){ tx = 'bị từ chối · mã '+c+' “'+esc(e.why||'')+'”'; cls = 'kn-ev-cat'; }
+  else if(e.ev==='tai_lai_mtb'){ var g0 = {}; try{ g0 = typeof e.dg === 'string' ? JSON.parse(e.dg||'{}') : (e.dg||{}); }catch(x){} tx = '⟳ quầy bấm tải lại máy chọn bài' + (g0.n ? '' : ' (máy đang không nối)'); }
   else if(e.ev==='tai'){ var g = {}; try{ g = JSON.parse(e.dg||'{}'); }catch(x){}
     tx = '🔁 nối lại — <b>mất '+knDown(g.down)+'</b> · '+knLyDo(g)+(g.tries?' · thử '+g.tries+' lần':'')
       + (g.rtt!=null ? '<div class="knsm">ping trước khi rớt: TB '+g.rtt+'ms, cao nhất '+(g.rttMax!=null?g.rttMax:'?')+'ms'+(g.net?' · mạng '+esc(g.net):'')+(g.ty?' ('+esc(g.ty)+')':'')+(g.nrtt!=null?' · RTT '+g.nrtt+'ms':'')+(g.dl!=null?' · '+g.dl+'Mb/s':'')+'</div>' : (g.net?'<div class="knsm">mạng '+esc(g.net)+(g.ty?' ('+esc(g.ty)+')':'')+'</div>':'')); cls = 'kn-ev-noi'; }
@@ -4275,6 +4314,7 @@ function drawerHtml(x){
   if(!GAN) h += b('quet', 'btn-ghost', sic('tv')+' Gán TV &amp; MTB');
   if(x.tv && x.open) h += b('baolag', 'btn-ghost', '🛠 Báo lỗi');
   if(x.tv) h += b('gotv', 'btn-ghost', 'Gỡ TV');
+  if(x.tablets) h += b('tlmtb', 'btn-ghost', '⟳ Tải lại MTB');
   if(S.quanLy && x.tablets) h += b('gomtb', 'btn-ghost', 'Gỡ MTB');
   if(S.vaiTro === 'admin' && x.tokTv) h += b('lktv', 'btn-ghost', 'Chép liên kết TV');
   h += '</div></div>';

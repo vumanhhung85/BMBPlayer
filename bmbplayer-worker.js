@@ -419,6 +419,8 @@ async function handleApi(request, env, ctx) {
         case 'quay.tvCheck':             res = await quayTvCheck(env, body, ip); break;
         case 'quay.doiQr':               res = await quayDoiQr(env, body); break;
         case 'quay.goMtb':               res = await quayGoMtb(env, body); break;
+        case 'quay.taiLaiMtb':           res = await quayTaiLaiMtb(env, body); break;     // 12/2026: tải lại trang máy chọn bài của một phòng
+        case 'quay.kpin':                res = await quayKpin(env, body); break;          // 12/2026: mã PIN menu nhân viên của máy chọn bài màn lớn (theo chi nhánh)
         case 'quay.thuHoiMtb':           res = await quayThuHoiMtb(env, body); break;
         case 'quay.goTv':                res = await quayGoTv(env, body); break;
         case 'quay.pos':                 res = await quayPos(env, body, ctx); break;
@@ -2930,6 +2932,55 @@ async function quayGoMtb(env, body) {
   await call(roomStub(env, p.id), '/rotate', { id: p.id, kind: 'tb' });
   return ok({});
 }
+// ---------- quay.taiLaiMtb {roomId}: nhân viên bấm ở quầy khi máy chọn bài của phòng bị đơ / hiện sai — trang máy chọn bài tự tải lại ----------
+async function quayTaiLaiMtb(env, body) {
+  const [ss, loi] = await canPhien(env, body);
+  if (loi) return loi;
+  const [p, loi2] = await phongCuaChiNhanh(env, ss, s(body.roomId, 60));
+  if (loi2) return loi2;
+  const r = await call(roomStub(env, p.id), '/tbreload', { id: p.id });
+  return ok({ n: r.n || 0 });
+}
+/* ---------- Mã PIN menu nhân viên của máy chọn bài màn lớn (APK 3.4), 12/2026 ----------
+   Quản lý đặt cho CHÍNH chi nhánh của mình (admin: chi nhánh đang chọn). Chỉ lưu băm sha256('bmbk|<chi nhánh>|<mã>') trong order_meta 'kpin'
+   ({<chi nhánh>: {h, at, by}}). Máy chọn bài nhận "<chi nhánh>:<băm>" trong tin 'room' (riêng vai trò tablet) rồi app giữ trong máy,
+   nên mất mạng vẫn kiểm được mã (để nhân viên còn vào Cài đặt Wi-Fi). Mã là rào chắn khách bấm nhầm, không phải mật khẩu quản trị. */
+const KPIN_RE = /^\d{4,8}$/;
+let kpinCache = { v: null, at: 0 };
+async function kpinCfg(env) {
+  if (kpinCache.v && Date.now() - kpinCache.at < 20000) return kpinCache.v;
+  let v = {};
+  try { const r = await env.DB.prepare(`SELECT v FROM order_meta WHERE k = 'kpin'`).first(); if (r && r.v) v = JSON.parse(r.v); } catch (e) { /* chưa có bảng → chưa đặt */ }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) v = {};
+  kpinCache = { v, at: Date.now() };
+  return v;
+}
+async function kpinTb(env, cn) {
+  if (!cn || !/^[A-Za-z0-9_.-]{1,40}$/.test(cn)) return '';
+  const x = (await kpinCfg(env))[cn];
+  return x && /^[0-9a-f]{64}$/.test(x.h || '') ? cn + ':' + x.h : '';
+}
+async function quayKpin(env, body) {
+  const [ss, loi] = await canPhien(env, body, 'quanLy');
+  if (loi) return loi;
+  kpinCache.at = 0;
+  const cfg = await kpinCfg(env), cn = ss.b;
+  if (body.pin === undefined && !body.xoa) { const x = cfg[cn]; return ok({ co: !!(x && x.h), at: x ? x.at || 0 : 0, by: x ? x.by || '' : '' }); }
+  if (body.xoa) delete cfg[cn];
+  else {
+    const pin = String(body.pin || '').trim();
+    if (!KPIN_RE.test(pin)) return fail('bad_pin', 400, 'Mã PIN gồm 4 đến 8 chữ số.');
+    cfg[cn] = { h: await sha256Hex('bmbk|' + cn + '|' + pin), at: Date.now(), by: ss.u };
+  }
+  await pushBangSan(env);
+  await env.DB.prepare(`INSERT INTO order_meta (k, v) VALUES ('kpin', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`).bind(JSON.stringify(cfg)).run();
+  kpinCache = { v: cfg, at: Date.now() };
+  // Gửi ngay xuống các máy chọn bài đang nối của chi nhánh (máy đang tắt sẽ nhận khi nối lại)
+  let n = 0;
+  const { results } = await env.DB.prepare('SELECT id FROM order_phong WHERE chi_nhanh_id = ?').bind(cn).all();
+  for (const p of results || []) { try { const r = await call(roomStub(env, p.id), '/kp', { id: p.id }); n += r.n || 0; } catch (e) {} }
+  return ok({ co: !!cfg[cn], may: n });
+}
 // ---------- quay.thuHoiMtb: thu hồi MỌI máy tính bảng của chi nhánh (mất máy, nghi bị lộ): gỡ khỏi mọi phòng + quyền tự quét QR hết hiệu lực ----------
 async function quayThuHoiMtb(env, body) {
   const [ss, loi] = await canPhien(env, body, 'quanLy');
@@ -3165,6 +3216,10 @@ export class Room extends DurableObject {
   }
   /* Phần riêng từng vai trò: TV nhận mã QR khách để vẽ ở góc màn hình, máy tính bảng nhận vé tìm bài */
   async roleExtra(c, role){
+    if(role === 'tablet'){                            // 12/2026: máy chọn bài luôn nhận mã PIN menu nhân viên (đã băm), kể cả khi phòng đóng
+      const kp = await kpinTb(this.env, c.branch);
+      return (!c.open || !c.rid) ? { kp } : { gt: await guestTicket(this.env, c.rid), kp };
+    }
     if(!c.open || !c.rid) return {};
     if(role === 'tv') return { qr: await mkToken(this.env, c.rid, 'qr', c.genQ), lib: await libTv(this.env, c.branch) };
     if(role === 'tablet') return { gt: await guestTicket(this.env, c.rid) };
@@ -3363,6 +3418,18 @@ export class Room extends DurableObject {
       return jres({ ok: true, tv: tvs.length });
     }
     if(u.pathname === '/svc'){ await this.svcPut(body.don || {}); return jres({ ok: true }); }
+    if(u.pathname === '/tbreload'){                      // 12/2026: quầy bấm "Tải lại máy chọn bài" → trang máy chọn bài tự tải lại
+      const tbs = this.sockets('tablet'), msg = JSON.stringify({ type: 'reload' });
+      for(const w of tbs){ try{ w.send(msg); }catch(e){} }
+      await this.ghi('tai_lai_mtb', { role: 'quay', dg: { n: tbs.length } });
+      return jres({ ok: true, n: tbs.length });
+    }
+    if(u.pathname === '/kp'){                            // 12/2026: quản lý vừa đổi mã PIN → gửi tin phòng (kèm kp) cho máy chọn bài đang nối
+      const tbs = this.sockets('tablet'); if(!tbs.length) return jres({ ok: true, n: 0 });
+      const c = await this.cfg(), msg = JSON.stringify(await this.roomMsg(c, await this.roleExtra(c, 'tablet')));
+      for(const w of tbs){ try{ w.send(msg); }catch(e){} }
+      return jres({ ok: true, n: tbs.length });
+    }
     if(u.pathname === '/hg') return jres(await this.hgDat(body));
     if(u.pathname === '/rotate'){
       const role = body.kind === 'tv' ? 'tv' : body.kind === 'tb' ? 'tablet' : 'remote', c = await this.cfg();

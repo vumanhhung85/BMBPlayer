@@ -706,8 +706,13 @@ const $ = id => document.getElementById(id);
 /* Máy tính bảng của quán: app BMBPlayer chế độ máy tính bảng, hoặc trình duyệt từng được gán / mở với ?tb=1 */
 const IS_TB_DEV = /BMBPlayerApp\/\S+ \(tablet\)/.test(navigator.userAgent) || params.get('tb') === '1' || (() => { try{ return localStorage.getItem('bmb_tablet') === '1'; }catch(e){ return false; } })();
 /* Giao diện MÁY CHỌN BÀI MÀN LỚN (~22", ngang, cảm ứng) — mở bằng remote2.html (nhớ trên máy) hoặc ?lon=1, tắt bằng ?lon=0.
-   Toàn bộ giao diện riêng nằm ở lon.css + lon.js; chỉ nạp khi bật nên điện thoại / máy tính bảng không bị ảnh hưởng. */
-const LON = params.get('lon') === '1' || (params.get('lon') !== '0' && (() => { try{ return localStorage.getItem('bmb_lon') === '1'; }catch(e){ return false; } })());
+   Toàn bộ giao diện riêng nằm ở lon.css + lon.js; chỉ nạp khi bật nên điện thoại / máy tính bảng không bị ảnh hưởng.
+   Tự bật (12/2026): app BMBPlayer chế độ "Máy chọn bài màn lớn" (UA "(tablet) lon"), hoặc máy tính bảng của quán có màn ngang ≥1600×850 điểm
+   (máy tính bảng 8–10 inch chỉ ~1280×800 nên không bị nhầm). Nút bật/tắt tay trong menu Aa. */
+const LON_BIG = (() => { const a = Math.max(screen.width || 0, screen.height || 0), b = Math.min(screen.width || 0, screen.height || 0); return a >= 1600 && b >= 850; })();
+const LON_APP = /BMBPlayerApp\/\S+ \(tablet\) lon/.test(navigator.userAgent);
+const LON_LS = (() => { try{ return localStorage.getItem('bmb_lon'); }catch(e){ return null; } })();   // '1' bật tay · '0' tắt tay · null tự động
+const LON = params.get('lon') === '1' || (params.get('lon') !== '0' && (LON_APP || LON_LS === '1' || (LON_LS !== '0' && IS_TB_DEV && LON_BIG)));
 if(LON){ document.body.classList.add('lon'); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = './lon.css'; document.head.append(l); }
 /* Toàn màn hình cho khách quét QR (điện thoại Android, Chrome): chạm lần đầu thì ẩn thanh địa chỉ.
    Trình duyệt chỉ cho bật khi có thao tác chạm của khách nên không tự bật được lúc vừa mở trang.
@@ -1957,6 +1962,7 @@ setInterval(() => { if(HG.on && curTab === 'order') hgDraw(); }, 15000);
 
 bc.onmessage = ev => {
   const m = ev.data || {};
+  if(m.type === 'reload' && bc.tablet){ setTimeout(() => location.reload(), 300); return; }   // 12/2026: quầy bấm "Tải lại máy chọn bài" của phòng
   if((m.type === 'state' || m.type === 'ack') && (tvVang || bannerNow === BANNER.notv)){ tvVang = false; banner(''); }   // tin từ TV = TV đã về
   if(m.type === 'ack') return;
   if(m.type === 'hgr'){ if(!m.ok) snack(m.error === 'tat' ? 'Chi nhánh chưa bật nhắc giờ hát' : 'Chưa đặt được nhắc giờ, thử lại', true); return; }
@@ -2092,6 +2098,7 @@ if(GUEST){
     if(m.gt){ const first = !guestTok; guestTok = m.gt; noTicket = false; if(first){ showQuota(); renderKho(); loadIndex(); probeEn(); } }
     else if(m.open && !guestTok && !noTicket) setTimeout(() => { if(!guestTok && !noTicket){ noTicket = true; renderKho(); } }, 4000);   // chờ tin kèm vé tới (có thể tới sau tin phòng)
     window.__bmbOpen = !!m.open;   /* APK 2.4: chỉ hỏi cập nhật khi phòng đóng */
+    if(typeof m.kp === 'string'){ try{ if(window.BMBNative && typeof BMBNative.setKioskPin === 'function') BMBNative.setKioskPin(m.kp); }catch(e){} }   /* APK 3.4: mã PIN menu nhân viên (đã băm) */
     hgRoom(m);
     if(m.open){ if(m.nghe === false){ if(NG.on){ NG.on = false; if(hotLang === 'nghe'){ hotLang = lsGet('kho_hotlang') === 'en' && enOk ? 'en' : 'vi'; ngUi(); } renderKho(); } } else ngLoad(false); }
     /* 11/2026: chỉ xin TV gửi trạng thái (hello) khi máy này vừa vào phòng (m.you = trả lời 'sync' của chính máy) hoặc TV vừa từ vắng trở lại;
@@ -2199,6 +2206,12 @@ $('roomTag').onclick = () => {
 applyWide(); showQuota(); updateDetect(); renderKho(); loadIndex(); probeEn();
 if(!bc.ws && IS_TB_DEV) showPair();          // máy tính bảng chưa gán: chỉ hiện màn gán, không hỏi mật khẩu
 send('hello');
+if(!LON && Math.max(screen.width || 0, innerWidth) >= 1200){   /* Aa → bật giao diện máy chọn bài màn lớn trên máy này (tắt lại trong cùng menu) */
+  const t = document.createElement('div'); t.className = 'uiT'; t.textContent = 'MÁY CHỌN BÀI MÀN LỚN';
+  const g = document.createElement('div'); g.className = 'uiSeg'; const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Bật giao diện màn lớn';
+  b.onclick = () => { try{ localStorage.setItem('bmb_lon', '1'); }catch(e){} const u = new URL(location.href); u.searchParams.delete('lon'); location.replace(u.toString()); };
+  g.append(b); $('uiMenu').append(t, g);
+}
 if(LON){ const sc = document.createElement('script'); sc.src = './lon.js'; document.body.append(sc); }
 </script>
 </body>

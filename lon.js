@@ -52,12 +52,54 @@
   const syncOrd = () => { order.style.display = tOrd.style.display === 'none' ? 'none' : ''; };
   new MutationObserver(syncOrd).observe(tOrd, { attributes:true, attributeFilter:['style'] }); syncOrd();
 
-  /* 3) Tắt giao diện màn lớn trên máy này (trong menu Aa) */
+  /* 3) Tắt giao diện màn lớn trên máy này (trong menu Aa). App chế độ "Máy chọn bài màn lớn" thì đổi chế độ ở menu nhân viên của app. */
   const ui = $('uiMenu');
-  if(ui){
+  if(ui && !LON_APP){
     ui.append(mk('div', 'uiT', 'MÁY CHỌN BÀI MÀN LỚN'));
     const off = mk('div', 'uiSeg'); const b = mk('button', '', 'Tắt giao diện màn lớn'); b.type = 'button';
-    b.onclick = () => { try{ localStorage.removeItem('bmb_lon'); }catch(e){} const u = new URL(location.href); u.searchParams.set('lon', '0'); location.replace(u.toString()); };
+    b.onclick = () => { try{ localStorage.setItem('bmb_lon', '0'); }catch(e){} const u = new URL(location.href); u.searchParams.delete('lon'); location.replace(u.toString()); };
     off.append(b); ui.append(off);
   }
+
+  /* 4) Màn chờ: không ai chạm IDLE_MS thì màn cảm ứng hiện như "TV nhỏ": ảnh bìa lớn + tên bài đang hát + 3 bài kế tiếp + nút gọi phục vụ.
+     Chạm bất kỳ đâu là về chọn bài. Lúc vào màn chờ: xoá ô tìm, về Trang chủ, gập hộp thoại — khách sau không thấy dở dang của khách trước.
+     Nhẹ cho máy yếu: không phát video; chỉ đọc trạng thái đã có (lastState) mỗi 2 giây khi màn chờ đang hiện; chuyển động bằng transform/opacity. */
+  const IDLE_MS = +(new URLSearchParams(location.search).get('idle') || 0) * 1000 || 90000;
+  const idle = mk('div'); idle.id = 'lonIdle';
+  idle.innerHTML = '<div class="liBg"></div><div class="liBox"><div class="liTh"><img alt=""><span class="liNo">🎤</span></div>'
+    + '<div class="liInfo"><div class="liRoom"></div><div class="liLb">ĐANG HÁT</div><div class="liT"></div><div class="liNx"></div></div></div>'
+    + '<div class="liFoot"><span class="liTap">👆 Chạm để chọn bài</span><button type="button" class="liOd">🛎️ Gọi phục vụ</button></div>';
+  document.body.append(idle);
+  const iImg = idle.querySelector('.liTh img'), iT = idle.querySelector('.liT'), iNx = idle.querySelector('.liNx'), iRoom = idle.querySelector('.liRoom'), iOd = idle.querySelector('.liOd');
+  let lastTouch = Date.now(), idleOn = false, idleT = 0;
+  function idleFill(){
+    const s = window.lastState || null, q = (s && s.queue) || [], cur = s ? s.cur : -1, now = cur >= 0 ? q[cur] : null;
+    const th = now && typeof thumbOf === 'function' ? thumbOf(now.id).replace('mqdefault', 'hqdefault') : '';
+    if(iImg.getAttribute('src') !== th){ if(th) iImg.src = th; else iImg.removeAttribute('src'); }
+    idle.classList.toggle('noTh', !th);
+    idle.classList.toggle('playing', !!(s && s.playing));
+    iT.textContent = s && s.listen ? '🎧 ' + s.listen.title : now ? now.title : 'Mời quý khách chọn bài';
+    idle.querySelector('.liLb').textContent = s && s.listen ? 'ĐANG NGHE' : now ? 'ĐANG HÁT' : 'BOOM MUSIC BOX';
+    iRoom.textContent = (document.getElementById('roomTag') || {}).textContent || '';
+    iNx.replaceChildren();
+    const nx = q.filter((x, i) => i > cur).slice(0, 3);
+    if(nx.length){ iNx.append(mk('div', 'liNh', 'TIẾP THEO')); nx.forEach((x, k) => { const r = mk('div', 'liR'); r.append(mk('b', null, String(k + 1)), document.createTextNode(x.title)); iNx.append(r); }); }
+    iOd.style.display = (document.getElementById('tabOrder') || {}).style.display === 'none' ? 'none' : '';
+  }
+  function idleShow(){
+    if(idleOn) return;
+    if(document.getElementById('pair') && getComputedStyle(document.getElementById('pair')).display !== 'none'){ lastTouch = Date.now(); return; }   // đang màn gán phòng
+    try{ closePick(); closeVers(); }catch(e){}            // hộp chọn bài bỏ dở của khách trước
+    try{ if($('odSent').style.display === 'flex') odSentClose(); $('odLs').style.display = 'none'; }catch(e){}
+    idleOn = true; idleFill(); idle.classList.add('on'); idleT = setInterval(idleFill, 2000);
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    home.onclick();                                         // về Trang chủ, xoá ô tìm, đóng "Đã chọn"
+  }
+  function idleHide(){ if(!idleOn) return; idleOn = false; idle.classList.remove('on'); clearInterval(idleT); }
+  const touched = () => { lastTouch = Date.now(); if(idleOn) idleHide(); };
+  ['pointerdown', 'keydown', 'wheel'].forEach(ev => document.addEventListener(ev, touched, { capture:true, passive:true }));
+  idle.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); }, true);
+  iOd.addEventListener('pointerup', () => setTimeout(() => order.onclick(), 50));
+  setInterval(() => { if(!idleOn && Date.now() - lastTouch >= IDLE_MS) idleShow(); }, 5000);
+  window.__lonIdle = { show: idleShow, hide: idleHide, get st(){ return { idleOn, ago: Date.now() - lastTouch, IDLE_MS }; } };   // để thử
 })();
