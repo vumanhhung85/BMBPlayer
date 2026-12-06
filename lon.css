@@ -1,0 +1,113 @@
+/* ===== Giao diện MÁY CHỌN BÀI MÀN LỚN (remote2.html / ?lon=1) =====
+   Màn ngang ~22" cảm ứng (giả định 1920×1080, chạy được từ 1280×720). Chỉ nạp khi body.lon, không ảnh hưởng điện thoại / máy tính bảng.
+   Bố cục: trái = lưới bài · phải = bìa bài đang hát + ô tìm + bàn phím to (hoặc danh sách Đã chọn) · dưới = thanh điều khiển có chữ.
+   Nhẹ cho máy yếu: chỉ CSS, chuyển động dùng transform/opacity, không phát video xem trước. */
+body.wide.lon{
+  --lonR: clamp(380px, 31vw, 620px);
+  --lonH: clamp(84px, 11vh, 128px);
+  --lonFs: clamp(15px, 1.05vw, 21px);
+  grid-template-columns: minmax(0,1fr) var(--lonR);
+  grid-template-rows: auto auto minmax(0,1fr) var(--lonH);
+  background: #F4EEFB;
+}
+
+/* ---- Thanh trên: logo · phòng · đang phát (chạy chữ) ---- */
+body.wide.lon .tabs{ display:none !important }
+body.wide.lon #top{ padding: clamp(6px,1vh,12px) clamp(12px,1.2vw,22px); gap: clamp(10px,1vw,18px) }
+body.wide.lon .logoImg{ height: clamp(34px,4.4vh,54px) !important; width:auto }
+body.wide.lon header .room{ font-size: clamp(15px,1.1vw,22px); padding: 6px 14px }
+body.wide.lon #now{ display:flex !important; order:2; flex:1 1 0; min-width:0; margin:0; padding:6px 14px; border-radius:999px;
+  background: rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.22); color:#fff; font-size: clamp(14px,1vw,20px); overflow:hidden }
+body.wide.lon #now .t{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+body.wide.lon header .room{ order:3; margin-left:0 }
+body.wide.lon #uiBtn{ order:4 } body.wide.lon #gear{ order:5 }
+
+/* ---- Lưới bài bên trái ---- */
+body.wide.lon #paneSearch #searchBox{ display:none }          /* ô tìm chuyển sang cột phải (lon.js) */
+body.wide.lon #paneSearch, body.wide.lon #paneOrder{ padding: 4px clamp(10px,1vw,18px) 0 }
+body.wide.lon #results, body.wide.lon #khoSec{ grid-template-columns: repeat(auto-fill, minmax(clamp(200px,15.5vw,300px),1fr)); gap: clamp(10px,1vw,18px) }
+body.wide.lon .card > .row, body.wide.lon .row.card{ border-radius:16px; transition: transform .12s }
+body.wide.lon .card > .row:active, body.wide.lon .row.card:active{ transform: scale(.97) }
+body.wide.lon .card .name{ font-size: var(--lonFs); line-height:1.3; font-weight:800; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+body.wide.lon .card .sub{ font-size: calc(var(--lonFs) * .72) }
+body.wide.lon .row.card .addv, body.wide.lon .card > .row .addv{ width: clamp(44px,3.2vw,60px); height: clamp(44px,3.2vw,60px) }
+body.wide.lon .modeBar{ gap: 12px; padding: 10px 0 6px }
+body.wide.lon .modeBar .hotTabs button{ font-size: clamp(15px,1.1vw,21px); padding: 10px 20px; border-radius:12px }
+body.wide.lon .modeBar .hotTabs .kmic{ height: clamp(34px,2.6vw,44px); font-size: clamp(14px,1vw,19px); padding: 0 12px }
+body.wide.lon .list{ padding-bottom: 24px }
+
+/* ---- Cột phải ---- */
+body.wide.lon #side{ background: linear-gradient(180deg,#2A0D45,#3E0F60 40%,#2A0D45); border-left:none; color:#fff; padding-bottom: 8px }
+body.wide.lon .sNow{ display:block; padding: clamp(8px,1vh,14px) clamp(10px,.9vw,16px) 6px; background:none; border:none }
+body.wide.lon .sNow .th{ width:100%; flex:none; max-height: 27vh; border-radius:16px; box-shadow: 0 0 0 3px rgba(255,210,26,.85), 0 10px 26px -10px rgba(0,0,0,.8) }
+body.wide.lon .sNow .idle{ font-size: clamp(14px,1.1vw,22px); color:#FFE9A8 }
+body.wide.lon .sNow .tt{ padding: 8px 2px 0; font-size: calc(var(--lonFs) * .95); color:#fff; -webkit-line-clamp:2; background:none }
+body.wide.lon .sCtl, body.wide.lon #side .seekHost{ display:none !important }   /* nút điều khiển nằm ở thanh dưới */
+
+body.wide.lon #side #searchBox{ position:static; display:flex; gap:8px; padding: 6px clamp(10px,.9vw,16px); background:none; box-shadow:none }
+body.wide.lon #side #searchBox input{ height: clamp(46px,5.4vh,64px); font-size: clamp(17px,1.25vw,24px); padding: 0 20px; background:#fff; color:#2A0D45; border:2px solid #FFD21A; border-radius:999px; font-weight:700 }
+body.wide.lon #side #searchBox button{ min-width: clamp(64px,5vw,96px); font-size: clamp(17px,1.25vw,24px); border-radius:999px; background: linear-gradient(135deg,#FFD21A,#FF9F1A); color:#3A0F5A; font-weight:900 }
+body.wide.lon #side #goBtn{ display:none }   /* nút Tìm nằm trên bàn phím */
+body.wide.lon #side #detect{ padding: 0 16px; color:#FFE9A8; font-size: 13px }
+
+#lonKb{ display:none }
+body.wide.lon #lonKb{ display:grid; grid-template-columns: repeat(10,1fr); gap: clamp(5px,.45vw,9px); padding: 6px clamp(10px,.9vw,16px); flex: 1 1 auto; align-content:start; min-height:0 }
+#lonKb button{ height: clamp(42px,6.4vh,76px); border:none; border-radius: 12px; font: inherit; font-weight:900; font-size: clamp(18px,1.45vw,30px);
+  color:#fff; background: linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06)); box-shadow: inset 0 0 0 1.5px rgba(196,160,255,.45), 0 3px 0 rgba(0,0,0,.35);
+  transition: transform .08s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; padding:0 }
+#lonKb button:active, #lonKb button.hit{ transform: translateY(2px) scale(.95); background: linear-gradient(180deg,#FFD21A,#FF9F1A); color:#3A0F5A }
+#lonKb .n{ color:#FFE9A8 }
+#lonKb .del{ background: linear-gradient(180deg,#F43F5E,#BE123C); box-shadow: 0 3px 0 rgba(0,0,0,.35) }
+#lonKb .go{ grid-column: span 3; background: linear-gradient(135deg,#FFD21A,#FF9F1A); color:#3A0F5A; box-shadow: 0 3px 0 rgba(120,60,0,.6) }
+#lonKb .clr{ grid-column: span 3; font-size: clamp(15px,1.1vw,22px); background: rgba(255,255,255,.1) }
+#lonKb .sp{ grid-column: span 7; font-size: clamp(15px,1.1vw,22px); color:#E9D5FF }
+#lonKb .tip{ grid-column: 1 / -1; text-align:center; color:#D8B4FE; font-size: clamp(12px,.85vw,16px); padding-top:4px }
+
+/* Đã chọn: cột phải đổi từ bàn phím sang danh sách bài kế tiếp */
+body.wide.lon .sHead, body.wide.lon .sList{ display:none }
+body.wide.lon.lonQ #lonKb, body.wide.lon.lonQ #side #searchBox, body.wide.lon.lonQ #side #detect{ display:none }
+body.wide.lon.lonQ .sHead{ display:block; color:#FFD21A; font-size: clamp(14px,1vw,20px); padding: 10px 16px 6px }
+body.wide.lon.lonQ .sList{ display:block; flex:1; min-height:0; overflow:auto }
+body.wide.lon .sList .msg{ color:#E9D5FF; padding: 8px 16px }
+body.wide.lon .sList .row{ background:#fff; border-radius:12px; margin-bottom:8px; padding:8px }
+body.wide.lon .sList .row .name{ font-size: calc(var(--lonFs) * .9); color:#2A0D45 }
+
+/* ---- Thanh dưới ---- */
+#lonBar{ display:none }
+body.wide.lon #lonBar{ grid-column: 1 / -1; grid-row: 4; display:flex; align-items:center; gap: clamp(8px,1vw,22px); padding: 0 clamp(12px,1.4vw,28px);
+  position:relative; background: linear-gradient(110deg,#2A0D45,#4B1272 50%,#6B21A8); color:#fff; box-shadow: 0 -10px 30px -12px rgba(42,13,69,.7) }
+body.wide.lon #lonBar::before{ content:''; position:absolute; left:0; right:0; top:0; height:3px;
+  background: linear-gradient(90deg,#FFD21A,#EC4899,#8B5CF6,#22D3EE,#FFD21A); background-size: 200% 100%; animation: lonLine 6s linear infinite }
+@keyframes lonLine{ to{ background-position: 200% 0 } }
+@media (prefers-reduced-motion: reduce){ body.wide.lon #lonBar::before{ animation:none } }
+#lonBar .lb{ display:flex; flex-direction:column; align-items:center; gap:4px; background:none; border:none; color:#fff; font: inherit; font-weight:800;
+  font-size: clamp(12px,.9vw,17px); padding:0; position:relative; -webkit-tap-highlight-color: transparent; min-width: clamp(64px,5.5vw,110px) }
+#lonBar .lb .c{ width: clamp(44px,3.6vw,64px); height: clamp(44px,3.6vw,64px); border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-size: clamp(20px,1.7vw,32px); background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3); transition: transform .1s }
+#lonBar .lb:active .c{ transform: scale(.9) }
+#lonBar .lb.on .c{ background: linear-gradient(135deg,#FFD21A,#FF9F1A); color:#3A0F5A; box-shadow: 0 0 0 3px rgba(255,210,26,.35) }
+#lonBar .lb.od .c{ background: linear-gradient(135deg,#FF8A00,#F26A1B) }
+#lonBar .lb .bd{ position:absolute; top:-6px; right: calc(50% - clamp(30px,2.6vw,44px)); min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px;
+  background:#F43F5E; color:#fff; font-size: 13px; font-weight:900; display:flex; align-items:center; justify-content:center; box-shadow: 0 0 0 2px #4B1272 }
+#lonBar .sep{ width:1px; align-self:stretch; margin: 18px 0; background: rgba(255,255,255,.18) }
+
+/* Thanh điều khiển có sẵn (#dock) được lon.js chuyển vào thanh dưới: giữ nguyên nút và logic, chỉ đổi hình */
+body.wide.lon #dock{ display:flex !important; position:static; flex: 1 1 auto; min-width:0; flex-direction:column; gap:4px; padding:0; background:none; border:none; box-shadow:none }
+body.wide.lon #dock .ctrlRow{ gap: clamp(8px,1.4vw,30px); justify-content:center; align-items:flex-end }
+body.wide.lon #dock .ctrlRow button{ width:auto; height:auto; background:none; border:none; border-radius:0; flex-direction:column; gap:4px; color:#fff }
+body.wide.lon #dock .ctrlRow button svg{ box-sizing:content-box; width: clamp(22px,1.6vw,30px); height: clamp(22px,1.6vw,30px); padding: clamp(11px,.9vw,17px);
+  border-radius:50%; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3) }
+body.wide.lon #dock .ctrlRow button.primary svg{ width: clamp(30px,2.2vw,42px); height: clamp(30px,2.2vw,42px); padding: clamp(14px,1.1vw,20px);
+  background: linear-gradient(135deg,#FFD21A,#FF9F1A); color:#3A0F5A; box-shadow: 0 0 0 4px rgba(255,210,26,.3), 0 8px 22px -6px rgba(255,159,26,.8) }
+body.wide.lon #dock .ctrlRow button.off svg{ color:#FDA4AF }
+body.wide.lon #dock .ctrlRow button::after{ font-size: clamp(12px,.9vw,17px); font-weight:800; color:#F3E8FF; white-space:nowrap }
+body.wide.lon #replayBtn::after{ content:'Hát lại' } body.wide.lon #playBtn::after{ content:'Phát / Dừng' }
+body.wide.lon #nextBtn::after{ content:'Qua bài' } body.wide.lon #muteBtn::after{ content:'Tắt tiếng' }
+body.wide.lon #dnBtn::after{ content:'Giảm âm' } body.wide.lon #upBtn::after{ content:'Tăng âm' }
+body.wide.lon #dock .ctrlRow .vn{ font-size: clamp(20px,1.6vw,32px); font-weight:900; color:#FFD21A; min-width: 2.2em }
+body.wide.lon #dock .seekRow .tm{ color:#E9D5FF }
+body.wide.lon.hasSeek #dock .seekRow{ display:flex; max-width: 900px; width:100%; margin: 0 auto }
+body.wide.lon #dock .vol{ display:none !important }
+
+/* Gọi phục vụ: thanh giỏ nằm trên thanh dưới, chừa cột phải */
+body.wide.lon #odBar{ right: calc(var(--lonR) + 12px); bottom: calc(var(--lonH) + 10px) }

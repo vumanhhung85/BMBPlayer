@@ -705,6 +705,10 @@ let guestTok = '', noTicket = false;                                   // vé kh
 const $ = id => document.getElementById(id);
 /* Máy tính bảng của quán: app BMBPlayer chế độ máy tính bảng, hoặc trình duyệt từng được gán / mở với ?tb=1 */
 const IS_TB_DEV = /BMBPlayerApp\/\S+ \(tablet\)/.test(navigator.userAgent) || params.get('tb') === '1' || (() => { try{ return localStorage.getItem('bmb_tablet') === '1'; }catch(e){ return false; } })();
+/* Giao diện MÁY CHỌN BÀI MÀN LỚN (~22", ngang, cảm ứng) — mở bằng remote2.html (nhớ trên máy) hoặc ?lon=1, tắt bằng ?lon=0.
+   Toàn bộ giao diện riêng nằm ở lon.css + lon.js; chỉ nạp khi bật nên điện thoại / máy tính bảng không bị ảnh hưởng. */
+const LON = params.get('lon') === '1' || (params.get('lon') !== '0' && (() => { try{ return localStorage.getItem('bmb_lon') === '1'; }catch(e){ return false; } })());
+if(LON){ document.body.classList.add('lon'); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = './lon.css'; document.head.append(l); }
 /* Toàn màn hình cho khách quét QR (điện thoại Android, Chrome): chạm lần đầu thì ẩn thanh địa chỉ.
    Trình duyệt chỉ cho bật khi có thao tác chạm của khách nên không tự bật được lúc vừa mở trang.
    Thử 1 lần mỗi phiên: khách vuốt từ trên xuống để thoát thì không ép bật lại.
@@ -1787,8 +1791,8 @@ function applyWide(){
   if(maxHLand !== land){ maxHLand = land; maxH = 0; }
   maxH = Math.max(maxH, innerHeight);
   const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-  if(typing && params.get('wide') == null) return;
-  const w = params.get('wide') === '1' || (params.get('wide') !== '0' && ((UI.layout === 'wide' && wideOk()) || (UI.layout === 'auto' && land && maxH >= 500)));
+  if(typing && params.get('wide') == null && !LON) return;
+  const w = LON || params.get('wide') === '1' || (params.get('wide') !== '0' && ((UI.layout === 'wide' && wideOk()) || (UI.layout === 'auto' && land && maxH >= 500)));
   document.body.classList.toggle('wide', w);
   if(w && curTab === 'queue') tab('search');
 }
@@ -2195,6 +2199,7 @@ $('roomTag').onclick = () => {
 applyWide(); showQuota(); updateDetect(); renderKho(); loadIndex(); probeEn();
 if(!bc.ws && IS_TB_DEV) showPair();          // máy tính bảng chưa gán: chỉ hiện màn gán, không hỏi mật khẩu
 send('hello');
+if(LON){ const sc = document.createElement('script'); sc.src = './lon.js'; document.body.append(sc); }
 </script>
 </body>
 </html>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Máy chọn bài BMB</title>
+<script>
+  /* Máy chọn bài màn lớn (~22" ngang, cảm ứng): nhớ chế độ màn lớn trên máy này rồi mở remote.html (giữ ?room=, ?r=, #…).
+     Tắt: menu Aa → "Tắt giao diện màn lớn", hoặc mở remote.html?lon=0 */
+  try{ localStorage.setItem('bmb_lon', '1'); }catch(e){}
+  var s = location.search ? location.search.slice(1).replace(/(^|&)lon=[^&]*/g, '') : '';
+  location.replace('./remote.html?lon=1' + (s ? '&' + s.replace(/^&/, '') : '') + location.hash);
+</script>
+</head>
+<body style="background:#2A0D45;color:#fff;font-family:sans-serif;padding:24px">
+  <a href="./remote.html?lon=1" style="color:#FFD21A">Mở máy chọn bài</a>
+</body>
+</html>
