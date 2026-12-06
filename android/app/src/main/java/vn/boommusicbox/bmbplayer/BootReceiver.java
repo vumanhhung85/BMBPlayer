@@ -17,7 +17,7 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
         if (!sp.getBoolean(MainActivity.K_AUTOSTART, true)) return;
-        if ("tablet".equals(sp.getString(MainActivity.K_MODE, ""))) return;   // máy tính bảng: không tự mở, nhân viên mở khi cần
+        if ("tablet".equals(sp.getString(MainActivity.K_MODE, ""))) return;   // máy tính bảng: không tự mở, nhân viên mở khi cần (máy màn lớn "lon" thì tự mở như TV)
         Intent open = new Intent(context, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra("boot", true);

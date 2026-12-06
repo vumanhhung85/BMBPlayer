@@ -90,13 +90,16 @@ import java.util.regex.Pattern;
  *    trình hiển thị lúc 4:30–5:00 sáng khi rảnh, dọn bộ nhớ đệm khi quá lớn / máy báo thiếu RAM,
  *    TV tự mở lại khi app văng, máy tính bảng nạp lại trang khi bật lại sau ≥10 phút tắt màn.
  *  - Menu ẩn cho nhân viên: nút MENU trên điều khiển, bấm QUAY LẠI 3 lần, hoặc chạm 5 lần góc trên bên phải.
+ *  - 3.4 chế độ MÁY CHỌN BÀI MÀN LỚN ("lon", màn cảm ứng ~15–24 inch đặt cố định trong phòng): mở remote.html?lon=1,
+ *    luôn sáng, tự mở khi bật máy; menu ẩn: giữ ngón tay 3 giây ở góc trên phải rồi chạm 5 lần, hỏi mã PIN nhân viên (nếu quầy đã đặt).
  *  - 2.0 chế độ QUẦY (điện thoại tự nhận là quầy): mở quay.html; sau đăng nhập trang giao "khoá máy" cho QuayService —
  *    dịch vụ nền giữ "cái chuông" với máy chủ, đơn mới kêu chuông riêng + nút Tiếp nhận / Đã xong ngay trên thông báo.
  */
 public class MainActivity extends Activity {
 
     static final String PREFS = "bmbplayer";
-    static final String K_MODE = "mode";                 // "tv" | "tablet" | "quay" | "" (chưa chọn)
+    static final String K_MODE = "mode";                 // "tv" | "tablet" | "lon" | "quay" | "" (chưa chọn)
+    static final String K_KPIN = "kpin";                 // 3.4: "<mã chi nhánh>:<sha256>" mã PIN nhân viên của máy chọn bài màn lớn (quầy đặt, trang gửi xuống)
     static final String K_AUTOSTART = "autostart";
     static final String K_ASK_OVERLAY = "askOverlay";    // số lần đã hỏi quyền tự mở
 
@@ -260,7 +263,7 @@ public class MainActivity extends Activity {
 
     private void applyScreenPolicy() {
         ui.removeCallbacks(tabletIdle);
-        boolean tab = "tablet".equals(mode), keepOn = "tv".equals(mode);
+        boolean tab = "tablet".equals(mode), keepOn = "tv".equals(mode) || "lon".equals(mode);   // 3.4: màn lớn cố định luôn sáng (trang tự hiện màn chờ)
         Window w = getWindow();
         try {
             WindowManager.LayoutParams lp = w.getAttributes();
@@ -319,10 +322,21 @@ public class MainActivity extends Activity {
     private String guessMode() {
         if (looksLikeTv()) return "tv";
         int sw = getResources().getConfiguration().smallestScreenWidthDp;
+        if (screenInches() >= 14) return "lon";    // 3.4: màn từ 14 inch gợi ý "màn lớn" (chỉ làm sáng nút, vẫn để người chọn)
         return sw >= 480 ? "tablet" : "quay";      // chỉ để GỢI Ý nút nào sáng sẵn trên màn chọn (máy 7 inch ~533–600dp trước đây bị đoán nhầm là quầy)
     }
 
-    static String modeName(String m) { return "quay".equals(m) ? "Nhân viên quầy" : "tablet".equals(m) ? "Máy chọn bài" : "TV"; }
+    static String modeName(String m) { return "quay".equals(m) ? "Nhân viên quầy" : "tablet".equals(m) ? "Máy chọn bài" : "lon".equals(m) ? "Máy chọn bài màn lớn" : "TV"; }
+
+    private double screenInches() {
+        try {
+            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+            getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+            if (dm.xdpi <= 0 || dm.ydpi <= 0) return 0;
+            double x = dm.widthPixels / dm.xdpi, y = dm.heightPixels / dm.ydpi;
+            return Math.sqrt(x * x + y * y);
+        } catch (Throwable e) { return 0; }
+    }
 
     private boolean looksLikeTv() {
         try {
@@ -351,19 +365,21 @@ public class MainActivity extends Activity {
         s.setPadding(0, dp(6), 0, dp(18));
         Button bTv = bigButton("📺  TV trong phòng\n(phát bài, hiện mã QR cho khách)");
         Button bTab = bigButton("🎤  Máy chọn bài (đặt trong phòng)\n(khách chọn bài + gọi phục vụ)");
+        Button bLon = bigButton("🖥  Máy chọn bài MÀN LỚN (cố định trong phòng)\n(màn cảm ứng 15–24 inch: luôn sáng, tự mở khi bật máy)");
         Button bQuay = bigButton("👤  Nhân viên quầy\n(nhận đơn gọi lễ tân, có chuông báo)");
         TextView note = text("Chọn một lần. Đổi lại sau: bấm QUAY LẠI 3 lần liên tiếp (hoặc chạm 5 lần góc trên bên phải), chọn \"Đổi chế độ\".", 13, Color.rgb(140, 130, 170), false);
         note.setPadding(0, dp(18), 0, 0);
 
         box.addView(t); box.addView(s);
         if (tv) box.addView(bTv);
-        box.addView(bTab); box.addView(bQuay); box.addView(note);
+        box.addView(bTab); box.addView(bLon); box.addView(bQuay); box.addView(note);
         bTv.setOnClickListener(v -> chooseMode("tv"));
         bTab.setOnClickListener(v -> chooseMode("tablet"));
+        bLon.setOnClickListener(v -> chooseMode("lon"));
         bQuay.setOnClickListener(v -> chooseMode("quay"));
         chooser = sv;
         root.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        (tv ? bTv : "quay".equals(suggest) ? bQuay : bTab).requestFocus();
+        (tv ? bTv : "quay".equals(suggest) ? bQuay : "lon".equals(suggest) ? bLon : bTab).requestFocus();
         chooserLeft = -1;                                      // không đếm ngược, không tự chọn
     }
 
@@ -387,7 +403,7 @@ public class MainActivity extends Activity {
         ui.postDelayed(() -> trimDiskCache(false), 60_000);
     }
 
-    private String home() { return "quay".equals(mode) ? URL_QUAY : "tablet".equals(mode) ? URL_TABLET : URL_TV; }
+    private String home() { return "quay".equals(mode) ? URL_QUAY : "tablet".equals(mode) ? URL_TABLET : "lon".equals(mode) ? URL_TABLET + "?lon=1" : URL_TV; }
 
     private void loadHome() {
         if (web == null) { if (!createWeb()) return; applyUserAgent(); }
@@ -409,7 +425,7 @@ public class MainActivity extends Activity {
         unrespSince = 0;
         if (Build.VERSION.SDK_INT >= 29) watchRenderer(web);
         web.setBackgroundColor(Color.BLACK);
-        web.setKeepScreenOn("tv".equals(mode));
+        web.setKeepScreenOn("tv".equals(mode) || "lon".equals(mode));
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
         WebSettings s = web.getSettings();
@@ -453,7 +469,8 @@ public class MainActivity extends Activity {
         String ua = s.getUserAgentString();
         int i = ua.indexOf(" BMBPlayerApp/");
         if (i >= 0) ua = ua.substring(0, i);
-        s.setUserAgentString(ua + " BMBPlayerApp/" + versionName() + " (" + mode + ")");
+        // 3.4: máy màn lớn vẫn là "máy tính bảng của phòng" với máy chủ và trang (gán phòng, vé tìm bài) → giữ "(tablet)", thêm " lon"
+        s.setUserAgentString(ua + " BMBPlayerApp/" + versionName() + ("lon".equals(mode) ? " (tablet) lon" : " (" + mode + ")"));
     }
 
     private void destroyWeb() {
@@ -862,6 +879,7 @@ public class MainActivity extends Activity {
     }
 
     private void onBackKey() {
+        if ("lon".equals(mode) && chooser == null) return;   // 3.4: máy màn lớn để khách bấm cả buổi — vuốt mép / Quay lại không làm gì, không mở menu
         long now = System.currentTimeMillis();
         if (now - lastBack > 2500) backCount = 0;
         lastBack = now;
@@ -874,6 +892,7 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if ("tablet".equals(mode) && ev.getActionMasked() == MotionEvent.ACTION_DOWN) applyScreenPolicy();
+        if ("lon".equals(mode) && chooser == null) { lonCorner(ev); return super.dispatchTouchEvent(ev); }
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             if (chooser != null) chooserLeft = -1;
             int corner = dp(72);
@@ -887,10 +906,74 @@ public class MainActivity extends Activity {
         return super.dispatchTouchEvent(ev);
     }
 
+    /** 3.4 máy màn lớn: khách chạm liên tục vào góc (ảnh bìa bài hát) không được mở nhầm menu.
+     *  Cách mở: GIỮ ngón tay ≥3 giây ở góc trên bên phải, thả ra → trong 10 giây chạm thêm 5 lần vào góc đó → hỏi mã PIN. */
+    private long lonDownAt = 0, lonArmedUntil = 0;
+    private void lonCorner(MotionEvent ev) {
+        int a = ev.getActionMasked(), corner = dp(90);
+        boolean in = root != null && ev.getX() > root.getWidth() - corner && ev.getY() < corner;
+        long now = SystemClock.elapsedRealtime();
+        if (a == MotionEvent.ACTION_DOWN) {
+            if (!in) { lonDownAt = 0; return; }
+            if (now < lonArmedUntil) {
+                if (++cornerCount >= 5) { cornerCount = 0; lonArmedUntil = 0; showMenu(); }
+                lonDownAt = 0;
+            } else lonDownAt = now;
+        } else if (a == MotionEvent.ACTION_UP) {
+            if (lonDownAt > 0 && in && now - lonDownAt >= 3000) {
+                lonArmedUntil = now + 10_000; cornerCount = 0;
+                toast("Chạm thêm 5 lần vào góc này để mở menu nhân viên");
+            }
+            lonDownAt = 0;
+        } else if (a == MotionEvent.ACTION_CANCEL || ev.getPointerCount() > 1) lonDownAt = 0;
+    }
+
+    /** 3.4: mã PIN nhân viên. Quầy đặt theo chi nhánh; trang (remote.html) nhận "<chi nhánh>:<sha256>" trong tin phòng và gửi xuống qua BMBNative.setKioskPin.
+     *  Lưu trong máy nên mất mạng vẫn kiểm được (để còn vào Cài đặt Wi-Fi). Chưa đặt mã → mở menu như cũ. */
+    private int pinWrong = 0;
+    private long pinLockUntil = 0;
+    static String sha256Hex(String t) {
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(t.getBytes("UTF-8"));
+            StringBuilder b = new StringBuilder();
+            for (byte x : h) b.append(String.format("%02x", x & 0xff));
+            return b.toString();
+        } catch (Exception e) { return ""; }
+    }
+    private void showMenu() {
+        String kp = "lon".equals(mode) ? prefs.getString(K_KPIN, "") : "";
+        int c = kp.lastIndexOf(':');
+        if (c <= 0) { showMenuNow(); return; }
+        if (openDialog != null && openDialog.isShowing()) return;
+        final String cn = kp.substring(0, c), want = kp.substring(c + 1);
+        long now = SystemClock.elapsedRealtime();
+        if (now < pinLockUntil) { toast("Nhập sai nhiều lần. Thử lại sau " + ((pinLockUntil - now) / 1000 + 1) + " giây."); return; }
+        final android.widget.EditText in = new android.widget.EditText(this);
+        in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        in.setHint("Mã PIN nhân viên");
+        in.setTextSize(24);
+        in.setGravity(Gravity.CENTER);
+        openDialog = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Menu nhân viên")
+                .setMessage("Nhập mã PIN (quản lý đặt ở quầy: Cài đặt → Chi nhánh).")
+                .setView(in)
+                .setPositiveButton("Mở", (d, w) -> {
+                    String pin = in.getText().toString().trim();
+                    if (!pin.isEmpty() && want.equalsIgnoreCase(sha256Hex("bmbk|" + cn + "|" + pin))) { pinWrong = 0; ui.post(this::showMenuNow); }
+                    else if (++pinWrong >= 5) { pinWrong = 0; pinLockUntil = SystemClock.elapsedRealtime() + 60_000; toast("Sai mã PIN 5 lần. Khoá 1 phút."); }
+                    else toast("Sai mã PIN");
+                })
+                .setNegativeButton("Đóng", null)
+                .create();
+        openDialog.setOnDismissListener(d -> hideBars());
+        openDialog.show();
+        in.requestFocus();
+    }
+
     // ======================================================================
     // Menu nhân viên
     // ======================================================================
-    private void showMenu() {
+    private void showMenuNow() {
         if (openDialog != null && openDialog.isShowing()) return;
         final List<String> labels = new ArrayList<>();
         final List<Runnable> acts = new ArrayList<>();
@@ -969,8 +1052,8 @@ public class MainActivity extends Activity {
     }
 
     private void showModeMenu() {
-        final String[] keys = {"tv", "tablet", "quay"};
-        final String[] names = {"📺  TV trong phòng (phát bài, hiện QR khách)", "🎤  Máy chọn bài (đặt trong phòng: chọn bài + gọi phục vụ)", "👤  Nhân viên quầy (nhận đơn gọi lễ tân, có chuông báo)"};
+        final String[] keys = {"tv", "tablet", "lon", "quay"};
+        final String[] names = {"📺  TV trong phòng (phát bài, hiện QR khách)", "🎤  Máy chọn bài (đặt trong phòng: chọn bài + gọi phục vụ)", "🖥  Máy chọn bài MÀN LỚN (cố định trong phòng, luôn sáng, tự mở)", "👤  Nhân viên quầy (nhận đơn gọi lễ tân, có chuông báo)"};
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Máy này dùng làm gì? (đang: " + modeName(mode) + ")")
                 .setItems(names, (d, w) -> { if (!keys[w].equals(mode)) setMode(keys[w]); })
@@ -1077,7 +1160,7 @@ public class MainActivity extends Activity {
 
     private void maybeAskAutostart() {
         if (Build.VERSION.SDK_INT < 29 || isFinishing()) return;
-        if (!"tv".equals(mode)) return;      // máy tính bảng / quầy không cần tự mở màn hình (quầy: dịch vụ nền tự bật)
+        if (!"tv".equals(mode) && !"lon".equals(mode)) return;      // máy tính bảng / quầy không cần tự mở màn hình (quầy: dịch vụ nền tự bật); 3.4: màn lớn cố định thì cần
         if (!prefs.getBoolean(K_AUTOSTART, true) || Settings.canDrawOverlays(this) || isDefaultHome()) return;
         int asked = prefs.getInt(K_ASK_OVERLAY, 0);
         if (asked >= 3 || (openDialog != null && openDialog.isShowing())) return;
@@ -1303,7 +1386,8 @@ public class MainActivity extends Activity {
                 sp.edit().putLong("crashAt", now).putInt("crashN", n)
                         .putInt("n_crash", sp.getInt("n_crash", 0) + 1)
                         .putLong("t_last", now).putString("w_last", "app văng").commit();
-                if ("tv".equals(sp.getString(K_MODE, "")) && sp.getBoolean(K_AUTOSTART, true) && n <= 3) {
+                String md = sp.getString(K_MODE, "");
+                if (("tv".equals(md) || "lon".equals(md)) && sp.getBoolean(K_AUTOSTART, true) && n <= 3) {
                     Intent i = new Intent(app, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     int fl = PendingIntent.FLAG_ONE_SHOT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
                     PendingIntent pi = PendingIntent.getActivity(app, 42, i, fl);
@@ -1477,6 +1561,14 @@ public class MainActivity extends Activity {
         /** 2.9: trang hỏi "app này có cho phát video http của NAS quán trong trang https không?". Bản cũ không có hàm này → trang bỏ qua NAS http. */
         @JavascriptInterface
         public boolean mixedOk() { return true; }
+
+        /** 3.4: trang máy chọn bài gửi mã PIN nhân viên (đã băm) của chi nhánh: "<chi nhánh>:<sha256 64 ký tự>", rỗng = quầy chưa đặt / đã xoá. */
+        @JavascriptInterface
+        public void setKioskPin(String kp) {
+            String v = kp == null ? "" : kp.trim();
+            if (!v.isEmpty() && !v.matches("[A-Za-z0-9_.-]{1,40}:[0-9a-f]{64}")) return;
+            if (!v.equals(prefs.getString(K_KPIN, ""))) prefs.edit().putString(K_KPIN, v).apply();
+        }
 
         @JavascriptInterface
         public String bootInfo() { return MainActivity.this.bootInfo(); }   // 3.2: xem MainActivity.bootInfo
@@ -1742,7 +1834,7 @@ public class MainActivity extends Activity {
     /** TV / máy tính bảng trong phòng: chỉ hỏi khi PHÒNG ĐANG ĐÓNG (không để khách thấy hộp cài đặt của Android).
      *  Trang chưa báo được tình trạng phòng thì chỉ hỏi trong 9:00–12:00 (giờ nhân viên vào mở quán). Điện thoại / máy quầy hỏi ngay. */
     private void askUpdate(final int vc, final String vn, final boolean manual) {
-        if (!manual && ("tv".equals(mode) || "tablet".equals(mode))) {
+        if (!manual && ("tv".equals(mode) || "tablet".equals(mode) || "lon".equals(mode))) {
             if (web == null) { ui.postDelayed(() -> askUpdate(vc, vn, false), 10 * 60_000L); return; }
             web.evaluateJavascript(PROBE_OPEN, v -> {
                 String s = v == null ? "" : v;
