@@ -435,6 +435,21 @@ details.hint[open] > summary{margin-bottom:8px}
 .hgbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .hgbtns .btn{flex:1 1 30%;min-width:84px;justify-content:center}
 /* Cài đặt → thư viện video lưu sẵn: mỗi chi nhánh một dòng */
+.ngall{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.ngall .ngdef{font-size:13px;color:var(--txt-mute);display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ngbulk{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;padding:8px 10px;border-radius:12px;background:var(--tint)}
+.ngck{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:13px;cursor:pointer}
+.ngck input,.ngcn input[type=checkbox]{width:18px;height:18px;accent-color:var(--purple);cursor:pointer}
+.ngseln{font-size:12px;color:var(--txt-mute);flex:1 1 120px}
+.ngcnbox{max-height:420px;overflow:auto;border-radius:12px}
+.ngcn{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px;background:var(--plum);transition:background .2s,border-color .2s}
+.ngcn.sel{border-color:var(--purple);background:#F3EEFF}
+.ngcn .ngten{flex:1 1 auto;min-width:0;cursor:pointer}
+.ngcn .ngten b{display:block;font-size:14px}
+.ngcn .ngten small{font-size:11px;color:var(--txt-mute)}
+.ngcn .libst{font-size:11px;font-weight:800;padding:1px 8px;border-radius:999px;background:#FDE2E2;color:var(--bad);white-space:nowrap}
+.ngcn .libst.on{background:#DDF5EA;color:var(--ok)}
+.ngcn select{font:inherit;font-size:13px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--field);max-width:46%}
 .librow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--plum)}
 .librow .libst{font-size:11px;font-weight:800;padding:1px 8px;border-radius:999px;background:var(--tint);color:var(--txt-mute);margin-left:6px}
 .librow .libst.on{background:#DDF5EA;color:var(--ok)}
@@ -856,10 +871,28 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
       <div id="ngheSec" style="display:none">
         <div class="scard">
-          <div class="schd"><b>🎧 Nghe nhạc — nghe liền cả mix dài</b><span class="scope all">🌐 Toàn chuỗi</span><span class="schip" id="ngheChip">…</span></div>
-          <p class="sdesc">Bật: khách có ô <b>🎧 Nghe nhạc</b> cạnh «Quốc tế» (chỉ hiện khi có ít nhất 1 mix dùng được). Tắt: ô này ẩn hẳn, ai đang nghe thì tivi quay về karaoke.</p>
+          <div class="schd"><b>🎧 Nghe nhạc — nghe liền cả mix dài</b><span class="scope cn">📍 Từng chi nhánh</span><span class="schip" id="ngheChip">…</span></div>
+          <p class="sdesc">Bật: khách có ô <b>🎧 Nghe nhạc</b> cạnh «Quốc tế» (chỉ hiện khi có ít nhất 1 mix dùng được). Tắt: ô này ẩn hẳn, ai đang nghe thì tivi quay về karaoke. Chọn riêng cho từng chi nhánh theo khách từng khu vực.</p>
           <div class="hint" id="ngheInfo">Đang tải…</div>
-          <div class="actions wrap"><button class="btn btn-y btn-sm" id="ngheBtn" disabled>…</button></div>
+          <div class="ngall">
+            <button type="button" class="btn btn-y btn-sm" id="ngheAllOn" disabled>✅ Bật cho tất cả</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="ngheAllOff" disabled>⛔ Tắt cho tất cả</button>
+            <span class="ngdef">Chi nhánh mới / chưa chọn riêng: <button type="button" class="btn btn-ghost btn-sm" id="ngheBtn" disabled>…</button></span>
+          </div>
+          <div class="libtools">
+            <input type="search" id="ngheFind" placeholder="🔎 Tìm chi nhánh…" autocomplete="off" aria-label="Tìm chi nhánh">
+            <span class="knseg" id="ngheFilt"><button type="button" data-f="" class="on">Tất cả</button><button type="button" data-f="on">Đang bật</button><button type="button" data-f="off">Đang tắt</button></span>
+          </div>
+          <div class="ngbulk">
+            <label class="ngck"><input type="checkbox" id="ngheChkAll"> Chọn hết (theo bộ lọc)</label>
+            <span id="ngheSelN" class="ngseln">Chưa chọn chi nhánh nào</span>
+            <button type="button" class="btn btn-y btn-sm" data-ngbulk="1" disabled>Bật các chi nhánh đã chọn</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-ngbulk="0" disabled>Tắt các chi nhánh đã chọn</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-ngbulk="" disabled>Về mặc định</button>
+          </div>
+          <div id="ngheCnBox" class="ngcnbox"><div class="hint">Đang tải…</div></div>
+          <div class="hint" id="ngheMsg" style="display:none"></div>
+          <details class="more"><summary>Khi nào có hiệu lực?</summary>Điện thoại khách thấy/ẩn ô Nghe nhạc ở lần mở danh sách kế tiếp. Tivi phòng đang mở nhận khi tivi / điện thoại nối lại hoặc ở lần mở phòng kế tiếp. Các cài đặt bên dưới (mix phát hết, bản lưu R2, danh sách mix) dùng chung toàn chuỗi.</details>
 
           <div class="cdopt">
             <div class="fld"><span>Khi một mix phát hết</span><select id="ngheNext" disabled>
@@ -2917,7 +2950,7 @@ function ngheVe(sync){
 function ngheDur(s){ s = Math.round(+s || 0); if(s < 60) return ''; var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + ' giờ ' + m + ' phút' : m + ' phút'; }
 function ngheVe2(){
   var r = NGHE; if(!r) return;
-  var b = $('ngheBtn'); b.disabled = false; b.dataset.on = r.on ? '1' : '0'; b.textContent = r.on ? 'Tắt Nghe nhạc' : 'Bật Nghe nhạc';
+  r.cn = r.cn || {}; ngheCnVe();
   $('ngheNext').value = r.next; $('ngheNext').disabled = false;
   var rb = $('ngheR2Btn'); rb.disabled = !r.lib; rb.dataset.on = r.r2 ? '1' : '0'; rb.textContent = 'Phát bản lưu R2: ' + (r.r2 ? 'BẬT' : 'TẮT');
   var nf = r.mixes.filter(function(m){ return m.file; }).length;
@@ -2925,7 +2958,6 @@ function ngheVe2(){
     : (r.r2 ? 'Mix nào có file <code>videos/nghe/&lt;mã YouTube&gt;.mp4</code> trong thư viện R2 thì TV phát file (không quảng cáo, không lỗi nhúng, tua mượt); mix chưa có file hoặc file lỗi vẫn phát YouTube. Hiện có <b>' + nf + '</b> mix có bản lưu.'
       : 'Đang tắt: tất cả mix phát bằng YouTube. Bật khi muốn ưu tiên file đã lưu (ví dụ YouTube chèn quảng cáo quá nhiều). File do app Tải Video đưa vào <code>videos/nghe/&lt;mã YouTube&gt;.mp4</code> (chỉ mix của nguồn được phép tải).');
   var dung = r.mixes.filter(function(m){ return !m.bad; }).length;
-  cdChip('ngheChip', r.on, 'ĐANG BẬT', 'ĐANG TẮT');
   $('ngheInfo').innerHTML = 'Khách đang thấy <b>' + dung + '</b> mix' + (dung < r.mixes.length ? ' (' + (r.mixes.length - dung) + ' mix lỗi, đã ẩn)' : '') + '.';
   $('ngheCnt').textContent = dung + ' mix';
   var k = r.kho || {}, t = $('ngheSyncTt'), last = k.last || null;
@@ -2953,10 +2985,92 @@ function ngheVe2(){
   $('ngheList').innerHTML = h || '<div class="hint">Chưa có mix nào. Mở 🎧 Kho nghe để thêm nguồn và duyệt mix.</div>';
 }
 function ngheLoi(r){ alert((r && r.msg) || 'Không thực hiện được.'); ngheVe(); }
+/* bật/tắt theo chi nhánh: NGHE.cn = {<mã>: true|false}; chi nhánh không có dòng = theo NGHE.on (mặc định) */
+var NGF = { f:'', sel:{} };
+function ngheCnOn(id){ var r = NGHE; return Object.prototype.hasOwnProperty.call(r.cn || {}, id) ? !!r.cn[id] : !!r.on; }
+function ngheCnDs(){
+  var qf = bdau($('ngheFind').value);
+  return (S.branches || []).filter(function(b){ var on = ngheCnOn(b.id); return (!qf || bdau(b.ten).indexOf(qf) >= 0) && (NGF.f === '' || (NGF.f === 'on') === on); });
+}
+function ngheCnVe(){
+  var r = NGHE; if(!r) return;
+  var all = S.branches || [], nOn = all.filter(function(b){ return ngheCnOn(b.id); }).length;
+  cdChip('ngheChip', nOn > 0, nOn === all.length ? 'BẬT cả chuỗi' : 'Bật ' + nOn + '/' + all.length + ' chi nhánh', 'ĐANG TẮT');
+  var b = $('ngheBtn'); b.disabled = false; b.dataset.on = r.on ? '1' : '0'; b.textContent = r.on ? 'BẬT (bấm để đổi thành TẮT)' : 'TẮT (bấm để đổi thành BẬT)';
+  $('ngheAllOn').disabled = false; $('ngheAllOff').disabled = false;
+  var ds = ngheCnDs(), mac = r.on ? 'BẬT' : 'TẮT';
+  $('ngheCnBox').innerHTML = ds.map(function(x){
+    var rieng = Object.prototype.hasOwnProperty.call(r.cn || {}, x.id), on = ngheCnOn(x.id), v = rieng ? (r.cn[x.id] ? '1' : '0') : '', sel = !!NGF.sel[x.id];
+    return '<div class="ngcn' + (sel ? ' sel' : '') + '" data-cn="' + esc(x.id) + '"><input type="checkbox" aria-label="Chọn ' + esc(x.ten) + '"' + (sel ? ' checked' : '') + '>'
+      + '<div class="ngten"><b>' + esc(x.ten) + '</b><small>' + (rieng ? 'Chọn riêng' : 'Theo mặc định') + '</small></div>'
+      + '<span class="libst' + (on ? ' on' : '') + '">' + (on ? '🎧 ĐANG BẬT' : 'đang tắt') + '</span>'
+      + '<select aria-label="Nghe nhạc ở ' + esc(x.ten) + '"><option value=""' + (v === '' ? ' selected' : '') + '>Theo mặc định (' + mac + ')</option><option value="1"' + (v === '1' ? ' selected' : '') + '>Bật</option><option value="0"' + (v === '0' ? ' selected' : '') + '>Tắt</option></select></div>';
+  }).join('') || '<div class="hint">' + (all.length ? 'Không có chi nhánh nào khớp bộ lọc.' : 'Chưa có chi nhánh nào.') + '</div>';
+  ngheSelVe();
+}
+function ngheSelVe(){
+  var ids = Object.keys(NGF.sel).filter(function(k){ return NGF.sel[k]; }), ds = ngheCnDs();
+  var ten = ids.map(function(id){ return ((S.branches || []).filter(function(b){ return b.id === id; })[0] || {}).ten || id; });
+  $('ngheSelN').textContent = ids.length ? 'Đã chọn ' + ids.length + ': ' + ten.slice(0, 4).join(', ') + (ids.length > 4 ? '…' : '') : 'Chưa chọn chi nhánh nào';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ngbulk]'), function(b){ b.disabled = !ids.length; });
+  var c = $('ngheChkAll'), nSel = ds.filter(function(b){ return NGF.sel[b.id]; }).length;
+  c.checked = ds.length > 0 && nSel === ds.length; c.indeterminate = nSel > 0 && nSel < ds.length;
+}
+function ngheLuu(body, xong, nut){
+  if(nut) nut.disabled = true;
+  api('admin.ngheSet', body).then(function(r){
+    if(nut) nut.disabled = false;
+    if(!r || !r.ok) return ngheLoi(r);
+    NGHE.on = r.on; NGHE.cn = r.cn || {}; ngheCnVe();
+    if(xong){ $('ngheMsg').style.display = ''; $('ngheMsg').textContent = xong; }
+  }).catch(function(){ if(nut) nut.disabled = false; alert('Không kết nối được máy chủ.'); });
+}
 $('ngheBtn').onclick = function(){
-  var b = $('ngheBtn'), want = b.dataset.on !== '1'; b.disabled = true;
-  api('admin.ngheSet', {on:want}).then(function(r){ if(!r || !r.ok){ b.disabled = false; return ngheLoi(r); } ngheVe(); }).catch(function(){ b.disabled = false; alert('Không kết nối được máy chủ.'); });
+  var want = $('ngheBtn').dataset.on !== '1';
+  ngheLuu({on:want}, 'Mặc định đổi thành ' + (want ? 'BẬT' : 'TẮT') + ': áp dụng cho các chi nhánh chưa chọn riêng.', $('ngheBtn'));
 };
+$('ngheAllOn').onclick = function(){
+  if(!confirm('Bật Nghe nhạc cho TẤT CẢ chi nhánh?\nCác lựa chọn riêng từng chi nhánh sẽ bị xoá, mặc định thành BẬT.')) return;
+  NGF.sel = {}; ngheLuu({all:true}, 'Đã bật Nghe nhạc cho tất cả chi nhánh.', $('ngheAllOn'));
+};
+$('ngheAllOff').onclick = function(){
+  if(!confirm('Tắt Nghe nhạc cho TẤT CẢ chi nhánh?\nCác lựa chọn riêng từng chi nhánh sẽ bị xoá, mặc định thành TẮT. Ai đang nghe thì tivi quay về karaoke.')) return;
+  NGF.sel = {}; ngheLuu({all:false}, 'Đã tắt Nghe nhạc cho tất cả chi nhánh.', $('ngheAllOff'));
+};
+$('ngheFind').oninput = function(){ if(NGHE) ngheCnVe(); };
+$('ngheFilt').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-f]'); if(!b) return;
+  NGF.f = b.getAttribute('data-f');
+  Array.prototype.forEach.call($('ngheFilt').children, function(x){ x.className = x === b ? 'on' : ''; });
+  if(NGHE) ngheCnVe();
+});
+$('ngheChkAll').onchange = function(){
+  var on = $('ngheChkAll').checked;
+  ngheCnDs().forEach(function(b){ if(on) NGF.sel[b.id] = true; else delete NGF.sel[b.id]; });
+  ngheCnVe();
+};
+$('ngheCnBox').addEventListener('change', function(e){
+  var row = e.target.closest('.ngcn'); if(!row || !NGHE) return;
+  var cn = row.getAttribute('data-cn'), ten = row.querySelector('.ngten b').textContent;
+  if(e.target.type === 'checkbox'){ if(e.target.checked) NGF.sel[cn] = true; else delete NGF.sel[cn]; row.className = 'ngcn' + (e.target.checked ? ' sel' : ''); ngheSelVe(); return; }
+  if(e.target.tagName === 'SELECT'){
+    var v = e.target.value, o = {}; o[cn] = v; e.target.disabled = true;
+    ngheLuu({cn:o}, ten + ': ' + (v === '' ? 'theo mặc định' : v === '1' ? 'BẬT' : 'TẮT') + '.');
+  }
+});
+$('ngheCnBox').addEventListener('click', function(e){
+  var t = e.target.closest('.ngten'); if(!t) return;
+  var ck = t.parentNode.querySelector('input[type=checkbox]'); ck.checked = !ck.checked;
+  ck.dispatchEvent(new Event('change', { bubbles:true }));
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-ngbulk]'), function(b){
+  b.onclick = function(){
+    var v = b.getAttribute('data-ngbulk'), ids = Object.keys(NGF.sel).filter(function(k){ return NGF.sel[k]; }), o = {};
+    if(!ids.length) return;
+    ids.forEach(function(id){ o[id] = v; });
+    ngheLuu({cn:o}, (v === '' ? 'Đưa về mặc định ' : v === '1' ? 'Đã BẬT ' : 'Đã TẮT ') + ids.length + ' chi nhánh.', b);
+  };
+});
 $('ngheNext').onchange = function(){
   var s = $('ngheNext'); s.disabled = true;
   api('admin.ngheSet', {next:s.value}).then(function(r){ s.disabled = false; if(!r || !r.ok) return ngheLoi(r); }).catch(function(){ s.disabled = false; alert('Không kết nối được máy chủ.'); });
