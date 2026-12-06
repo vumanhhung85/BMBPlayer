@@ -1182,7 +1182,7 @@ function render(){
   queue.forEach((it,i)=>{
     const c = document.createElement('div'); c.className = 'qchip' + (i===cur ? ' cur' : '');
     const n = document.createElement('span'); n.className='n'; n.textContent = i+1;
-    const t = document.createElement('span'); t.className='t'; t.textContent = it.title;
+    const t = document.createElement('span'); t.className='t'; t.textContent = (it.mix ? '🎧 ' : '') + it.title;
     c.append(n,t); strip.append(c);
   });
 }
@@ -1192,10 +1192,15 @@ function load(){
   clearTimeout(wd); clearTimeout(offW); endScoreUi(); playedMs = 0; pStart = 0;
   if(OFF.wait){ OFF.wait = false; $('offMsg').style.display = 'none'; }
   const seq = ++loadSeq;
+  if(listen && !(cur >= 0 && cur < queue.length && queue[cur].mix)){           // đang nghe mix mà bài kế là karaoke (hoặc hết hàng chờ): ra khỏi chế độ nghe
+    listen = false; mix = null; mixFail = 0; clearTimeout(mixDurT); VP.stopVideo(); document.body.classList.remove('vsrc'); src = 'yt';
+    $('ovTitle').querySelector('.lbl').textContent = 'ĐANG HÁT'; paintListen();
+  }
   if(cur < 0 || cur >= queue.length){
     pqEnd('stop'); swapOff(); stopAll(); src = 'yt'; $('idle').style.display='flex'; setLock(null);
     hide('ovTitle'); hide('ovNext'); hide('ovCount'); render(); push(); return;
   }
+  if(queue[cur].mix){ pqEnd('stop'); startMix(queue[cur]); render(); paintCount(); return; }     // mix là một mục trong hàng chờ: phát không chấm điểm, không đo karaoke
   $('idle').style.display = 'none';
   swapOn();
   const id = queue[cur].id;
@@ -1231,18 +1236,18 @@ function guard(id, stage){
 function addSong(it, prio){
   if(!/^[\w-]{11}$/.test(it.id || '')) return;
   const item = { id:it.id, title:String(it.title||'Bài không tên').slice(0,200) };
-  if(listen){                                                       // đang nghe mix: bài karaoke chỉ xếp hàng chờ, KHÔNG ngắt mix (khách bấm «Hát karaoke ngay» trên điện thoại khi muốn hát)
-    if(prio) queue.unshift(item); else queue.push(item);
-    render(); push();
-    $('ovAddL').textContent = 'ĐÃ THÊM · ĐANG NGHE NHẠC'; $('ovAddT').textContent = item.title + ' — chờ chuyển sang karaoke'; flash('ovAdd', 5000);
-    return;
-  }
   if(cur < 0){ queue.push(item); cur = queue.length - 1; load(); return; }    // không đang hát → phát ngay, không cần bấm gì
-  const at = prio ? cur + 1 : queue.length;
+  /* Bài karaoke luôn đứng TRƯỚC các mix đang chờ (mix dài 1–4 giờ không được chặn bài khách vừa chọn); ưu tiên thì ngay sau bài đang phát */
+  let at = queue.length;
+  if(prio) at = cur + 1; else { for(let i = cur + 1; i < queue.length; i++) if(queue[i].mix){ at = i; break; } }
   queue.splice(at, 0, item);
   render(); push(); paintCount();
-  $('ovAddL').textContent = prio ? 'ƯU TIÊN · HÁT NGAY SAU BÀI NÀY' : 'ĐÃ THÊM · THỨ ' + (at - cur) + ' TRONG HÀNG CHỜ';   // báo ngay trên TV như SK Player
-  $('ovAddT').textContent = item.title; flash('ovAdd', 5000);
+  if(listen){ $('ovAddL').textContent = prio ? 'ƯU TIÊN · HÁT SAU MIX ĐANG NGHE' : 'ĐÃ THÊM · HÁT SAU MIX ĐANG NGHE'; $('ovAddT').textContent = item.title + ' — bấm «Qua bài» để hát ngay'; }
+  else{
+    $('ovAddL').textContent = prio ? 'ƯU TIÊN · HÁT NGAY SAU BÀI NÀY' : 'ĐÃ THÊM · THỨ ' + (at - cur) + ' TRONG HÀNG CHỜ';   // báo ngay trên TV như SK Player
+    $('ovAddT').textContent = item.title;
+  }
+  flash('ovAdd', 5000);
 }
 function next(){
   if(listen){ mixNext(false); return; }                             // đang nghe mix: «Qua bài» = mix kế tiếp
@@ -1512,21 +1517,25 @@ function paintListen(){
   const on = listen && !!mix;
   $('listenChip').classList.toggle('on', on); $('listenChipT').textContent = on ? mix.title : '';
 }
+const mixItem = m => ({ id: m.kind === 'video' ? m.yt : 'm' + String(m.mid).padStart(10, '0'), title: m.title, mix: m });   // mã 11 ký tự hợp lệ cho lệnh Lên / Ưu tiên / Xoá của remote; mix video dùng mã video để remote hiện ảnh bìa
 function mixCmd(c){
   const yt = String(c.yt || ''), mid = +c.mid | 0;
   if(mid <= 0 || !(c.kind === 'playlist' ? /^[\w-]{10,64}$/ : /^[\w-]{11}$/).test(yt)) return;
   if(!ngheOn || !ready){ push(); return; }
-  if(!listen){                                                      // vào Nghe nhạc: bài karaoke đang hát (nếu có) quay về đầu hàng chờ
-    endScoreUi(); pqEnd('stop'); clearTimeout(wd); clearTimeout(offW);
-    if(cur >= 0) cur = -1;
-    if(OFF.wait){ OFF.wait = false; $('offMsg').style.display = 'none'; }
-    listen = true;
-  }
   mixQ = (Array.isArray(c.list) ? c.list : []).filter(x => x && (+x.mid | 0) > 0 && (x.kind === 'playlist' ? /^[\w-]{10,64}$/ : /^[\w-]{11}$/).test(String(x.yt || ''))).slice(0, 30)
     .map(x => ({ mid: +x.mid | 0, kind: x.kind === 'playlist' ? 'playlist' : 'video', yt: String(x.yt), title: String(x.title || '').slice(0, 120), r2: x.r2 === true && x.kind !== 'playlist' }));
   mixFail = 0;
-  mixPlay({ mid, kind: c.kind === 'playlist' ? 'playlist' : 'video', yt, title: String(c.title || 'Mix').slice(0, 120), nx: c.nx === 'karaoke' ? 'karaoke' : 'mix', dur: +c.dur || 0, r2: c.r2 === true && c.kind !== 'playlist' });
+  const item = mixItem({ mid, kind: c.kind === 'playlist' ? 'playlist' : 'video', yt, title: String(c.title || 'Mix').slice(0, 120), nx: c.nx === 'karaoke' ? 'karaoke' : 'mix', dur: +c.dur || 0, r2: c.r2 === true && c.kind !== 'playlist' });
+  if(cur < 0){ queue.push(item); cur = queue.length - 1; load(); return; }              // TV rảnh: phát luôn
+  if(listen){                                                                           // đang nghe mix: mix thứ hai nối tiếp như bài ưu tiên (sau các bài karaoke đang chờ, trước các mix chờ khác)
+    let at = queue.length; for(let i = cur + 1; i < queue.length; i++) if(queue[i].mix){ at = i; break; }
+    queue.splice(at, 0, item); render(); push(); paintCount();
+    $('ovAddL').textContent = 'ƯU TIÊN · NGHE SAU MIX NÀY'; $('ovAddT').textContent = item.title; flash('ovAdd', 5000);
+    return;
+  }
+  queue.splice(cur, 0, item); load();                                                   // đang hát karaoke: nghe ngay, bài đang hát lùi xuống hát lại từ đầu sau mix
 }
+const startMix = it => { listen = true; if(OFF.wait){ OFF.wait = false; $('offMsg').style.display = 'none'; } mixPlay(Object.assign({}, it.mix)); };
 function mixPlay(m){
   mix = m; src = 'yt'; const seq = ++loadSeq;
   VP.stopVideo(); document.body.classList.remove('vsrc'); $('idle').style.display = 'none';
@@ -1587,18 +1596,32 @@ function mixEnded(){
 }
 function mixNext(auto){
   if(!listen || !mix) return;
-  if(auto && mix.nx === 'karaoke'){ mixStop(); return; }            // cài đặt admin: hết mix thì về hàng chờ karaoke
-  const prev = mix, nx = mixQ.shift() || { mid: prev.mid, kind: prev.kind, yt: prev.yt, title: prev.title, r2: prev.r2 };   // nhóm chỉ có 1 mix: phát lại chính nó
-  mixQ.push({ mid: prev.mid, kind: prev.kind, yt: prev.yt, title: prev.title, r2: prev.r2 });                                  // xoay vòng cả nhóm
-  mixPlay(Object.assign({}, nx, { nx: prev.nx }));
+  const prev = mix, copy = { mid: prev.mid, kind: prev.kind, yt: prev.yt, title: prev.title, r2: prev.r2 };
+  if(cur >= 0 && queue[cur] && queue[cur].mix) queue.splice(cur, 1);                 // mix vừa nghe xong / bị qua thì bỏ khỏi hàng chờ, như bài hát
+  if(queue.length) cur = Math.min(Math.max(cur, 0), queue.length - 1);                // còn bài / mix chờ: phát tiếp theo thứ tự hàng chờ
+  else if(auto && prev.nx === 'karaoke') cur = -1;                                    // cài đặt admin: hết mix thì dừng chờ khách chọn karaoke
+  else{                                                                               // hàng chờ trống: mix kế cùng nhóm (xoay vòng); nhóm chỉ có 1 mix thì phát lại chính nó
+    const nx = mixQ.shift() || copy; mixQ.push(copy);
+    queue.push(mixItem(Object.assign({}, nx, { nx: prev.nx }))); cur = queue.length - 1;
+  }
+  load(); paintCount();
 }
-function mixStop(){                // thoát Nghe nhạc, hát hàng chờ karaoke (rỗng thì về màn chờ)
-  if(!listen) return;
-  listen = false; mix = null; mixQ = []; mixFail = 0; clearTimeout(wd); clearTimeout(mixDurT); loadSeq++;
-  VP.stopVideo(); document.body.classList.remove('vsrc'); src = 'yt';
-  $('ovTitle').querySelector('.lbl').textContent = 'ĐANG HÁT'; paintListen();
-  cur = queue.length ? 0 : -1;
-  load();
+function mixStop(all){             // bỏ mix đang nghe (all = bỏ luôn mọi mix đang chờ), hát tiếp hàng chờ karaoke (rỗng thì về màn chờ)
+  if(!queue.some(q => q.mix)) return;
+  const was = cur >= 0 && queue[cur] && queue[cur].mix;
+  let keep = (q, i) => !q.mix || (!all && i !== cur);
+  let nc = 0; queue.forEach((q, i) => { if(i < cur && keep(q, i)) nc++; });
+  queue = queue.filter(keep); mixFail = 0; if(all) mixQ = [];
+  cur = queue.length ? Math.min(nc, queue.length - 1) : -1;
+  if(was || cur < 0) load(); else { render(); push(); paintCount(); }
+}
+/* «Hát karaoke ngay»: bỏ mix đang nghe, hát bài karaoke đầu tiên đang chờ (các mix khác vẫn chờ phía sau). Không có bài karaoke nào chờ thì giữ nguyên. */
+function karaokeNow(){
+  if(!listen) { push(); return; }
+  let j = -1; for(let i = cur + 1; i < queue.length; i++) if(!queue[i].mix){ j = i; break; }
+  if(j < 0){ push(); return; }
+  const k = queue.splice(j, 1)[0]; queue.splice(cur, 1); queue.splice(cur, 0, k);
+  load(); paintCount();
 }
 function mixError(code){
   swapOff();
@@ -1606,7 +1629,7 @@ function mixError(code){
   if([100, 101, 150].includes(code)) bc.postMessage({ type:'mixbad', mid: m.mid, code });   // Worker đánh dấu lỗi nhúng, khách không thấy mix này nữa
   if(code === 153){ toast(ERRMSG[153]); return; }
   mixFail++;
-  if(mixFail >= 3){ toast('Nhiều mix liên tiếp không phát được, chuyển về karaoke.'); mixStop(); return; }
+  if(mixFail >= 3){ toast('Nhiều mix liên tiếp không phát được, chuyển về karaoke.'); mixStop(true); return; }
   toast('Không phát được mix «' + m.title + '»\n' + (ERRMSG[code] || ('Mã lỗi ' + code)) + '\nTự chuyển mix kế sau 4 giây.');
   setTimeout(() => { if(listen && mix === m) mixNext(false); }, 4000);
 }
@@ -1620,8 +1643,8 @@ function push(){
     volume: vol,
     seek: seekOn || listen, t: curT(), dur: curDur(),
     listen: listen && mix ? { mid: mix.mid, title: mix.title, kind: mix.kind, nx: mix.nx, more: mixQ.length } : null,
-    nowTitle: cur>=0 ? queue[cur].title : null,
-    cur, queue: queue.map(q=>({ id:q.id, title:q.title }))
+    nowTitle: cur>=0 ? (queue[cur].mix ? '🎧 ' : '') + queue[cur].title : null,
+    cur, queue: queue.map(q=>({ id:q.id, title:q.title, mix: q.mix ? 1 : 0, mid: q.mix ? q.mix.mid : 0 }))
   }});
 }
 /* 11/2026: lệnh Qua bài / Hát lại tới trễ (mạng chậm, máy chủ giữ lệnh chờ TV) mà TV đã sang bài khác → bỏ, không qua nhầm bài khách đang hát */
@@ -1650,7 +1673,7 @@ bc.onmessage = ev => {
     case 'prio': if(!idOk(c)) break; prio(+c.index); break;
     case 'remove': if(!idOk(c)) break; removeAt(+c.index); break;
     case 'mix': mixCmd(c); break;
-    case 'karaoke': if(listen) mixStop(); else push(); break;
+    case 'karaoke': karaokeNow(); break;
     case 'hello': push(); break;
   }
 };
@@ -1752,7 +1775,7 @@ if(bc.ws){
     /* mặc định cho tua; chỉ khi admin tắt (Worker báo seek:false) mới không */
     applyCl(m.cl);
     if(m.lib) libSet(m.lib);                                 // thư viện video lưu sẵn của chi nhánh (công tắc + NAS + vé)
-    ngheOn = m.nghe !== false; if(listen && !ngheOn) mixStop();     // admin tắt Nghe nhạc giữa chừng: thoát về karaoke
+    ngheOn = m.nghe !== false; if(!ngheOn) mixStop(true);     // admin tắt Nghe nhạc giữa chừng: bỏ mọi mix, về karaoke
     { const was = seekOn; seekOn = m.seek !== false; nPeers = (m.remotes || 0) + (m.tablets || 0); if(was !== seekOn) setTimeout(push, 0); }
     paintGuestQr(m.open ? m.qr : '', m.name);
     if(!m.open){ resetSession(); roomNote((roomName ? (/^ph[oò]ng\b/i.test(roomName) ? roomName : 'Phòng ' + roomName) + suffAbbr() : 'Phòng') + ' chưa mở — chờ nhân viên mở phòng'); paintRoomTag(); connTxt = ''; $('hint').textContent = HINT0; }

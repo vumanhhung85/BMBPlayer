@@ -583,7 +583,7 @@
 <div id="cqChip" style="display:none;padding:6px 12px;background:#FFF7E0;color:#7A4A00;border-bottom:1px solid #F5D58A;font-weight:600;font-size:13px;text-align:center"></div>
 <div id="now"><div class="eqi"><span class="eq"><i></i><i></i><i></i></span></div><div class="t" id="nowTitle">—</div></div>
 
-<div id="ngStrip"><span class="ngI">🎧</span><div class="ngTx"><small>ĐANG NGHE NHẠC</small><b id="ngStripT"></b></div><button id="ngStripNext" type="button" aria-label="Mix kế tiếp" title="Mix kế tiếp">⏭</button><button id="ngStripKara" type="button">🎤 Hát karaoke<span id="ngStripN"></span></button></div>
+<div id="ngStrip"><span class="ngI">🎧</span><div class="ngTx"><small>ĐANG NGHE NHẠC</small><b id="ngStripT"></b></div><button id="ngStripNext" type="button" aria-label="Qua bài" title="Qua bài">⏭</button><button id="ngStripKara" type="button">🎤 Hát karaoke<span id="ngStripN"></span></button></div>
 
 <div class="tabs">
   <button id="tabSearch" class="on"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span><span class="tl">Tìm bài</span></button>
@@ -844,7 +844,7 @@ function rowEl(it, actions){
   const meta = el('div', 'meta'); meta.append(el('div', 'name', it.title), el('div', 'sub', it.channel || ''));
   row.append(img, meta); actions.forEach(a => row.append(a)); return row;
 }
-function addToQueue(it, fresh, prio){ const cid = send('add', Object.assign({ id:it.id, title:it.title }, prio ? { prio:true } : {})); if(LISTEN) setTimeout(() => snack('🎤 Đã thêm. Đang nghe nhạc: bấm «Hát karaoke» ở thanh trên khi muốn hát.'), 300); return cid; }
+function addToQueue(it, fresh, prio){ const cid = send('add', Object.assign({ id:it.id, title:it.title }, prio ? { prio:true } : {})); if(LISTEN) setTimeout(() => snack('🎤 Đã thêm, sẽ hát ngay sau mix đang nghe. Muốn hát liền: bấm «Hát karaoke» ở thanh trên.'), 300); return cid; }
 /* Báo nhận rõ ràng: nút đổi màu ngay, rồi chờ TV xác nhận (bài xuất hiện trong hàng chờ của TV) */
 let snackTimer = null;
 function snack(text, warn){
@@ -1458,24 +1458,29 @@ function ngCard(x){
 }
 function ngPlay(x){
   if(LISTEN && LISTEN.mid === x.id){ snack('🎧 Mix này đang phát rồi'); return; }
+  if(ngInQ(x.id)){ snack('🎧 Mix này đã nằm trong hàng chờ rồi'); return; }
   const go = () => {
     send('mix', { mid:x.id });
     NG.want = { mid:x.id, title:x.t, at:Date.now() }; clearTimeout(NG.wt);
-    NG.wt = setTimeout(() => { if(NG.want && !(LISTEN && LISTEN.mid === NG.want.mid)) snack('⚠ TV chưa nhận mix “' + NG.want.title + '”. Kiểm tra TV còn mở trang phát và mạng, rồi chọn lại.', true); NG.want = null; }, 7000);
+    NG.wt = setTimeout(() => { if(NG.want && !ngSeen(NG.want.mid)) snack('⚠ TV chưa nhận mix “' + NG.want.title + '”. Kiểm tra TV còn mở trang phát và mạng, rồi chọn lại.', true); NG.want = null; }, 7000);
     try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){}
-    snack('🎧 Đang mở: ' + x.t);
+    snack(LISTEN ? '🎧 Đã thêm, nghe ngay sau mix này: ' + x.t : '🎧 Đang mở: ' + x.t);
   };
   const s = lastState;
   if(!LISTEN && s && s.cur >= 0 && s.nowTitle){
-    pickBox('Đang hát “' + s.nowTitle + '”. Bật mix sẽ dừng bài này (bài vẫn nằm đầu hàng chờ, hát lại từ đầu khi bấm «Hát karaoke»).', x.k === 'video' && x.y ? thumbOf(x.y) : (x.th || ''), [['🎧 NGHE MIX NÀY', '', go], ['ĐỂ SAU', 'y', () => {}]]);
+    pickBox('Đang hát “' + s.nowTitle + '”. Bật mix sẽ dừng bài này, bài vẫn chờ ngay sau mix và hát lại từ đầu.', x.k === 'video' && x.y ? thumbOf(x.y) : (x.th || ''), [['🎧 NGHE MIX NÀY', '', go], ['ĐỂ SAU', 'y', () => {}]]);
   } else go();
 }
+/* Mix là một mục trong hàng chờ của TV (q.mix = 1, q.mid = mã mix); karaoke thêm lúc đang nghe luôn đứng trước các mix chờ */
+const ngInQ = mid => ((lastState && lastState.queue) || []).some((q, i) => q.mix && q.mid === mid && i > (lastState.cur | 0));
+const ngSeen = mid => !!(LISTEN && LISTEN.mid === mid) || ((lastState && lastState.queue) || []).some(q => q.mix && q.mid === mid);
+const ngKaraWait = () => { const s = lastState || {}, q = s.queue || []; let n = 0; for(let i = (s.cur | 0) + 1; i < q.length; i++) if(!q[i].mix) n++; return n; };
 function ngPaint(){                 // gọi mỗi lần TV báo trạng thái: thanh «đang nghe» + đánh dấu thẻ đang phát + xác nhận TV đã nhận lệnh
   const st = $('ngStrip'), on = !!LISTEN;
   if((st.style.display === 'flex') !== on){ st.style.display = on ? 'flex' : 'none'; stickTop(); }
   if(on){
     $('ngStripT').textContent = LISTEN.title;
-    const n = ((lastState && lastState.queue) || []).length;
+    const n = ngKaraWait();
     $('ngStripN').textContent = n ? ' · ' + n + ' bài chờ' : ''; $('ngStripKara').classList.toggle('hot', n > 0);
   }
   document.querySelectorAll('.ngc').forEach(c => {
@@ -1483,12 +1488,12 @@ function ngPaint(){                 // gọi mỗi lần TV báo trạng thái: 
     if(c.classList.contains('on') !== now){ c.classList.toggle('on', now); const m = c.querySelector('.ngM'), t = m && m.querySelector('.now');
       if(now && m && !t) m.prepend(el('span', 'now', '● ĐANG NGHE')); else if(!now && t) t.remove(); }
   });
-  if(on && NG.want && NG.want.mid === LISTEN.mid){ clearTimeout(NG.wt); snack('🎧 Đang nghe: ' + LISTEN.title); NG.want = null; }
+  if(NG.want && ngSeen(NG.want.mid)){ clearTimeout(NG.wt); if(on && NG.want.mid === LISTEN.mid) snack('🎧 Đang nghe: ' + LISTEN.title); NG.want = null; }
 }
-$('ngStripNext').onclick = () => { send('next'); snack('⏭ Chuyển sang mix kế tiếp'); };
+$('ngStripNext').onclick = () => { send('next'); snack('⏭ Qua bài'); };
 $('ngStripKara').onclick = () => {
-  const n = ((lastState && lastState.queue) || []).length;
-  if(!n){ snack('Hàng chờ karaoke đang trống: chọn bài karaoke trước rồi bấm lại nhé.', true); if(hotLang === 'nghe') setMode(lsGet('kho_hotlang') === 'en' && enOk ? 'en' : 'vi'); tab('search'); return; }
+  const n = ngKaraWait();
+  if(!n){ snack('Chưa có bài karaoke nào đang chờ: chọn bài karaoke trước rồi bấm lại nhé.', true); if(hotLang === 'nghe') setMode(lsGet('kho_hotlang') === 'en' && enOk ? 'en' : 'vi'); tab('search'); return; }
   send('karaoke'); snack('🎤 Chuyển sang karaoke…');
 };
 function khoSoon(){ clearTimeout(khoTimer); if(IDX) renderKho(); else khoTimer = setTimeout(renderKho, 300); }   // có danh mục trên máy: tìm ngay, không chờ
