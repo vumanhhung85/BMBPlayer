@@ -1225,15 +1225,22 @@ async function feedMore(first){
     }else{
       if(!f.more){
         f.sent.textContent = 'Đang tải thêm…';
-        let d; try{ d = await kapi('/api/kho/new', null, f.en); }catch(e){ d = { items:[] }; }
+        let d, err = null;
+        try{ d = await kapi('/api/kho/new', null, f.en); }
+        catch(e){ try{ await new Promise(r => setTimeout(r, 1200)); if(feed !== f) return; d = await kapi('/api/kho/new', null, f.en); }catch(e2){ err = e2; } }   // lỗi lần đầu (vé khách chưa tới/mạng chập chờn) → thử lại 1 lần
         if(feed !== f) return;
+        if(err){            // vẫn lỗi: KHÔNG coi là hết danh sách, hiện nút thử lại (trước đây im lặng dừng ở bài hot đầu tiên)
+          f.sent.textContent = '';
+          const rb = btn('Chưa tải thêm được · Chạm để thử lại', 'ghost', () => { rb.remove(); f.sent.textContent = 'Đang tải thêm…'; feedMore(); });
+          f.sent.append(rb); return;
+        }
         f.more = (d.items || []).filter(v => !f.seen.has(v.id));
         if(f.more.length) f.box.insertBefore(khoHead('⭐ Khách hay chọn · bài mới · nhiều lượt xem'), f.sent);
       }
       const part = f.more.slice(f.mi, f.mi + N);
       part.forEach(v => { f.seen.add(v.id); f.box.insertBefore(khoRow(v, { en:f.en }), f.sent); });
       f.mi += part.length;
-      if(f.mi >= f.more.length){ f.done = true; f.sent.textContent = f.more.length ? 'Đã hết gợi ý. Gõ tên bài để tìm thêm.' : ''; }
+      if(f.mi >= f.more.length){ f.done = true; f.sent.textContent = 'Đã hết danh sách gợi ý. Gõ tên bài để tìm thêm.'; }
       else f.sent.textContent = '';
     }
   }finally{ f.loading = false; }
