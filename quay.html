@@ -794,10 +794,28 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <!-- ===== Nhóm 2: Chi nhánh đang chọn (quản lý + admin) ===== -->
     <div class="cdg" id="cdg-cn">
       <div class="scard" id="hgAdmin" style="display:none">
-        <div class="schd"><b>⏱ Nhắc giờ hát cho khách</b><span class="scope cn">📍 Chi nhánh này</span><span class="schip" id="hgChipCd">…</span></div>
+        <div class="schd"><b>⏱ Nhắc giờ hát cho khách</b><span class="scope cn" id="hgScope">📍 Chi nhánh này</span><span class="schip" id="hgChipCd">…</span></div>
         <p class="sdesc">Bật: lúc mở phòng hiện hộp hỏi khách hát bao lâu; TV nhắc ở 15 · 10 · 5 phút còn lại. Mặc định tắt.</p>
-        <div class="actions wrap"><button class="btn btn-ghost btn-sm" id="btnHgSw">Đang tắt</button></div>
-        <details class="more"><summary>Chi tiết hoạt động</summary>Khách cũng tự đặt được giờ trên remote. Hết giờ phòng vẫn mở và đồng hồ đếm tăng +phút. Khi phòng hết giờ quầy được báo (chuông + chip) và Telegram (người đã kết nối) để vào hỏi khách. Chỉ áp dụng cho chi nhánh đang chọn.</details>
+        <div class="actions wrap" id="hgMot"><button class="btn btn-ghost btn-sm" id="btnHgSw">Đang tắt</button></div>
+        <div id="hgNhieu" style="display:none">
+          <div class="ngall">
+            <button type="button" class="btn btn-y btn-sm" id="hgAllOn">✅ Bật cho tất cả</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="hgAllOff">⛔ Tắt cho tất cả</button>
+            <span class="ngdef">Chi nhánh chưa chỉnh / mở sau: luôn TẮT</span>
+          </div>
+          <div class="libtools">
+            <input type="search" id="hgFind" placeholder="🔎 Tìm chi nhánh…" autocomplete="off" aria-label="Tìm chi nhánh">
+            <span class="knseg" id="hgFilt"><button type="button" data-f="" class="on">Tất cả</button><button type="button" data-f="on">Đang bật</button><button type="button" data-f="off">Đang tắt</button></span>
+          </div>
+          <div class="ngbulk">
+            <label class="ngck"><input type="checkbox" id="hgChkAll"> Chọn hết (theo bộ lọc)</label>
+            <span id="hgSelN" class="ngseln">Chưa chọn chi nhánh nào</span>
+            <button type="button" class="btn btn-y btn-sm" data-hgbulk="1" disabled>Bật các chi nhánh đã chọn</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-hgbulk="0" disabled>Tắt các chi nhánh đã chọn</button>
+          </div>
+          <div id="hgCnBox" class="ngcnbox"><div class="hint">Đang tải…</div></div>
+        </div>
+        <details class="more"><summary>Chi tiết hoạt động</summary>Khách cũng tự đặt được giờ trên remote. Hết giờ phòng vẫn mở và đồng hồ đếm tăng +phút. Khi phòng hết giờ quầy được báo (chuông + chip) và Telegram (người đã kết nối) để vào hỏi khách. Quản lý bật/tắt cho chi nhánh của mình; admin chọn được nhiều chi nhánh một lần. Chi nhánh chưa chỉnh hoặc mở sau luôn tắt. Tắt giữa chừng thì phòng đang mở không hỏi giờ nữa; tivi ẩn đồng hồ nhắc khi tivi / điện thoại nối lại.</details>
       </div>
 
       <div class="scard">
@@ -1962,8 +1980,89 @@ function hgSwDraw(){
   var b = $('btnHgSw'); if(!b) return;
   b.textContent = S.hgOn ? 'Đang BẬT — bấm để tắt' : 'Đang tắt — bấm để bật';
   b.className = 'btn btn-sm ' + (S.hgOn ? 'btn-y' : 'btn-ghost');
-  cdChip('hgChipCd', !!S.hgOn, 'ĐANG BẬT', 'ĐANG TẮT');
+  if(S.vaiTro !== 'admin') cdChip('hgChipCd', !!S.hgOn, 'ĐANG BẬT', 'ĐANG TẮT');
 }
+/* admin: danh sách chi nhánh (bật/tắt từng nơi, tick nhiều, bật/tắt tất cả). Quản lý vẫn dùng nút một chi nhánh ở trên. */
+var HGQ = { cn: null, f: '', sel: {} };
+function hgDsVe(){
+  var ad = S.vaiTro === 'admin';
+  $('hgNhieu').style.display = ad ? '' : 'none'; $('hgMot').style.display = ad ? 'none' : '';
+  $('hgScope').textContent = ad ? '📍 Từng chi nhánh' : '📍 Chi nhánh này';
+  if(!ad) return;
+  api('quay.hgDs', {}).then(function(r){
+    if(!r || !r.ok){ $('hgCnBox').innerHTML = '<div class="hint">' + esc((r && r.msg) || 'Không hỏi được cài đặt.') + '</div>'; return; }
+    HGQ.cn = r.cn || {}; hgDsVe2();
+  }).catch(function(){ $('hgCnBox').innerHTML = '<div class="hint">Không kết nối được máy chủ.</div>'; });
+}
+function hgDsLoc(){
+  var qf = bdau($('hgFind').value);
+  return (S.branches || []).filter(function(b){ var on = !!HGQ.cn[b.id]; return (!qf || bdau(b.ten).indexOf(qf) >= 0) && (HGQ.f === '' || (HGQ.f === 'on') === on); });
+}
+function hgDsVe2(){
+  if(!HGQ.cn) return;
+  var all = S.branches || [], nOn = all.filter(function(b){ return HGQ.cn[b.id]; }).length;
+  cdChip('hgChipCd', nOn > 0, nOn === all.length ? 'BẬT cả chuỗi' : 'Bật ' + nOn + '/' + all.length + ' chi nhánh', 'ĐANG TẮT');
+  $('hgCnBox').innerHTML = hgDsLoc().map(function(x){
+    var on = !!HGQ.cn[x.id], sel = !!HGQ.sel[x.id];
+    return '<div class="ngcn' + (sel ? ' sel' : '') + '" data-cn="' + esc(x.id) + '"><input type="checkbox" aria-label="Chọn ' + esc(x.ten) + '"' + (sel ? ' checked' : '') + '>'
+      + '<div class="ngten"><b>' + esc(x.ten) + '</b>' + (x.id === S.branch ? '<small>Chi nhánh đang chọn</small>' : '') + '</div>'
+      + '<span class="libst' + (on ? ' on' : '') + '">' + (on ? '⏱ ĐANG BẬT' : 'đang tắt') + '</span>'
+      + '<button type="button" class="btn btn-sm ' + (on ? 'btn-ghost' : 'btn-y') + '" data-hgon="' + (on ? '0' : '1') + '">' + (on ? 'Tắt' : 'Bật') + '</button></div>';
+  }).join('') || '<div class="hint">' + (all.length ? 'Không có chi nhánh nào khớp bộ lọc.' : 'Chưa có chi nhánh nào.') + '</div>';
+  hgSelVe();
+}
+function hgSelVe(){
+  var ids = Object.keys(HGQ.sel).filter(function(k){ return HGQ.sel[k]; }), ds = hgDsLoc();
+  var ten = ids.map(function(id){ return ((S.branches || []).filter(function(b){ return b.id === id; })[0] || {}).ten || id; });
+  $('hgSelN').textContent = ids.length ? 'Đã chọn ' + ids.length + ': ' + ten.slice(0, 4).join(', ') + (ids.length > 4 ? '…' : '') : 'Chưa chọn chi nhánh nào';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hgbulk]'), function(b){ b.disabled = !ids.length; });
+  var c = $('hgChkAll'), nSel = ds.filter(function(b){ return HGQ.sel[b.id]; }).length;
+  c.checked = ds.length > 0 && nSel === ds.length; c.indeterminate = nSel > 0 && nSel < ds.length;
+}
+function hgLuu(body, xong, nut){
+  if(nut) nut.disabled = true;
+  api('quay.hgSet', body).then(function(r){
+    if(nut) nut.disabled = false;
+    if(!r || !r.ok){ alert((r && r.msg) || 'Không đổi được, thử lại.'); hgDsVe(); return; }
+    HGQ.cn = r.cn || {}; hgDsVe2();
+    var cu = !!S.hgOn; S.hgOn = !!r.on; if(cu !== S.hgOn){ tick(); loadTv(); }
+    if(xong) toast(xong);
+  }).catch(function(){ if(nut) nut.disabled = false; alert('Không kết nối được máy chủ.'); });
+}
+$('hgAllOn').onclick = function(){ if(!confirm('Bật nhắc giờ hát cho TẤT CẢ chi nhánh đang có?\nChi nhánh mở sau vẫn tắt tới khi bật.')) return; HGQ.sel = {}; hgLuu({ all:true }, 'Đã bật nhắc giờ hát cho tất cả chi nhánh.', $('hgAllOn')); };
+$('hgAllOff').onclick = function(){ if(!confirm('Tắt nhắc giờ hát cho TẤT CẢ chi nhánh?\nPhòng đang đếm giờ sẽ thôi nhắc khi tivi nối lại.')) return; HGQ.sel = {}; hgLuu({ all:false }, 'Đã tắt nhắc giờ hát cho tất cả chi nhánh.', $('hgAllOff')); };
+$('hgFind').oninput = hgDsVe2;
+$('hgFilt').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-f]'); if(!b) return;
+  HGQ.f = b.getAttribute('data-f');
+  Array.prototype.forEach.call($('hgFilt').children, function(x){ x.className = x === b ? 'on' : ''; });
+  hgDsVe2();
+});
+$('hgChkAll').onchange = function(){ var on = $('hgChkAll').checked; hgDsLoc().forEach(function(b){ if(on) HGQ.sel[b.id] = true; else delete HGQ.sel[b.id]; }); hgDsVe2(); };
+$('hgCnBox').addEventListener('change', function(e){
+  if(e.target.type !== 'checkbox') return;
+  var row = e.target.closest('.ngcn'), cn = row.getAttribute('data-cn');
+  if(e.target.checked) HGQ.sel[cn] = true; else delete HGQ.sel[cn];
+  row.className = 'ngcn' + (e.target.checked ? ' sel' : ''); hgSelVe();
+});
+$('hgCnBox').addEventListener('click', function(e){
+  var bt = e.target.closest('button[data-hgon]'), row = e.target.closest('.ngcn');
+  if(bt){
+    var cn = row.getAttribute('data-cn'), on = bt.getAttribute('data-hgon') === '1', ten = row.querySelector('.ngten b').textContent, o = {}; o[cn] = on;
+    hgLuu({ cn:o }, ten + ': ' + (on ? 'đã BẬT nhắc giờ hát.' : 'đã tắt nhắc giờ hát.'), bt); return;
+  }
+  var t = e.target.closest('.ngten'); if(!t) return;
+  var ck = row.querySelector('input[type=checkbox]'); ck.checked = !ck.checked; ck.dispatchEvent(new Event('change', { bubbles:true }));
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-hgbulk]'), function(b){
+  b.onclick = function(){
+    var on = b.getAttribute('data-hgbulk') === '1', ids = Object.keys(HGQ.sel).filter(function(k){ return HGQ.sel[k]; }), o = {};
+    if(!ids.length) return;
+    if(!on && !confirm('Tắt nhắc giờ hát cho ' + ids.length + ' chi nhánh đã chọn?')) return;
+    ids.forEach(function(id){ o[id] = on; });
+    hgLuu({ cn:o }, (on ? 'Đã BẬT ' : 'Đã tắt ') + 'nhắc giờ hát cho ' + ids.length + ' chi nhánh.', b);
+  };
+});
 $('btnHgSw').addEventListener('click', function(){
   var on = !S.hgOn;
   if(!on && !confirm('Tắt nhắc giờ hát cho chi nhánh này? Các phòng đang đếm giờ sẽ không còn nhắc.')) return;
@@ -3187,7 +3286,7 @@ $('btnCdToQuay').addEventListener('click', function(){ cdToQuay(false); });
 $('btnToCdCn').addEventListener('click', function(){ showPage('p7'); cdChon('cn'); });
 $('knBody').addEventListener('click', function(ev){ var b = ev.target.closest('[data-cdgo]'); if(b){ showPage('p7'); cdChon(b.getAttribute('data-cdgo')); } });
 $('libToKn').addEventListener('click', function(){ KN.sub = 'nas'; showPage('p8'); });
-function cdMo(){ cdNhom(); hgSwDraw(); vtVe(); if(S.vaiTro === 'admin'){ seekVe(); ngheVe(); decoVe(); scoreVe(); libVe(); } if(S.sieuAdmin) apkVe();
+function cdMo(){ cdNhom(); hgSwDraw(); hgDsVe(); vtVe(); if(S.vaiTro === 'admin'){ seekVe(); ngheVe(); decoVe(); scoreVe(); libVe(); } if(S.sieuAdmin) apkVe();
   var tg = tgDuocNhan(); $('tgSecCd').style.display = tg ? '' : 'none'; if(tg) tgTai($('tgHostCd')); else clearInterval(TG.timer); }
 $('lgVt').addEventListener('click', vtDangNhap);
 $('vtBat').addEventListener('click', vtBat);

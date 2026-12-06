@@ -398,6 +398,7 @@ async function handleApi(request, env, ctx) {
         case 'quay.baoLag':              res = await quayBaoLag(env, body); break;
         case 'quay.loiTrang':            res = await quayLoiTrang(env, body); break;
         case 'quay.hgSet':               res = await quayHgSet(env, body); break;
+        case 'quay.hgDs':                res = await quayHgDs(env, body); break;           // admin: bật/tắt nhắc giờ hát của mọi chi nhánh
         case 'quay.tv':                  res = await quayTv(env, body); break;
         case 'quay.nhatKy':              res = await quayNhatKy(env, body); break;
         case 'admin.knTongQuan':         res = await adminKnTongQuan(env, body); break;
@@ -1401,17 +1402,44 @@ async function hgBang(env) {
   hgSan = true;
 }
 const hgPhut = v => { const n = Math.round(+v); return Number.isFinite(n) ? Math.max(0, Math.min(HG_MAX_PHUT, n)) : 0; };
-// quay.hgSet {on} — quản lý / admin bật hoặc tắt cho CHÍNH chi nhánh đang chọn
+/* quay.hgSet — quản lý bật/tắt cho CHÍNH chi nhánh của mình ({on}). Admin thêm (06/12/2026, chọn theo từng chi nhánh):
+   {cn: {<mã chi nhánh>: true|false}} đổi nhiều chi nhánh một lần; {all: true|false} = Bật/Tắt cho tất cả chi nhánh đang có.
+   Không có "mặc định toàn chuỗi": chi nhánh chưa chỉnh (kể cả chi nhánh mở sau) luôn TẮT. Tắt giữa chừng: Room từ chối đặt giờ mới (hgDat), TV/remote ẩn nhắc khi nhận tin 'room' kế tiếp (hgOn = false) — y như nút một chi nhánh trước đây. */
+const hgLaBat = x => x === true || x === 1 || x === '1';
+async function hgCnDs(env) {
+  const { results } = await env.DB.prepare('SELECT id FROM chi_nhanh').all();
+  return (results || []).map(r => String(r.id));
+}
 async function quayHgSet(env, body) {
   const [ss, loi] = await canPhien(env, body, 'quanLy');
   if (loi) return loi;
+  const ad = ss.r === 'admin';
   hgCache.at = 0;
   const cfg = await hgCfg(env);
-  cfg[ss.b] = { on: body.on === true || body.on === 1 || body.on === '1' ? 1 : 0 };
+  if (body.all !== undefined || body.cn !== undefined) {
+    if (!ad) return fail('forbidden', 403, 'Chỉ admin mới bật/tắt cho nhiều chi nhánh.');
+    const co = new Set(await hgCnDs(env));
+    if (body.all !== undefined) { const on = hgLaBat(body.all) ? 1 : 0; for (const k of co) cfg[k] = { on }; }
+    else {
+      if (!body.cn || typeof body.cn !== 'object' || Array.isArray(body.cn)) return fail('bad_cn', 400, 'Dữ liệu không hợp lệ.');
+      const ks = Object.keys(body.cn);
+      for (const k of ks) if (!co.has(k)) return fail('bad_cn', 400, 'Không có chi nhánh ' + k.slice(0, 40) + '.');
+      for (const k of ks) cfg[k] = { on: hgLaBat(body.cn[k]) ? 1 : 0 };
+    }
+  } else cfg[ss.b] = { on: hgLaBat(body.on) ? 1 : 0 };
   await pushBangSan(env);
   await env.DB.prepare(`INSERT INTO order_meta (k, v) VALUES ('hg', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`).bind(JSON.stringify(cfg)).run();
   hgCache = { v: cfg, at: Date.now() };
-  return ok({ on: !!cfg[ss.b].on });
+  return ok({ on: !!(cfg[ss.b] && cfg[ss.b].on), cn: ad ? hgDsBat(cfg) : undefined });
+}
+const hgDsBat = cfg => { const o = {}; for (const k of Object.keys(cfg)) if (cfg[k] && cfg[k].on) o[k] = true; return o; };
+// quay.hgDs — admin xem chi nhánh nào đang bật nhắc giờ hát ({cn: {<mã>: true}}, chi nhánh không có = tắt)
+async function quayHgDs(env, body) {
+  const [ss, loi] = await canPhien(env, body, 'quanLy');
+  if (loi) return loi;
+  if (ss.r !== 'admin') return fail('forbidden', 403, 'Chỉ admin.');
+  hgCache.at = 0;
+  return ok({ cn: hgDsBat(await hgCfg(env)) });
 }
 // quay.baoLag {roomId} — nhân viên quầy báo "phòng này đang lag": ghi mốc (phòng, giờ, ai báo) vào nhật ký Kết nối + xin TV gửi ngay số đo lúc đó (11/2026)
 async function quayBaoLag(env, body) {
