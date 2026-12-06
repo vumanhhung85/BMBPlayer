@@ -1237,12 +1237,18 @@ function addSong(it, prio){
   if(!/^[\w-]{11}$/.test(it.id || '')) return;
   const item = { id:it.id, title:String(it.title||'Bài không tên').slice(0,200) };
   if(cur < 0){ queue.push(item); cur = queue.length - 1; load(); return; }    // không đang hát → phát ngay, không cần bấm gì
-  /* Bài karaoke luôn đứng TRƯỚC các mix đang chờ (mix dài 1–4 giờ không được chặn bài khách vừa chọn); ưu tiên thì ngay sau bài đang phát */
+  /* Ưu tiên: ngay sau bài đang phát. Bài thường: ngay sau bài karaoke chờ cuối cùng (giữ thứ tự chọn); chưa có bài karaoke nào chờ
+     thì đứng TRƯỚC các mix đang chờ (mix dài 1–4 giờ không chặn bài khách vừa chọn). Mix chọn sau đó vẫn là bài ưu tiên (mixCmd). */
   let at = queue.length;
-  if(prio) at = cur + 1; else { for(let i = cur + 1; i < queue.length; i++) if(queue[i].mix){ at = i; break; } }
+  if(prio) at = cur + 1;
+  else {
+    let lastK = -1, firstM = -1;
+    for(let i = cur + 1; i < queue.length; i++){ if(queue[i].mix){ if(firstM < 0) firstM = i; } else lastK = i; }
+    at = lastK >= 0 ? lastK + 1 : firstM >= 0 ? firstM : queue.length;
+  }
   queue.splice(at, 0, item);
   render(); push(); paintCount();
-  if(listen){ $('ovAddL').textContent = prio ? 'ƯU TIÊN · HÁT SAU MIX ĐANG NGHE' : 'ĐÃ THÊM · HÁT SAU MIX ĐANG NGHE'; $('ovAddT').textContent = item.title + ' — bấm «Qua bài» để hát ngay'; }
+  if(listen){ $('ovAddL').textContent = prio ? 'ƯU TIÊN · HÁT SAU MIX ĐANG NGHE' : at === cur + 1 ? 'ĐÃ THÊM · HÁT SAU MIX ĐANG NGHE' : 'ĐÃ THÊM · THỨ ' + (at - cur) + ' TRONG HÀNG CHỜ'; $('ovAddT').textContent = item.title + ' — bấm «Qua bài» để hát ngay'; }
   else{
     $('ovAddL').textContent = prio ? 'ƯU TIÊN · HÁT NGAY SAU BÀI NÀY' : 'ĐÃ THÊM · THỨ ' + (at - cur) + ' TRONG HÀNG CHỜ';   // báo ngay trên TV như SK Player
     $('ovAddT').textContent = item.title;
@@ -1527,13 +1533,12 @@ function mixCmd(c){
   mixFail = 0;
   const item = mixItem({ mid, kind: c.kind === 'playlist' ? 'playlist' : 'video', yt, title: String(c.title || 'Mix').slice(0, 120), nx: c.nx === 'karaoke' ? 'karaoke' : 'mix', dur: +c.dur || 0, r2: c.r2 === true && c.kind !== 'playlist' });
   if(cur < 0){ queue.push(item); cur = queue.length - 1; load(); return; }              // TV rảnh: phát luôn
-  if(listen){                                                                           // đang nghe mix: mix thứ hai nối tiếp như bài ưu tiên (sau các bài karaoke đang chờ, trước các mix chờ khác)
-    let at = queue.length; for(let i = cur + 1; i < queue.length; i++) if(queue[i].mix){ at = i; break; }
-    queue.splice(at, 0, item); render(); push(); paintCount();
-    $('ovAddL').textContent = 'ƯU TIÊN · NGHE SAU MIX NÀY'; $('ovAddT').textContent = item.title; flash('ovAdd', 5000);
-    return;
-  }
-  queue.splice(cur, 0, item); load();                                                   // đang hát karaoke: nghe ngay, bài đang hát lùi xuống hát lại từ đầu sau mix
+  /* TV đang phát (karaoke hay mix): mix là BÀI ƯU TIÊN — không ngắt bài đang phát, vào ngay sau bài này; nhiều mix chọn liền thì theo thứ tự chọn
+     (mix sau đứng sau các mix ưu tiên đã nằm ngay sau bài đang phát). Hết mix thì tiếp các bài karaoke khách đã chọn (anh Hưng chốt 06/12/2026). */
+  let at = cur + 1; while(at < queue.length && queue[at].mix) at++;
+  queue.splice(at, 0, item); render(); push(); paintCount();
+  $('ovAddL').textContent = at === cur + 1 ? 'ƯU TIÊN · NGHE NGAY SAU BÀI NÀY' : 'ƯU TIÊN · THỨ ' + (at - cur) + ' TRONG HÀNG CHỜ';
+  $('ovAddT').textContent = '🎧 ' + item.title; flash('ovAdd', 6000);
 }
 const startMix = it => { listen = true; if(OFF.wait){ OFF.wait = false; $('offMsg').style.display = 'none'; } mixPlay(Object.assign({}, it.mix)); };
 function mixPlay(m){

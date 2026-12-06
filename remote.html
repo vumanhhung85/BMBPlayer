@@ -844,7 +844,7 @@ function rowEl(it, actions){
   const meta = el('div', 'meta'); meta.append(el('div', 'name', it.title), el('div', 'sub', it.channel || ''));
   row.append(img, meta); actions.forEach(a => row.append(a)); return row;
 }
-function addToQueue(it, fresh, prio){ const cid = send('add', Object.assign({ id:it.id, title:it.title }, prio ? { prio:true } : {})); if(LISTEN) setTimeout(() => snack('🎤 Đã thêm, sẽ hát ngay sau mix đang nghe. Muốn hát liền: bấm «Hát karaoke» ở thanh trên.'), 300); return cid; }
+function addToQueue(it, fresh, prio){ const cid = send('add', Object.assign({ id:it.id, title:it.title }, prio ? { prio:true } : {})); if(LISTEN) setTimeout(() => snack('🎤 Đã thêm vào hàng chờ (đang nghe mix). Muốn hát liền: bấm «Hát karaoke» ở thanh trên.'), 300); return cid; }
 /* Báo nhận rõ ràng: nút đổi màu ngay, rồi chờ TV xác nhận (bài xuất hiện trong hàng chờ của TV) */
 let snackTimer = null;
 function snack(text, warn){
@@ -1464,12 +1464,10 @@ function ngPlay(x){
     NG.want = { mid:x.id, title:x.t, at:Date.now() }; clearTimeout(NG.wt);
     NG.wt = setTimeout(() => { if(NG.want && !ngSeen(NG.want.mid)) snack('⚠ TV chưa nhận mix “' + NG.want.title + '”. Kiểm tra TV còn mở trang phát và mạng, rồi chọn lại.', true); NG.want = null; }, 7000);
     try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){}
-    snack(LISTEN ? '🎧 Đã thêm, nghe ngay sau mix này: ' + x.t : '🎧 Đang mở: ' + x.t);
+    const s = lastState, dang = !!LISTEN || !!(s && s.cur >= 0 && s.nowTitle);
+    snack(dang ? '⏫ Bài ưu tiên: phát ngay sau bài đang hát · 🎧 ' + x.t : '🎧 Đang mở: ' + x.t);
   };
-  const s = lastState;
-  if(!LISTEN && s && s.cur >= 0 && s.nowTitle){
-    pickBox('Đang hát “' + s.nowTitle + '”. Bật mix sẽ dừng bài này, bài vẫn chờ ngay sau mix và hát lại từ đầu.', x.k === 'video' && x.y ? thumbOf(x.y) : (x.th || ''), [['🎧 NGHE MIX NÀY', '', go], ['ĐỂ SAU', 'y', () => {}]]);
-  } else go();
+  go();                     // mix = bài ưu tiên trong hàng chờ, không ngắt bài đang hát nên khỏi hỏi lại
 }
 /* Mix là một mục trong hàng chờ của TV (q.mix = 1, q.mid = mã mix); karaoke thêm lúc đang nghe luôn đứng trước các mix chờ */
 const ngInQ = mid => ((lastState && lastState.queue) || []).some((q, i) => q.mix && q.mid === mid && i > (lastState.cur | 0));
