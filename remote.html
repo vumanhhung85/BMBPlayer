@@ -80,6 +80,27 @@
   .row.dead{opacity:.45} .row.dead .name{text-decoration:line-through}
   .row .gone{color:#fca5a5; font-size:12px; font-weight:700; flex:0 0 auto; max-width:90px; text-align:right}
   .row .more{background:none; border:none; color:var(--accent2); font-size:12px; font-weight:700; padding:4px 0 0; display:block}
+
+  /* Nút tone ngay dưới tên bài + hàng lọc tone (12/2026): khách thấy ngay bài có đủ Nam/Nữ/Song ca/Remix/Beat */
+  .row.hasch{flex-wrap:wrap}
+  .tchips{display:flex; flex-wrap:wrap; gap:7px; flex:0 0 100%; order:9; padding:6px 0 2px}
+  .row .tchips button{border:none; border-radius:999px; padding:8px 14px; font-size:13.5px; font-weight:800; color:#fff; box-shadow:0 3px 8px rgba(40,10,70,.28); transition:transform .12s; animation:tcPop .28s ease both}
+  .row .tchips button:active{transform:scale(.93)}
+  .row .tchips button i{font-style:normal; background:rgba(255,255,255,.32); border-radius:999px; padding:0 7px; margin-left:6px; font-size:11.5px}
+  .row .tchips .tc-nam, .tfbar .tf-nam.on{background:linear-gradient(135deg,#3B9BFF,#1D4ED8)}
+  .row .tchips .tc-nu, .tfbar .tf-nu.on{background:linear-gradient(135deg,#FF6FB5,#D81B7A)}
+  .row .tchips .tc-sc, .tfbar .tf-sc.on{background:linear-gradient(135deg,#2FD39B,#0E9F6E)}
+  .row .tchips .tc-rx, .tfbar .tf-rx.on{background:linear-gradient(135deg,#FFA23A,#F0520F)}
+  .row .tchips .tc-bt, .tfbar .tf-bt.on{background:linear-gradient(135deg,#27C6DA,#0A7F9C)}
+  .row .tchips .tc-more{background:#fff; color:#6B1FA3; border:2px dashed #B98AE0; box-shadow:none}
+  .row .tchips .tc-load{background:linear-gradient(90deg,#7A2BD0,#C03AC7,#F0520F,#C03AC7,#7A2BD0); background-size:300% 100%; animation:tcShine 3s linear infinite}
+  .tfbar{display:flex; gap:7px; overflow-x:auto; padding:2px 0 10px; -webkit-overflow-scrolling:touch}
+  .tfbar button{flex:0 0 auto; border:1.5px solid #D9C6EE; background:#fff; color:#4B1272; border-radius:999px; padding:8px 15px; font-size:13.5px; font-weight:800; white-space:nowrap}
+  .tfbar button.on{color:#fff; border-color:transparent; box-shadow:0 3px 10px rgba(60,20,100,.35)}
+  .tfbar .tf-all.on{background:linear-gradient(135deg,#8B2FBE,#4B1272)}
+  .row .tag.t-nam{background:#DCEBFF; color:#1740B5} .row .tag.t-nu{background:#FFE0F0; color:#B0135F} .row .tag.t-sc{background:#D7F7EA; color:#0B7A53} .row .tag.t-rx{background:#FFE5CF; color:#B34300} .row .tag.t-bt{background:#D4F4F9; color:#08677F}
+  @keyframes tcPop{from{opacity:0; transform:scale(.7)} to{opacity:1; transform:scale(1)}}
+  @keyframes tcShine{to{background-position:300% 0}}
   .notice{background:#16142a; border:1px solid #2f2850; border-radius:12px; padding:10px 12px; margin:10px 0 4px; font-size:14px; line-height:1.5}
   .notice .secAct{margin-top:8px}
   .opt.low{color:var(--warn)}
@@ -167,6 +188,7 @@
   body.wide .card > .row, body.wide .row.card{flex-direction:column; align-items:stretch; gap:6px; border:none; background:#16161f; border-radius:12px; padding:0 0 10px; overflow:hidden}
   body.wide .card > .row img, body.wide .row.card img{width:100%; height:auto; aspect-ratio:16/9; border-radius:0}
   body.wide .card .meta{padding:0 10px}
+  body.wide .row.hasch{flex-wrap:nowrap} body.wide .tchips{flex:0 0 auto; padding:6px 10px 0; gap:5px} body.wide .row .tchips button{padding:6px 10px; font-size:12.5px}
   body.wide .card .name{font-size:13.5px}
   /* Không còn nút "Chọn": chạm vào cả dòng/thẻ bài để chọn (rowTap bấm nút ẩn này) */
   button.pick{display:none !important}
@@ -1141,6 +1163,22 @@ function logQuery(q, n){ if(hasKho() && q.length >= 3 && !parseYT(q).vid && !par
 /* Nhận bài K-pop trong kho quốc tế theo tên nhóm/ca sĩ trong tiêu đề (chỉ để gắn nhãn, không ảnh hưởng tìm kiếm) */
 const KPOP_RE = new RegExp('\\b(?:' + ['bts','jung kook','jungkook','jimin','blackpink','jennie','jisoo','g dragon','bigbang','2ne1','girls generation','snsd','wonder girls','t ara','exo','twice','red velvet','iu','newjeans','ive','aespa','le sserafim','g i dle','illit','fifty fifty','ikon','brave girls','stray kids','seventeen','huntr x','saja boys','kpop demon hunters','gummy','psy','super junior','shinee','itzy','nct','txt','enhypen','ateez','got7','monsta x','mamamoo','apink','stayc','kep1er','zerobaseone','nmixx','babymonster'].join('|') + ')\\b');
 const TONE = { nam:'Tone Nam', nu:'Tone Nữ', 'song-ca':'Song ca', 'thieu-nam':'Thiếu giọng nam', 'thieu-nu':'Thiếu giọng nữ' };
+/* Đoán tone/loại bản từ nhãn của kho + tên bài (không ghi tone trong tên thì không hiện nút) */
+const TCH = [
+  { k:'nam', ico:'👨', t:'Nam', f:'Tone Nam' }, { k:'nu', ico:'👩', t:'Nữ', f:'Tone Nữ' }, { k:'sc', ico:'👫', t:'Song ca', f:'Song ca' },
+  { k:'rx', ico:'🔥', t:'Remix', f:'Remix' }, { k:'bt', ico:'🎼', t:'Beat', f:'Beat' }
+];
+const T_RE = { nam:/\b(?:tone|ton|giong|key) nam\b|\bmale\b/, nu:/\b(?:tone|ton|giong|key) nu\b|\bfemale\b/, sc:/\bsong ca\b|\bduet\b/, rx:/\bremix\b|\blofi\b/, bt:/\bbeat\b|instrumental|\bnhac nen\b|\bplayback\b|\bminus one\b|\bmr\b/ };
+function tonesOf(v){
+  if(v._t) return v._t;
+  const s = asc(v.title || '').replace(/\bthieu (?:giong )?(?:nam|nu)\b/g, ' '), r = [];
+  if(v.tone === 'nam' || T_RE.nam.test(s)) r.push('nam');
+  if(v.tone === 'nu' || T_RE.nu.test(s)) r.push('nu');
+  if(v.tone === 'song-ca' || T_RE.sc.test(s)) r.push('sc');
+  if(T_RE.rx.test(s)) r.push('rx');
+  if(T_RE.bt.test(s)) r.push('bt');
+  return (v._t = r);
+}
 const fmtViews = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.', ',') + ' Tr' : n >= 1e3 ? Math.round(n / 1e3) + ' N' : String(n || 0);
 const kItem = v => ({ id:v.id, title:String(v.title || ''), channel:String(v.channel || ''), thumb:'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg' });
 /* Bài đã bị gỡ khỏi YouTube: ảnh bìa trả về ảnh xám 120×90 (hoặc lỗi tải) → gom lại, nhờ kho kiểm (1 đơn vị/≤50 bài) và xoá ngay */
@@ -1186,6 +1224,51 @@ async function openVers(it, opts){
     if(!items.length) box.append(el('div', 'hint', 'Không có bản nào.'));
   }catch(e){ box.replaceChildren(el('div', 'hint err', 'Không tải được: ' + (e.message || ''))); }
 }
+/* Nút tone dưới tên bài: nạp mọi bản của bài (lười: khi dòng hiện lên màn hình), gom theo tone; bấm nút = chọn bản được chọn nhiều/xem nhiều nhất của tone đó */
+let chipIO = null;
+function chipReset(){ if(chipIO){ chipIO.disconnect(); chipIO = null; } }
+function chipWatch(box){
+  if(!('IntersectionObserver' in window)) return;
+  if(!chipIO) chipIO = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ chipIO.unobserve(e.target); if(e.target.__go) e.target.__go(); } }), { rootMargin:'400px 0px' });
+  chipIO.observe(box);
+}
+function pickVersion(v, en){ if(en) EN_IDS.add(v.id); addBtn(kItem(v), true).firstChild.click(); }
+function addChips(wrap, row, it, opts){
+  const box = el('div', 'tchips'), vopt = Object.assign({}, opts, { tone:null });
+  row.classList.add('hasch'); box.onclick = e => e.stopPropagation();
+  box.append(btn('🎶 ' + opts.versions + ' bản phối · xem Nam / Nữ / Remix…', 'tc tc-load', () => loadChips(wrap, box, it, vopt, true)));
+  row.append(box);
+  box.__go = () => loadChips(wrap, box, it, vopt, false);
+  if(opts.open) setTimeout(box.__go, 0); else chipWatch(box);
+}
+async function loadChips(wrap, box, it, opts, manual){
+  if(box.__done){ if(manual) openVers(it, opts); return; }
+  if(box.__busy) return;
+  box.__busy = true;
+  let list;
+  try{ list = await versionsOf(opts.key, null, opts.en); }
+  catch(e){ box.__busy = false; box.replaceChildren(btn('▾ ' + (opts.versions - 1) + ' bản khác', 'tc tc-more', () => openVers(it, opts))); box.__done = true; if(manual) openVers(it, opts); return; }
+  box.__done = true;
+  const qs = qualitySplit(list), items = qs.good, used = new Set();
+  box.replaceChildren();
+  TCH.forEach(c => {
+    const a = items.filter(v => tonesOf(v).indexOf(c.k) >= 0); if(!a.length) return;
+    a.forEach(v => used.add(v.id));
+    const b = el('button', 'tc tc-' + c.k); b.type = 'button'; b.append(document.createTextNode(c.ico + ' ' + c.t));
+    if(a.length > 1) b.append(el('i', null, String(a.length)));
+    b.onclick = () => pickVersion(a[0], opts.en);
+    box.append(b);
+  });
+  const rest = items.filter(v => !used.has(v.id)).length + qs.low.length, shown = used.size;
+  const mb = btn(shown ? (rest ? '＋' + rest + ' bản khác' : '☰ Xem hết ' + list.length) : '🎶 Xem ' + list.length + ' bản phối', 'tc tc-more', () => openVers(it, opts));
+  box.append(mb);
+  if(opts.open && list.length > 1 && !document.body.classList.contains('wide')){      // bài khớp nhất: mở sẵn danh sách các bản
+    const vers = el('div', 'vers'); wrap.append(vers);
+    items.filter(v => v.id !== it.id).slice(0, 4).forEach(v => vers.append(khoRow(v, { en:opts.en })));
+    const tg = btn('▴ Thu gọn', 'tc tc-more', () => { const h = vers.style.display === 'none'; vers.style.display = h ? '' : 'none'; tg.textContent = h ? '▴ Thu gọn' : '▾ Mở các bản'; });
+    box.append(tg);
+  }
+}
 function khoRow(v, opts){
   const it = kItem(v), row = el('div', 'row tap'), en = !!(opts.en || v.en);
   row.dataset.vid = it.id; if(INQ.has(it.id)) row.classList.add('inq');
@@ -1196,14 +1279,16 @@ function khoRow(v, opts){
   const meta = el('div', 'meta'), sub = el('div', 'sub');
   if(opts.rank) sub.append(el('span', 'tag hot', '🔥 ' + opts.rank));
   if(en){ const kp = KPOP_RE.test(asc(it.title)); sub.append(el('span', kp ? 'tag kp' : 'tag en', kp ? 'K-POP' : 'EN')); }
+  const tk = tonesOf(v);
   if(v.tone && TONE[v.tone]) sub.append(el('span', 'tag', TONE[v.tone]));
+  else if(tk.length){ const c = TCH.filter(x => x.k === tk[0])[0]; sub.append(el('span', 'tag t-' + c.k, c.f)); }
   sub.append(document.createTextNode(fmtViews(v.views) + ' lượt xem' + (v.picks ? ' · chọn ' + v.picks + ' lần' : '') + ' · ' + it.channel));
   meta.append(el('div', 'name', it.title), sub);
   row.append(img, meta);
   const wrap = el('div', 'card'); wrap.append(row);
   if(opts.versions > 1){
-    const vb = btn('▾ ' + (opts.versions - 1) + ' bản khác', 'more', () => openVers(it, opts));
-    meta.append(vb);
+    if(opts.key) addChips(wrap, row, it, opts);
+    else meta.append(btn('▾ ' + (opts.versions - 1) + ' bản khác', 'more', () => openVers(it, opts)));
   }
   row.append(addBtn(it, true));
   if(deadIds.has(it.id)) setTimeout(() => markDead(it.id), 0);
@@ -1279,31 +1364,35 @@ async function versionsOf(key, tone, en){
   const d = await kapi('/api/kho/versions?key=' + encodeURIComponent(key) + (tone != null ? '&tone=' + encodeURIComponent(tone) : ''), null, en);
   const items = (d.items || []).map(v => en ? Object.assign(v, { en:true }) : v); versCache.set(k, items); return items;
 }
-async function showGroups(box, groups, seq, suffix){
-  const n = groups.length, head = t => khoHead('Kho karaoke (' + t + suffix + ')');
-  const grouped = () => {
-    box.replaceChildren(head(n + (n >= 30 ? '+' : '') + ' bài'));
-    groups.forEach(x => box.append(khoRow(x.best, { versions:x.versions, key:x.key, tone:x.tone, en:x.en })));
-  };
-  if(n > FLAT_MAX_GROUPS || !groups.some(x => x.versions > 1)){ grouped(); return; }
-  box.replaceChildren(head(n + ' bài'), el('div', 'hint', 'Đang liệt kê đủ các bản phối…'));
-  let rows;
-  try{
-    const lists = await Promise.all(groups.map(x => x.versions > 1 ? versionsOf(x.key, x.tone != null ? x.tone : null, x.en) : Promise.resolve([x.en ? Object.assign({}, x.best, { en:true }) : x.best])));
-    const seen = new Set(); rows = [];
-    lists.forEach(l => l.forEach(v => { if(v && !seen.has(v.id)){ seen.add(v.id); rows.push(v); } }));
-  }catch(e){ if(seq === khoSeq) grouped(); return; }
-  if(seq !== khoSeq) return;
-  rows.sort((a, b) => (b.views || 0) - (a.views || 0));
-  const qs = qualitySplit(rows); rows = qs.good.slice(0, FLAT_CAP);
+/* Cùng một bài (cùng khoá) ở nhiều tone → gộp một dòng; các tone hiện thành nút dưới tên bài */
+function mergeGroups(groups){
+  const m = new Map(), out = [];
+  groups.forEach(x => {
+    const k = (x.en ? 'en|' : '') + x.key, g = x.key ? m.get(k) : null;
+    if(g){ g.versions += x.versions; return; }
+    const c = Object.assign({}, x); if(x.key) m.set(k, c); out.push(c);
+  });
+  return out;
+}
+let tfSel = 'all', tfQ = null;
+function tfBar(onPick){
+  const bar = el('div', 'tfbar');
+  [{ k:'all', ico:'✨', f:'Tất cả' }].concat(TCH).forEach(c => {
+    const b = el('button', 'tf tf-' + c.k + (tfSel === c.k ? ' on' : ''), c.ico + ' ' + c.f); b.type = 'button';
+    b.onclick = () => { if(tfSel !== c.k){ tfSel = c.k; onPick(); } };
+    bar.append(b);
+  });
+  return bar;
+}
+/* Danh sách phẳng, nạp dần khi cuộn */
+function flatList(box, rows, seq, low){
   feedReset();
-  box.replaceChildren(head(rows.length + ' bản phối · nhiều lượt xem xếp trước'));
   const sent = el('div', 'feedEnd', ''); box.append(sent);
   let i = 0, lowShown = false;
   const more = () => {
     if(seq !== khoSeq) return;
     rows.slice(i, i + 30).forEach(v => box.insertBefore(khoRow(v, {}), sent)); i += 30;
-    if(i >= rows.length){ if(feedIO){ feedIO.disconnect(); feedIO = null; } sent.textContent = ''; if(!lowShown){ lowShown = true; lowBtn(box, qs.low.slice(0, 60), v => khoRow(v, {}), sent); } }
+    if(i >= rows.length){ if(feedIO){ feedIO.disconnect(); feedIO = null; } sent.textContent = ''; if(!lowShown){ lowShown = true; lowBtn(box, low, v => khoRow(v, {}), sent); } }
     else if(sent.getBoundingClientRect().top < innerHeight + 500) setTimeout(more, 50);
   };
   more();
@@ -1311,6 +1400,42 @@ async function showGroups(box, groups, seq, suffix){
     feedIO = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting)) more(); }, { rootMargin:'600px 0px' });
     feedIO.observe(sent);
   }
+}
+async function showGroups(box, groups0, seq, suffix){
+  chipReset();
+  const raw = $('q').value.trim(); if(raw !== tfQ){ tfQ = raw; tfSel = 'all'; }
+  const plus = groups0.length >= 30, groups = mergeGroups(groups0), n = groups.length;
+  const head = t => khoHead('Kho karaoke (' + t + suffix + ')'), bar = () => tfBar(() => showGroups(box, groups0, seq, suffix));
+  const grouped = () => {
+    box.replaceChildren(head(n + (plus ? '+' : '') + ' bài'), bar());
+    groups.forEach((x, i) => box.append(khoRow(x.best, { versions:x.versions, key:x.key, tone:null, en:x.en, open:i === 0 })));
+  };
+  const listOf = x => x.versions > 1 && x.key ? versionsOf(x.key, null, x.en) : Promise.resolve([x.en ? Object.assign({}, x.best, { en:true }) : x.best]);
+  const gather = async () => {
+    const lists = await Promise.all(groups.map(listOf)), seen = new Set(), rows = [];
+    lists.forEach(l => l.forEach(v => { if(v && !seen.has(v.id)){ seen.add(v.id); rows.push(v); } }));
+    return rows.sort((a, b) => (b.views || 0) - (a.views || 0));
+  };
+  if(tfSel !== 'all'){                       // hàng lọc: trải phẳng MỌI bản đúng tone đã chọn
+    const c = TCH.filter(x => x.k === tfSel)[0];
+    box.replaceChildren(head(n + ' bài'), bar(), el('div', 'hint', 'Đang gom các bản ' + c.f + '…'));
+    let all;
+    try{ all = await gather(); }catch(e){ if(seq === khoSeq){ tfSel = 'all'; grouped(); } return; }
+    if(seq !== khoSeq) return;
+    const qs = qualitySplit(all.filter(v => tonesOf(v).indexOf(tfSel) >= 0)), rows = qs.good.slice(0, FLAT_CAP);
+    if(!rows.length){ box.replaceChildren(head('0 bản ' + c.f), bar(), el('div', 'msg', 'Trong ' + n + ' bài này chưa có bản nào ghi rõ ' + c.f + '. Bấm “Tất cả” để xem các bản khác.')); return; }
+    box.replaceChildren(head(rows.length + ' bản ' + c.f + ' · nhiều lượt xem xếp trước'), bar());
+    flatList(box, rows, seq, qs.low.slice(0, 60));
+    return;
+  }
+  if(n > FLAT_MAX_GROUPS || !groups.some(x => x.versions > 1)){ grouped(); return; }
+  box.replaceChildren(head(n + ' bài'), bar(), el('div', 'hint', 'Đang liệt kê đủ các bản phối…'));
+  let all;
+  try{ all = await gather(); }catch(e){ if(seq === khoSeq) grouped(); return; }
+  if(seq !== khoSeq) return;
+  const qs = qualitySplit(all), rows = qs.good.slice(0, FLAT_CAP);
+  box.replaceChildren(head(rows.length + ' bản phối · nhiều lượt xem xếp trước'), bar());
+  flatList(box, rows, seq, qs.low.slice(0, 60));
 }
 function khoHead(title, act){ const head = el('div', 'secHead'); head.append(el('b', null, title)); if(act){ const a = el('span', 'secAct'); a.append(act); head.append(a); } return head; }
 async function renderKho(){
@@ -1323,6 +1448,7 @@ async function renderKho(){
     return 0;
   }
   const raw = $('q').value.trim(), p = parseYT(raw), seq = ++khoSeq;
+  chipReset();
   if(raw !== gateFor && gateFor){ gateFor = ''; if($('results').querySelector('.notice')) $('results').replaceChildren(); }
   if(raw) feedReset();
   if(p.vid || p.list){ box.replaceChildren(); return 0; }
@@ -1832,7 +1958,10 @@ stickTop();
   full = hh();
   try{ visualViewport.addEventListener('resize', onSize); }catch(e){}
   addEventListener('resize', onSize);
-  document.addEventListener('pointerdown', e => { if(document.body.classList.contains('kb') && !isTxt(e.target) && !e.target.closest('#searchBox')) kbOff(); }, true);
+  /* Hàng lọc tone / nút tone nằm ngay dưới ô tìm: không thả bàn phím lúc ĐẶT tay (trang dịch xuống làm trượt nút), chờ bấm xong mới thả */
+  const TCHIP = '.tfbar, .tchips';
+  document.addEventListener('pointerdown', e => { if(document.body.classList.contains('kb') && !isTxt(e.target) && !e.target.closest('#searchBox') && !e.target.closest(TCHIP)) kbOff(); }, true);
+  document.addEventListener('click', e => { if(document.body.classList.contains('kb') && e.target.closest(TCHIP)) setTimeout(kbOff, 0); }, true);
 })();
 /* Ô tìm tự ẩn khi cuộn xuống, cuộn ngược lên (dù chỉ một chút) hoặc về đầu danh sách thì hiện lại. Chỉ 1 bộ nghe cuộn nhẹ, đổi 1 class, không đo bố cục. */
 (function(){
