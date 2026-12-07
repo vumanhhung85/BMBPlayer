@@ -101,6 +101,10 @@
   .row .tag.t-nam{background:#DCEBFF; color:#1740B5} .row .tag.t-nu{background:#FFE0F0; color:#B0135F} .row .tag.t-sc{background:#D7F7EA; color:#0B7A53} .row .tag.t-rx{background:#FFE5CF; color:#B34300} .row .tag.t-bt{background:#D4F4F9; color:#08677F}
   @keyframes tcPop{from{opacity:0; transform:scale(.7)} to{opacity:1; transform:scale(1)}}
   @keyframes tcShine{to{background-position:300% 0}}
+  .row .more{display:flex !important; align-items:center; gap:8px}
+  .row .more .arr{flex:0 0 auto; width:26px; height:26px; border-radius:50%; background:linear-gradient(135deg,#8B2FBE,#F0520F); position:relative; box-shadow:0 2px 6px rgba(120,40,160,.4); animation:arrBob 1.6s ease-in-out infinite}
+  .row .more .arr:after{content:''; position:absolute; left:50%; top:50%; width:8px; height:8px; margin:-7px 0 0 -4px; border:solid #fff; border-width:0 3px 3px 0; transform:rotate(45deg)}
+  @keyframes arrBob{0%,100%{transform:translateY(0)} 50%{transform:translateY(3px)}}
   .notice{background:#16142a; border:1px solid #2f2850; border-radius:12px; padding:10px 12px; margin:10px 0 4px; font-size:14px; line-height:1.5}
   .notice .secAct{margin-top:8px}
   .opt.low{color:var(--warn)}
@@ -1288,7 +1292,7 @@ function khoRow(v, opts){
   const wrap = el('div', 'card'); wrap.append(row);
   if(opts.versions > 1){
     if(opts.key && opts.chips) addChips(wrap, row, it, opts);
-    else meta.append(btn('▾ ' + (opts.versions - 1) + ' bản khác', 'more', () => openVers(it, opts)));
+    else{ const mb = btn('', 'more', () => openVers(it, opts)); mb.append(el('span', 'arr'), document.createTextNode((opts.versions - 1) + ' bản khác')); meta.append(mb); }
   }
   row.append(addBtn(it, true));
   if(deadIds.has(it.id)) setTimeout(() => markDead(it.id), 0);
