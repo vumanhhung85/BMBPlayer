@@ -4,7 +4,7 @@
    Nhẹ cho máy yếu: chỉ CSS, chuyển động dùng transform/opacity, không phát video xem trước. */
 body.wide.lon{
   --lonR: clamp(380px, 31vw, 620px);
-  --lonH: clamp(84px, 11vh, 128px);
+  --lonH: clamp(58px, 7.2vh, 76px);
   --lonFs: clamp(15px, 1.05vw, 21px);
   grid-template-columns: minmax(0,1fr) var(--lonR);
   grid-template-rows: auto auto minmax(0,1fr) var(--lonH);
@@ -80,33 +80,33 @@ body.wide.lon #lonBar::before{ content:''; position:absolute; left:0; right:0; t
   background: linear-gradient(90deg,#FFD21A,#EC4899,#8B5CF6,#22D3EE,#FFD21A); background-size: 200% 100%; animation: lonLine 6s linear infinite }
 @keyframes lonLine{ to{ background-position: 200% 0 } }
 @media (prefers-reduced-motion: reduce){ body.wide.lon #lonBar::before{ animation:none } }
-#lonBar .lb{ display:flex; flex-direction:column; align-items:center; gap:4px; background:none; border:none; color:#fff; font: inherit; font-weight:800;
-  font-size: clamp(12px,.9vw,17px); padding:0; position:relative; -webkit-tap-highlight-color: transparent; min-width: clamp(64px,5.5vw,110px) }
-#lonBar .lb .c{ width: clamp(44px,3.6vw,64px); height: clamp(44px,3.6vw,64px); border-radius:50%; display:flex; align-items:center; justify-content:center;
-  font-size: clamp(20px,1.7vw,32px); background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3); transition: transform .1s }
+#lonBar .lb{ display:flex; flex-direction:row; align-items:center; gap:8px; background:none; border:none; color:#fff; font: inherit; font-weight:800;
+  font-size: clamp(12px,.9vw,17px); padding:0; position:relative; -webkit-tap-highlight-color: transparent; min-width:0 }
+#lonBar .lb .c{ width: clamp(38px,3vw,50px); height: clamp(38px,3vw,50px); border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-size: clamp(18px,1.4vw,26px); background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3); transition: transform .1s }
 #lonBar .lb:active .c{ transform: scale(.9) }
 #lonBar .lb.on .c{ background: linear-gradient(135deg,#FFD21A,#FF9F1A); color:#3A0F5A; box-shadow: 0 0 0 3px rgba(255,210,26,.35) }
 #lonBar .lb.od .c{ background: linear-gradient(135deg,#FF8A00,#F26A1B) }
-#lonBar .lb .bd{ position:absolute; top:-6px; right: calc(50% - clamp(30px,2.6vw,44px)); min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px;
+#lonBar .lb .bd{ position:absolute; top:-4px; left: clamp(24px,2vw,34px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
   background:#F43F5E; color:#fff; font-size: 13px; font-weight:900; display:flex; align-items:center; justify-content:center; box-shadow: 0 0 0 2px #4B1272 }
-#lonBar .sep{ width:1px; align-self:stretch; margin: 18px 0; background: rgba(255,255,255,.18) }
+#lonBar .sep{ width:1px; align-self:stretch; margin: 10px 0; background: rgba(255,255,255,.18) }
 
 /* Thanh điều khiển có sẵn (#dock) được lon.js chuyển vào thanh dưới: giữ nguyên nút và logic, chỉ đổi hình */
-body.wide.lon #dock{ display:flex !important; position:static; flex: 1 1 auto; min-width:0; flex-direction:column; gap:4px; padding:0; background:none; border:none; box-shadow:none }
-body.wide.lon #dock .ctrlRow{ gap: clamp(8px,1.4vw,30px); justify-content:center; align-items:flex-end }
-body.wide.lon #dock .ctrlRow button{ width:auto; height:auto; background:none; border:none; border-radius:0; flex-direction:column; gap:4px; color:#fff }
-body.wide.lon #dock .ctrlRow button svg{ box-sizing:content-box; width: clamp(22px,1.6vw,30px); height: clamp(22px,1.6vw,30px); padding: clamp(11px,.9vw,17px);
+body.wide.lon #dock{ display:flex !important; position:static; flex: 1 1 auto; min-width:0; flex-direction:column; gap:0; padding:0; background:none; border:none; box-shadow:none; position:static }
+body.wide.lon #dock .ctrlRow{ gap: clamp(8px,1.4vw,30px); justify-content:center; align-items:center }
+body.wide.lon #dock .ctrlRow button{ width:auto; height:auto; background:none; border:none; border-radius:0; flex-direction:row; gap:0; color:#fff }
+body.wide.lon #dock .ctrlRow button svg{ box-sizing:content-box; width: clamp(20px,1.4vw,26px); height: clamp(20px,1.4vw,26px); padding: clamp(8px,.65vw,12px);
   border-radius:50%; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3) }
-body.wide.lon #dock .ctrlRow button.primary svg{ width: clamp(30px,2.2vw,42px); height: clamp(30px,2.2vw,42px); padding: clamp(14px,1.1vw,20px);
+body.wide.lon #dock .ctrlRow button.primary svg{ width: clamp(24px,1.8vw,32px); height: clamp(24px,1.8vw,32px); padding: clamp(10px,.8vw,14px);
   background: linear-gradient(135deg,#FFD21A,#FF9F1A); color:#3A0F5A; box-shadow: 0 0 0 4px rgba(255,210,26,.3), 0 8px 22px -6px rgba(255,159,26,.8) }
 body.wide.lon #dock .ctrlRow button.off svg{ color:#FDA4AF }
-body.wide.lon #dock .ctrlRow button::after{ font-size: clamp(12px,.9vw,17px); font-weight:800; color:#F3E8FF; white-space:nowrap }
+body.wide.lon #dock .ctrlRow button::after{ content:none !important; font-size: clamp(12px,.9vw,17px); font-weight:800; color:#F3E8FF; white-space:nowrap }
 body.wide.lon #replayBtn::after{ content:'Hát lại' } body.wide.lon #playBtn::after{ content:'Phát / Dừng' }
 body.wide.lon #nextBtn::after{ content:'Qua bài' } body.wide.lon #muteBtn::after{ content:'Tắt tiếng' }
 body.wide.lon #dnBtn::after{ content:'Giảm âm' } body.wide.lon #upBtn::after{ content:'Tăng âm' }
 body.wide.lon #dock .ctrlRow .vn{ font-size: clamp(20px,1.6vw,32px); font-weight:900; color:#FFD21A; min-width: 2.2em }
 body.wide.lon #dock .seekRow .tm{ color:#E9D5FF }
-body.wide.lon.hasSeek #dock .seekRow{ display:flex; max-width: 900px; width:100%; margin: 0 auto }
+body.wide.lon.hasSeek #dock .seekRow{ display:flex; position:absolute; left:0; right:0; bottom:100%; height:22px; padding:0 16px; background:rgba(40,10,70,.85); max-width:none; margin:0; align-items:center }
 body.wide.lon #dock .vol{ display:none !important }
 
 /* Gọi phục vụ: thanh giỏ nằm trên thanh dưới, chừa cột phải */
