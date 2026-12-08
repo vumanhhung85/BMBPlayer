@@ -1469,9 +1469,10 @@ async function renderKho(){
         let d;
         try{ d = await kapi('/api/kho/hot?limit=200', null, en); }
         catch(e){ if(en){ if(seq === khoSeq) renderKho(); return 0; } throw e; }        // kho Anh lỗi → enOff() đã tắt, vẽ lại bài hot Việt
-        feedReset();
         if(en){ hotCacheEn = d.items || []; sugCacheEn = d.suggest || []; }
         else { hotCache = d.items || []; sugCache = d.suggest || []; setQuota(d.quota); }
+        // KHÔNG feedReset() ở đây: lần gọi cũ (seq cũ) về sau lần gọi mới sẽ giết luôn danh sách đang cuộn của lần mới → dừng ở 15 bài
+        if(seq !== khoSeq) return 0;
       }
       if(seq !== khoSeq) return 0;
       const HC = en ? hotCacheEn : hotCache;
