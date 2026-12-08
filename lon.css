@@ -21,6 +21,8 @@ body.wide.lon #now{ display:flex !important; order:2; flex:1 1 0; min-width:0; m
 body.wide.lon #now .t{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 body.wide.lon header .room{ order:3; margin-left:0 }
 body.wide.lon #uiBtn{ order:4 } body.wide.lon #gear{ order:5 }
+body.wide.lon #lonGear{ order:5; width: clamp(34px,2.4vw,46px); height: clamp(34px,2.4vw,46px); padding:0; border-radius:50%; border:1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.14); color:#fff; font-size: clamp(18px,1.4vw,26px); line-height:1; display:grid; place-items:center; flex:none }
+body.wide.lon #lonGear:active{ background: rgba(255,210,26,.6) }
 
 /* ---- Lưới bài bên trái ---- */
 body.wide.lon #paneSearch #searchBox{ display:none }          /* ô tìm chuyển sang cột phải (lon.js) */

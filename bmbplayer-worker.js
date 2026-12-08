@@ -2942,7 +2942,7 @@ async function quayTaiLaiMtb(env, body) {
   return ok({ n: r.n || 0 });
 }
 /* ---------- Mã PIN menu nhân viên của máy chọn bài màn lớn (APK 3.4), 12/2026 ----------
-   Quản lý đặt cho CHÍNH chi nhánh của mình (admin: chi nhánh đang chọn). Chỉ lưu băm sha256('bmbk|<chi nhánh>|<mã>') trong order_meta 'kpin'
+   Quản lý đặt cho CHÍNH chi nhánh của mình (admin: chi nhánh đang chọn). Chưa đặt thì dùng mã mặc định 2024 (KPIN_MAC_DINH). Chỉ lưu băm sha256('bmbk|<chi nhánh>|<mã>') trong order_meta 'kpin'
    ({<chi nhánh>: {h, at, by}}). Máy chọn bài nhận "<chi nhánh>:<băm>" trong tin 'room' (riêng vai trò tablet) rồi app giữ trong máy,
    nên mất mạng vẫn kiểm được mã (để nhân viên còn vào Cài đặt Wi-Fi). Mã là rào chắn khách bấm nhầm, không phải mật khẩu quản trị. */
 const KPIN_RE = /^\d{4,8}$/;
@@ -2955,17 +2955,18 @@ async function kpinCfg(env) {
   kpinCache = { v, at: Date.now() };
   return v;
 }
+const KPIN_MAC_DINH = '2024';       // 08/12/2026: chi nhánh chưa đổi mã thì dùng mã mặc định này (anh Hưng chốt); quản lý vẫn đổi được ở quầy
 async function kpinTb(env, cn) {
   if (!cn || !/^[A-Za-z0-9_.-]{1,40}$/.test(cn)) return '';
   const x = (await kpinCfg(env))[cn];
-  return x && /^[0-9a-f]{64}$/.test(x.h || '') ? cn + ':' + x.h : '';
+  return x && /^[0-9a-f]{64}$/.test(x.h || '') ? cn + ':' + x.h : cn + ':' + await sha256Hex('bmbk|' + cn + '|' + KPIN_MAC_DINH);
 }
 async function quayKpin(env, body) {
   const [ss, loi] = await canPhien(env, body, 'quanLy');
   if (loi) return loi;
   kpinCache.at = 0;
   const cfg = await kpinCfg(env), cn = ss.b;
-  if (body.pin === undefined && !body.xoa) { const x = cfg[cn]; return ok({ co: !!(x && x.h), at: x ? x.at || 0 : 0, by: x ? x.by || '' : '' }); }
+  if (body.pin === undefined && !body.xoa) { const x = cfg[cn]; return ok({ co: !!(x && x.h), macDinh: !(x && x.h) ? KPIN_MAC_DINH : '', at: x ? x.at || 0 : 0, by: x ? x.by || '' : '' }); }
   if (body.xoa) delete cfg[cn];
   else {
     const pin = String(body.pin || '').trim();

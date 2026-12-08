@@ -102,4 +102,13 @@
   iOd.addEventListener('pointerup', () => setTimeout(() => order.onclick(), 50));
   setInterval(() => { if(!idleOn && Date.now() - lastTouch >= IDLE_MS) idleShow(); }, 5000);
   window.__lonIdle = { show: idleShow, hide: idleHide, get st(){ return { idleOn, ago: Date.now() - lastTouch, IDLE_MS }; } };   // để thử
+
+  /* 5) Nút ⚙ cài đặt nhân viên ngay trên màn (APK 3.5+): bấm → hộp nhập mã PIN → menu nhân viên. Cổng vào vẫn là mã PIN (mặc định 2024, chi nhánh tự đổi được ở quầy). APK cũ không có BMBNative.openMenu thì không hiện nút. */
+  try{
+    if(window.BMBNative && typeof BMBNative.openMenu === 'function'){
+      const g = mk('button', null, '⚙'); g.id = 'lonGear'; g.type = 'button'; g.setAttribute('aria-label', 'Cài đặt nhân viên');
+      g.onclick = () => { try{ BMBNative.openMenu(); }catch(e){} };
+      $('uiBtn').after(g);
+    }
+  }catch(e){}
 })();

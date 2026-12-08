@@ -822,9 +822,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
         <div class="schd"><b>🔐 Mã PIN máy chọn bài màn lớn</b><span class="scope cn">📍 Chi nhánh này</span><span class="schip" id="kpChip">…</span></div>
         <p class="sdesc">Máy chọn bài màn lớn đặt trong phòng: muốn mở menu nhân viên (đổi chế độ, Wi-Fi, thoát app) phải nhập mã này. Khách bấm nhầm không mở được.</p>
         <div class="fld"><input class="lb" id="kpPin" type="password" inputmode="numeric" maxlength="8" placeholder="Mã mới: 4 đến 8 chữ số" autocomplete="new-password"></div>
-        <div class="actions wrap"><button class="btn btn-y btn-sm" id="kpLuu">Lưu mã PIN</button><button class="btn btn-ghost btn-sm" id="kpXoa" style="display:none">Bỏ mã PIN</button></div>
+        <div class="actions wrap"><button class="btn btn-y btn-sm" id="kpLuu">Lưu mã PIN</button><button class="btn btn-ghost btn-sm" id="kpXoa" style="display:none">Về mã mặc định 2024</button></div>
         <div class="hint" id="kpNote"></div>
-        <details class="more"><summary>Cách mở menu trên máy màn lớn</summary>Giữ ngón tay 3 giây ở góc trên bên phải màn hình, thả ra, rồi chạm thêm 5 lần vào góc đó trong 10 giây → nhập mã PIN. Máy giữ mã trong máy nên mất mạng vẫn nhập được. Chưa đặt mã thì menu mở không cần mã. Quên mã: quản lý đặt mã mới ở đây (máy đang nối nhận ngay).</details>
+        <details class="more"><summary>Cách mở menu trên máy màn lớn</summary>Giữ ngón tay 3 giây ở góc trên bên phải màn hình, thả ra, rồi chạm thêm 5 lần vào góc đó trong 10 giây → nhập mã PIN. Máy giữ mã trong máy nên mất mạng vẫn nhập được. Chưa đổi thì mã là 2024. Trên máy có nút ⚙ ở góc trên bên phải (APK 3.5 trở lên): bấm là hiện ô nhập mã. Quên mã: quản lý đặt mã mới ở đây (máy đang nối nhận ngay).</details>
       </div>
 
       <div class="scard">
@@ -3307,9 +3307,9 @@ function kpVe(){
   if(!S.quanLy) return;
   api('quay.kpin', {}).then(function(r){
     if(!r || !r.ok){ $('kpNote').textContent = (r && r.msg) || 'Chưa tải được.'; return; }
-    cdChip('kpChip', !!r.co, 'ĐÃ ĐẶT', 'CHƯA ĐẶT');
+    cdChip('kpChip', !!r.co, 'ĐÃ ĐỔI MÃ', 'MẶC ĐỊNH 2024');
     $('kpXoa').style.display = r.co ? '' : 'none';
-    $('kpNote').textContent = r.co ? 'Đặt lúc ' + new Date(r.at).toLocaleString('vi-VN') + (r.by ? ' bởi ' + r.by : '') + '.' : 'Chưa đặt: menu nhân viên trên máy màn lớn mở không cần mã.';
+    $('kpNote').textContent = r.co ? 'Đổi lúc ' + new Date(r.at).toLocaleString('vi-VN') + (r.by ? ' bởi ' + r.by : '') + '.' : 'Đang dùng mã mặc định 2024. Nên đổi sang mã riêng của chi nhánh.';
   });
 }
 $('kpLuu').addEventListener('click', function(){
@@ -3321,8 +3321,8 @@ $('kpLuu').addEventListener('click', function(){
   });
 });
 $('kpXoa').addEventListener('click', function(){
-  if(!confirm('Bỏ mã PIN? Menu nhân viên trên máy chọn bài màn lớn sẽ mở không cần mã.')) return;
-  api('quay.kpin', {xoa:1}).then(function(r){ if(!r || !r.ok) return alert((r&&r.msg)||'Chưa bỏ được.'); toast('Đã bỏ mã PIN.'); kpVe(); });
+  if(!confirm('Về mã mặc định 2024? Mã riêng của chi nhánh sẽ không còn dùng nữa.')) return;
+  api('quay.kpin', {xoa:1}).then(function(r){ if(!r || !r.ok) return alert((r&&r.msg)||'Chưa bỏ được.'); toast('Đã về mã mặc định 2024.'); kpVe(); });
 });
 function cdMo(){ cdNhom(); hgSwDraw(); hgDsVe(); vtVe(); kpVe(); if(S.vaiTro === 'admin'){ seekVe(); ngheVe(); decoVe(); scoreVe(); libVe(); } if(S.sieuAdmin) apkVe();
   var tg = tgDuocNhan(); $('tgSecCd').style.display = tg ? '' : 'none'; if(tg) tgTai($('tgHostCd')); else clearInterval(TG.timer); }
