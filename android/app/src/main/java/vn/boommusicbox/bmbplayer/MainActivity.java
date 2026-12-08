@@ -953,10 +953,36 @@ public class MainActivity extends Activity {
         in.setHint("Mã PIN nhân viên");
         in.setTextSize(24);
         in.setGravity(Gravity.CENTER);
+        in.setShowSoftInputOnFocus(false);   // 3.5.1: máy màn lớn không có bàn phím cứng, bàn phím hệ thống cũng hay không hiện → dùng bàn phím số ngay trong hộp (bàn phím cứng, nếu có, vẫn gõ được)
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(4), dp(20), dp(4));
+        box.addView(in);
+        String[][] keys = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"⌫", "0", "Xoá"}};
+        for (String[] row : keys) {
+            LinearLayout r = new LinearLayout(this);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            for (String k : row) {
+                Button b = new Button(this);
+                b.setText(k);
+                b.setTextSize(26);
+                b.setAllCaps(false);
+                b.setOnClickListener(v -> {
+                    android.text.Editable e = in.getText();
+                    if ("⌫".equals(k)) { if (e.length() > 0) e.delete(e.length() - 1, e.length()); }
+                    else if ("Xoá".equals(k)) e.clear();
+                    else if (e.length() < 8) e.append(k);
+                });
+                r.addView(b, new LinearLayout.LayoutParams(0, dp(64), 1f));
+            }
+            box.addView(r, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
         openDialog = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
                 .setTitle("Menu nhân viên")
-                .setMessage("Nhập mã PIN (quản lý đặt ở quầy: Cài đặt → Chi nhánh).")
-                .setView(in)
+                .setMessage("Nhập mã PIN (mặc định 2024; quản lý đổi ở quầy: Cài đặt → Chi nhánh).")
+                .setView(sv)
                 .setPositiveButton("Mở", (d, w) -> {
                     String pin = in.getText().toString().trim();
                     if (!pin.isEmpty() && want.equalsIgnoreCase(sha256Hex("bmbk|" + cn + "|" + pin))) { pinWrong = 0; ui.post(this::showMenuNow); }
