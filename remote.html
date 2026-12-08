@@ -192,6 +192,11 @@
   body.wide .card > .row, body.wide .row.card{flex-direction:column; align-items:stretch; gap:6px; border:none; background:#16161f; border-radius:12px; padding:0 0 10px; overflow:hidden}
   body.wide .card > .row img, body.wide .row.card img{width:100%; height:auto; aspect-ratio:16/9; border-radius:0}
   body.wide .card .meta{padding:0 10px}
+  body.wide .odCard.vmCard{width:min(980px,94vw); height:min(86vh,860px)}
+  body.wide .vmList{display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px; align-content:start}
+  body.wide .vmList > :not(.card){grid-column:1 / -1}
+  body.wide .odOv .vmH button, body.wide .odOv .odCard .addv{padding:0}
+  body.wide .vmH button{display:grid; place-items:center; line-height:1}
   body.wide .row.hasch{flex-wrap:nowrap} body.wide .tchips{flex:0 0 auto; padding:6px 10px 0; gap:5px} body.wide .row .tchips button{padding:6px 10px; font-size:12.5px}
   body.wide .card .name{font-size:13.5px}
   /* Không còn nút "Chọn": chạm vào cả dòng/thẻ bài để chọn (rowTap bấm nút ẩn này) */

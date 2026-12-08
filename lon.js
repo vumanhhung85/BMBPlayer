@@ -64,7 +64,7 @@
   /* 4) Màn chờ: không ai chạm IDLE_MS thì màn cảm ứng hiện như "TV nhỏ": ảnh bìa lớn + tên bài đang hát + 3 bài kế tiếp + nút gọi phục vụ.
      Chạm bất kỳ đâu là về chọn bài. Lúc vào màn chờ: xoá ô tìm, về Trang chủ, gập hộp thoại — khách sau không thấy dở dang của khách trước.
      Nhẹ cho máy yếu: không phát video; chỉ đọc trạng thái đã có (lastState) mỗi 2 giây khi màn chờ đang hiện; chuyển động bằng transform/opacity. */
-  const IDLE_MS = +(new URLSearchParams(location.search).get('idle') || 0) * 1000 || 90000;
+  const IDLE_MS = +(new URLSearchParams(location.search).get('idle') || 0) * 1000 || 600000;   // 10 phút (anh chốt 08/12/2026; ?idle=giây để thử)
   const idle = mk('div'); idle.id = 'lonIdle';
   idle.innerHTML = '<div class="liBg"></div><div class="liBox"><div class="liTh"><img alt=""><span class="liNo">🎤</span></div>'
     + '<div class="liInfo"><div class="liRoom"></div><div class="liLb">ĐANG HÁT</div><div class="liT"></div><div class="liNx"></div></div></div>'
