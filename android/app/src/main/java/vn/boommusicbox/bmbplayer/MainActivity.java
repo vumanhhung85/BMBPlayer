@@ -1570,6 +1570,10 @@ public class MainActivity extends Activity {
             if (!v.equals(prefs.getString(K_KPIN, ""))) prefs.edit().putString(K_KPIN, v).apply();
         }
 
+        /** 3.5: nút ⚙ trên màn máy chọn bài màn lớn → hộp nhập mã PIN nhân viên rồi menu (cùng đường với chạm góc 5 lần). Mã mặc định 2024 do Worker gửi xuống. */
+        @JavascriptInterface
+        public void openMenu() { ui.post(MainActivity.this::showMenu); }
+
         @JavascriptInterface
         public String bootInfo() { return MainActivity.this.bootInfo(); }   // 3.2: xem MainActivity.bootInfo
 
