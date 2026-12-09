@@ -242,6 +242,11 @@
   .ngcard:hover{transform:translateY(-2px); box-shadow:0 10px 24px rgba(59,15,122,.14)}
   .ngcard.sel{outline:3px solid #a855f7; outline-offset:-1px}
   .ngcard.out{opacity:0; transform:scale(.94)}
+  .ngcard.dead{border-color:#f59e0b; background:#fffbeb}
+  .ngcard.dead .ngthumb img{filter:grayscale(1) opacity(.55)}
+  .ngthumb .deadb{position:absolute; left:42px; top:8px; right:8px; background:linear-gradient(90deg,#f59e0b,#ef4444); color:#fff; font-weight:800; font-size:12px; border-radius:8px; padding:3px 8px; animation:ngDeadIn .35s ease-out}
+  @keyframes ngDeadIn{from{opacity:0; transform:translateY(-6px)}to{opacity:1; transform:none}}
+  #ngChoDead{border-color:#f59e0b; color:#b45309; font-weight:800}
   .ngthumb{position:relative; aspect-ratio:16/9; background:linear-gradient(135deg,#ede4ff,#fbe3f1); overflow:hidden}
   .ngthumb img{width:100%; height:100%; object-fit:cover; display:block}
   .ngthumb .dur{position:absolute; right:8px; bottom:8px; background:rgba(15,6,40,.82); color:#fff; font-weight:800; font-size:12px; border-radius:8px; padding:2px 8px}
@@ -584,6 +589,7 @@
         <select id="ngChoSrc" aria-label="Lọc theo nguồn"><option value="">Mọi nguồn</option></select>
         <select id="ngChoSort" aria-label="Xếp"><option value="">Mới gom trước</option><option value="views">Nhiều lượt xem</option><option value="long">Dài nhất</option><option value="old">Gom lâu nhất</option></select>
         <label class="chk"><input type="checkbox" id="ngChoAll"> Chọn cả trang</label>
+        <button class="ghost" id="ngChoDead" type="button" hidden title="Ảnh bìa YouTube trả về ảnh xám: video thường đã bị xoá hoặc để riêng tư">⚠ Chọn mix ảnh bìa lỗi</button>
       </div>
       <div class="ngbulk" id="ngBulk" hidden>
         <b id="ngBulkN">0 mix</b>
@@ -1663,13 +1669,29 @@ function ngPaintCho(){
     g.append(e);
   }
   NGK.cho.forEach(m => g.append(ngCard(m)));
+  ngPaintDead();
   $('ngChoMore').style.display = NGK.cho.length < NGK.choTotal ? '' : 'none';
   $('ngChoMore').textContent = 'Xem thêm (' + (NGK.choTotal - NGK.cho.length) + ' mix)';
   ngPaintBulk();
 }
+/* 12/2026: ảnh bìa lỗi = YouTube trả ảnh xám 120×90 (hoặc không tải được) → video thường đã bị xoá / để riêng tư.
+   Đánh dấu thẻ, «Chọn cả trang» bỏ qua thẻ này, nút ⚠ chọn nhanh để Bỏ một lần. */
+const ngDead = new Set();
+function ngMarkDead(c, th, m){
+  if(c.classList.contains('dead')) return;
+  ngDead.add(m.id); c.classList.add('dead'); th.append(el('span', 'deadb', '⚠ Ảnh bìa lỗi · video có thể đã bị xoá'));
+  ngPaintDead();
+}
+function ngPaintDead(){
+  const n = NGK.cho.filter(m => ngDead.has(m.id)).length, b = $('ngChoDead');
+  b.hidden = !n; b.textContent = '⚠ Chọn ' + n + ' mix ảnh bìa lỗi';
+}
 function ngCard(m){
   const c = el('div', 'ngcard' + (NGK.sel.has(m.id) ? ' sel' : '')); c.dataset.id = m.id;
-  const th = el('div', 'ngthumb'), img = el('img'); img.loading = 'lazy'; img.alt = ''; img.src = m.thumb || '';
+  const th = el('div', 'ngthumb'), img = el('img'); img.alt = '';         // không lazy: cần tải hết 48 ảnh để đếm đúng số ảnh lỗi
+  img.onload = () => { if(img.naturalWidth && img.naturalWidth <= 120) ngMarkDead(c, th, m); };
+  img.onerror = () => { if(m.thumb) ngMarkDead(c, th, m); };
+  img.src = m.thumb || '';
   const ck = el('input', 'pick'); ck.type = 'checkbox'; ck.checked = NGK.sel.has(m.id); ck.setAttribute('aria-label', 'Chọn mix ' + m.title);
   ck.onchange = () => { if(ck.checked) NGK.sel.add(m.id); else NGK.sel.delete(m.id); c.classList.toggle('sel', ck.checked); ngPaintBulk(); };
   const pv = btn('', 'pv', () => ngPreview(m)); pv.setAttribute('aria-label', 'Xem thử'); pv.append(ico('play', 'fill'));
@@ -1684,16 +1706,19 @@ function ngCard(m){
   const bo = btn('✕', 'ghost', () => ngDecide([m.id], 'bo')); bo.title = 'Bỏ (không gợi ý lại)';
   acts.append(sel, okb, bo);
   b.append(tt, meta, acts); c.append(th, b);
+  if(ngDead.has(m.id)) ngMarkDead(c, th, m);
   return c;
 }
 function ngPaintBulk(){
   const n = NGK.sel.size; $('ngBulk').hidden = !n; $('ngBulkN').textContent = n + ' mix đã chọn';
-  $('ngChoAll').checked = n > 0 && NGK.cho.every(m => NGK.sel.has(m.id));
+  $('ngChoAll').checked = n > 0 && NGK.cho.every(m => NGK.sel.has(m.id) || ngDead.has(m.id));
   if(n && !$('ngBulkGrp').options.length) ngFillGroupSel($('ngBulkGrp'), null, true);
 }
 async function ngDecide(ids, st, grp){
   if(!ids.length) return;
   if(st === 'ok' && (!grp || grp === '__new')) return alert('Chọn nhóm trước khi duyệt.');
+  const nd = ids.filter(id => ngDead.has(id)).length;
+  if(st === 'ok' && nd && !confirm(nd + ' mix có ảnh bìa lỗi (video có thể đã bị xoá). Vẫn duyệt?')) return;
   if(st === 'bo' && ids.length > 1 && !confirm('Bỏ ' + ids.length + ' mix? Kho sẽ không gợi ý lại các mix này.')) return;
   try{
     const r = await ngApi('/api/nghe/mix/set', st === 'ok' ? { ids, st, grp } : { ids, st });
@@ -1707,7 +1732,8 @@ async function ngDecide(ids, st, grp){
 $('ngChoQ').oninput = () => { clearTimeout(ngChoT); ngChoT = setTimeout(() => ngLoadCho(true), 350); };
 $('ngChoSrc').onchange = $('ngChoSort').onchange = () => ngLoadCho(true);
 $('ngChoMore').onclick = () => ngLoadCho(false);
-$('ngChoAll').onchange = () => { const on = $('ngChoAll').checked; NGK.cho.forEach(m => on ? NGK.sel.add(m.id) : NGK.sel.delete(m.id)); ngPaintCho(); };
+$('ngChoAll').onchange = () => { const on = $('ngChoAll').checked; NGK.cho.forEach(m => on && !ngDead.has(m.id) ? NGK.sel.add(m.id) : NGK.sel.delete(m.id)); ngPaintCho(); };
+$('ngChoDead').onclick = () => { NGK.sel.clear(); NGK.cho.forEach(m => { if(ngDead.has(m.id)) NGK.sel.add(m.id); }); ngPaintCho(); };
 $('ngBulkOk').onclick = () => ngDecide([...NGK.sel], 'ok', $('ngBulkGrp').value);
 $('ngBulkBo').onclick = () => ngDecide([...NGK.sel], 'bo');
 $('ngBulkClr').onclick = () => { NGK.sel.clear(); ngPaintCho(); };

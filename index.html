@@ -1111,6 +1111,7 @@ function onStateChange(e){
   if(e.data === S.PLAYING) ccOff();
   if(e.data === S.ENDED){ if(listen){ mixEnded(); } else if(!startScore()){ swapOn(); next(); } }
   if(e.data === S.PLAYING && listen) mixFail = 0;
+  if(e.data === S.PLAYING){ everPlayed = true; stuckN = 0; }
   if(e.data === S.PLAYING) swapOff();
   if(e.data === S.PLAYING){
     if(lock === 'tap') setLock(null);
@@ -1125,6 +1126,7 @@ const ERRMSG = {
   100:'Video đã bị xoá hoặc để riêng tư',
   101:'Chủ video không cho phép phát nhúng',
   150:'Chủ video không cho phép phát nhúng',
+  900:'Video quá 15 giây không lên hình (kẹt tải)',
   153:'Thiếu thông tin nguồn (Referer). Hãy mở trang qua http://localhost hoặc GitHub Pages, không mở bằng file://'
 };
 // Bài bị gỡ / cấm nhúng → báo kho karaoke kiểm lại và xoá ngay (dùng chung địa chỉ + mật khẩu đã lưu ở remote/kho trên cùng trang)
@@ -1217,7 +1219,11 @@ function load(){
   });
 }
 /* Giữ bài phát được dù trình duyệt chặn tự phát có tiếng:
-   bước 1 → thử phát im lặng (trình duyệt cho phép); bước 2 → nếu vẫn không chạy, chờ một lần chạm. */
+   bước 1 → thử phát im lặng (trình duyệt cho phép); bước 2 → nếu vẫn không chạy, chờ một lần chạm;
+   bước 3 (12/2026) → máy này đã từng phát được (không phải do trình duyệt chặn) mà ~16 giây vẫn không lên hình: coi là video kẹt, tự qua bài như lỗi YouTube.
+   Kẹt 3 bài liền thì thôi tự qua, giữ màn "chạm để phát" (tránh lướt sạch hàng chờ khi mất mạng). */
+const STUCK = 900;                                      // mã lỗi riêng: video không báo lỗi nhưng không lên hình
+let everPlayed = false, stuckN = 0;
 function guard(id, stage){
   if(!ready) return;
   if(listen){ if(!mix || mix.mid !== id) return; }                      // Nghe nhạc: id = mã mix
@@ -1228,8 +1234,13 @@ function guard(id, stage){
   if(stage === 1){
     P().mute(); P().playVideo(); setLock('muted');
     wd = setTimeout(() => guard(id, 2), 3500);
-  } else {
+  } else if(stage === 2){
     setLock('tap');
+    if(everPlayed && stuckN < 3) wd = setTimeout(() => guard(id, 3), 9000);
+  } else {
+    if(src !== 'yt' || OFF.on) return;                   // file R2/NAS có đường lùi riêng; đang chế độ mất mạng thì để phần NAS lo
+    stuckN++; setLock(null);
+    if(listen) mixError(STUCK); else onError({ data: STUCK });
   }
 }
 /* Hàng chờ chỉ gồm bài đang hát + bài sắp hát (như SK Player): hát xong / qua bài là bỏ khỏi danh sách, không giữ lịch sử */

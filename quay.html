@@ -3736,7 +3736,7 @@ function knLoaiTen(l){ var o = (typeof BAO_LOAI !== 'undefined' ? BAO_LOAI : [])
 function knMs(ms){ if(ms==null) return '—'; return ms < 1000 ? Math.round(ms)+' ms' : (ms/1000).toFixed(ms < 10000 ? 1 : 0).replace('.', ',')+' giây'; }
 var KN_LENH = { add:'chọn bài', mix:'nghe nhạc', prio:'ưu tiên', up:'lên đầu', remove:'xoá bài', next:'qua bài', replay:'hát lại', karaoke:'về karaoke', play:'phát/dừng', mute:'tắt tiếng' };
 function knExa(o){ return Object.keys(o||{}).map(function(k){ return (KN_LENH[k]||k)+' '+o[k]; }).join(', ') || '—'; }
-var KN_YTERR = { 2:'mã video sai', 5:'lỗi trình phát', 100:'video đã xoá / riêng tư', 101:'cấm nhúng', 150:'cấm nhúng', 153:'thiếu nguồn trang' };
+var KN_YTERR = { 2:'mã video sai', 5:'lỗi trình phát', 100:'video đã xoá / riêng tư', 101:'cấm nhúng', 150:'cấm nhúng', 153:'thiếu nguồn trang', 900:'kẹt không lên hình' };
 function knPct(a, b){ return b ? Math.round(100*a/b) : 0; }
 function knBar(p){ p = Math.max(0, Math.min(100, p)); return '<div class="cdbar" title="'+p+'%"><i style="width:'+Math.max(p, p?3:0)+'%"></i></div>'; }
 function knSong(r){ if(r==null) return ''; return r >= -55 ? 'mạnh' : r >= -67 ? 'khá' : r >= -75 ? 'yếu' : 'rất yếu'; }
