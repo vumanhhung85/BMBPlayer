@@ -90,7 +90,7 @@
   #readyPill.ok i{background:var(--good); box-shadow:0 0 14px var(--good); animation:pulse 2s infinite}
   #readyPill.bad i{background:var(--bad); box-shadow:0 0 14px var(--bad)}
   @keyframes pulse{50%{opacity:.35}}
-  #hint{color:var(--quiet); font-size:clamp(14px,1.8vw,24px); max-width:60ch; line-height:1.6}
+  #hint{color:var(--quiet); font-size:clamp(14px,1.8vw,24px); max-width:60ch; line-height:1.6; text-wrap:balance}   /* chia đều các dòng, không để 1 chữ lẻ rớt xuống dòng cuối */
   #roomNote{display:none; font-size:clamp(16px,2vw,26px); color:var(--warn); font-weight:700}
   #setup{display:none; background:rgba(255,255,255,.06); border:1px solid rgba(251,191,36,.6); border-radius:16px; padding:18px 22px; max-width:min(94vw,900px); text-align:left}
   #setup b{color:var(--warn); font-size:clamp(16px,2vw,26px)}
