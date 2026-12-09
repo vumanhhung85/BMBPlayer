@@ -135,7 +135,7 @@
   #gqr img{width:var(--gqrS); height:var(--gqrS); display:block; image-rendering:pixelated}
   #gqr .l{font:800 clamp(9px,1.5vh,19px)/1.25 "Segoe UI",Roboto,Arial,sans-serif; color:#5b21b6; margin-top:.4vh}
   #gqr .r{font:700 clamp(8px,1.1vh,14px)/1.2 Arial,sans-serif; color:#555}
-  body.hasqr #ovTitle{left:calc(1.6vw + var(--gqrS) + 4vh)}
+  body.hasqr #ovTitle{left:calc(1.6vw + var(--gqrS) + 4vh); max-width:calc(100vw - (1.6vw + var(--gqrS) + 4vh) - 4.5vw - 13.4vh)}
   #setup input{flex:1; min-width:0; background:#0e0e16; color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:16px}
   #setup button{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border:none; border-radius:12px; padding:0 20px; font-size:16px; font-weight:700; cursor:pointer}
   #setup .err{color:#fecdd3; font-size:14px; margin-top:8px; min-height:1em}
@@ -147,8 +147,9 @@
   /* ===== Lớp phủ khi đang phát (nhỏ gọn, chừa góc dưới bên phải cho nút của YouTube) ===== */
   .ov{position:absolute; z-index:8; pointer-events:none; opacity:0; transition:opacity .6s, transform .6s}
   .ov.show{opacity:1; transform:none}
-  #ovTitle{left:2.2vw; top:2.4vh; transform:translateY(-12px); max-width:70vw; display:flex; gap:12px; align-items:center;
+  #ovTitle{left:2.2vw; top:2.4vh; transform:translateY(-12px); max-width:calc(100vw - 2.2vw - 4.5vw - 13.4vh);   /* chừa chỗ logo Boom góc phải (cao 9vh, rộng ≈13.3vh) */ display:flex; gap:12px; align-items:center;
     background:linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.35)); border-left:5px solid var(--accent2); border-radius:12px; padding:10px 20px}
+  #ovTitle > div{min-width:0}   /* để tên bài dài tự cắt «…» thay vì tràn sang logo */
   #ovTitle .lbl{font-size:clamp(11px,1.2vw,16px); color:var(--accent2); font-weight:700; letter-spacing:1px}
   #ovTitle .t{font-size:clamp(16px,2.4vw,34px); font-weight:700; text-shadow:0 2px 8px #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   #ovNext{left:2.2vw; bottom:5vh; transform:translateY(12px); max-width:66vw;
