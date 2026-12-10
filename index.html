@@ -124,8 +124,8 @@
   #setup .f{display:flex; gap:10px}
 
   /* ===== QR khách ở góc trái (chỉ khi phòng đang mở; đổi mỗi lượt mở phòng) ===== */
-  :root{--gqrS:clamp(106px,20.35vh,268px)}
-  #gqr{position:absolute; left:1.6vw; top:2vh; z-index:11; display:none; background:#fff; border-radius:14px; box-sizing:content-box; width:var(--gqrS); padding:.9vh .9vh .5vh; text-align:center; box-shadow:0 6px 30px rgba(0,0,0,.55); pointer-events:none}
+  :root{--gqrS:clamp(140px,17.3vh,228px)}
+  #gqr{position:absolute; left:1.6vw; top:2vh; z-index:11; display:none; background:#fff; border-radius:14px; box-sizing:content-box; width:var(--gqrS); padding:.8vh .8vh .5vh; text-align:center; box-shadow:0 6px 30px rgba(0,0,0,.55); pointer-events:none}
   #gqr .qw{position:relative; width:var(--gqrS); height:var(--gqrS); margin:0 auto}
   #gqr .qtag{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap; line-height:1; text-align:center;
     font-family:"Arial Black",Impact,"Segoe UI",Arial,sans-serif; font-weight:900; color:#FFD21A;
@@ -133,7 +133,7 @@
     text-shadow:.045em 0 0 #3b0a73,-.045em 0 0 #3b0a73,0 .045em 0 #3b0a73,0 -.045em 0 #3b0a73,.035em .035em 0 #3b0a73,-.035em .035em 0 #3b0a73,.035em -.035em 0 #3b0a73,-.035em -.035em 0 #3b0a73;
     box-shadow:0 0 0 .05em rgba(255,255,255,.9)}
   #gqr img{width:var(--gqrS); height:var(--gqrS); display:block; image-rendering:pixelated}
-  #gqr .l{font:800 clamp(9px,1.5vh,19px)/1.25 "Segoe UI",Roboto,Arial,sans-serif; color:#5b21b6; margin-top:.4vh}
+  #gqr .l{font:800 clamp(7px,1.17vh,15px)/1.25 "Segoe UI",Roboto,Arial,sans-serif; color:#5b21b6; margin-top:.4vh; white-space:nowrap; letter-spacing:-.01em}
   #gqr .r{font:700 clamp(8px,1.1vh,14px)/1.2 Arial,sans-serif; color:#555}
   body.hasqr #ovTitle{left:calc(1.6vw + var(--gqrS) + 4vh); max-width:calc(100vw - (1.6vw + var(--gqrS) + 4vh) - 4.5vw - 13.4vh)}
   #setup input{flex:1; min-width:0; background:#0e0e16; color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:16px}
@@ -184,14 +184,14 @@
   #muteTag svg{width:clamp(24px,2.6vw,40px); height:clamp(24px,2.6vw,40px); flex:none}
 
   /* Yêu cầu gọi lễ tân của phòng: đã gửi → lễ tân đã xác nhận → đã phục vụ (khách nhìn TV là biết) */
-  #svc{position:absolute; left:1.6vw; top:calc(2vh + var(--gqrS) + 8.2vh); z-index:12; display:flex; flex-direction:column; gap:1vh; width:calc(var(--gqrS) + 1.8vh); pointer-events:none}
+  #svc{position:absolute; left:1.6vw; top:calc(2vh + var(--gqrS) + 6.1vh); z-index:12; display:flex; flex-direction:column; gap:1vh; width:calc(var(--gqrS) + 1.6vh); pointer-events:none}
   #svc .c{box-sizing:border-box; width:100%; background:#fff; border-radius:14px; border-left:1.1vh solid #f59e0b; padding:.9vh .9vh .9vh .8vh; box-shadow:0 6px 30px rgba(0,0,0,.55); animation:svcIn .4s ease}
   #svc .c.NHAN{border-left-color:#7c3aed} #svc .c.XONG{border-left-color:#10b981} #svc .c.HUY{border-left-color:#ef4444}
-  #svc .h{display:flex; align-items:center; gap:.5vh; font:800 clamp(10px,1.6vh,21px)/1.15 "Segoe UI",Roboto,Arial,sans-serif; color:#5b21b6; text-transform:uppercase; letter-spacing:.02em}
+  #svc .h{display:flex; align-items:center; gap:.5vh; font:800 clamp(9px,1.3vh,18px)/1.15 "Segoe UI",Roboto,Arial,sans-serif; color:#5b21b6; text-transform:uppercase; letter-spacing:.02em}
   #svc .c.XONG .h{color:#047857} #svc .c.HUY .h{color:#b91c1c}
   #svc .h .e{font-size:1.5em; line-height:1}
-  #svc .b{font:700 clamp(10px,1.5vh,20px)/1.25 "Segoe UI",Roboto,Arial,sans-serif; color:#1f2937; margin-top:.5vh}
-  #svc .m{font:600 clamp(9px,1.2vh,16px)/1.25 "Segoe UI",Roboto,Arial,sans-serif; color:#6b7280; margin-top:.3vh}
+  #svc .b{font:700 clamp(9px,1.3vh,18px)/1.25 "Segoe UI",Roboto,Arial,sans-serif; color:#1f2937; margin-top:.5vh}
+  #svc .m{font:600 clamp(8px,1.05vh,14px)/1.25 "Segoe UI",Roboto,Arial,sans-serif; color:#6b7280; margin-top:.3vh}
   @keyframes svcIn{from{opacity:0; transform:translateY(14px) scale(.97)} to{opacity:1; transform:none}}
 
   /* Nhắc giờ hát (chỉ chi nhánh bật + phòng có đặt giờ): từ 15 phút cuối hiện chip đếm phút ở góc dưới trái; mốc 15 / 10 / 5 phút có thanh báo xanh / vàng / đỏ;
@@ -200,9 +200,10 @@
     border:.4vh solid #34d399; color:#a7f3d0; font:800 clamp(14px,2.5vh,32px)/1 "Segoe UI",Roboto,Arial,sans-serif; box-shadow:0 6px 24px rgba(0,0,0,.5); pointer-events:none; font-variant-numeric:tabular-nums}
   #hgChip.on{display:flex}
   /* Nghe nhạc: chip nhỏ ở góc trên phải suốt lúc nghe mix, để khách hiểu đây KHÔNG phải hàng chờ karaoke */
-  #listenChip{position:absolute; right:2vw; top:2.4vh; z-index:12; display:none; align-items:center; gap:1vh; padding:.9vh 1.9vh; border-radius:999px; max-width:46vw;
+  #listenChip{position:absolute; right:calc(2vw + 15vh); top:2.4vh; z-index:12; display:none; align-items:center; gap:1vh; padding:.9vh 1.9vh; border-radius:999px; max-width:calc(98vw - 15vh - 2vw - 1.6vw);
     background:linear-gradient(90deg,rgba(236,72,153,.85),rgba(139,92,246,.85)); color:#fff; font:800 clamp(13px,2.3vh,30px)/1 "Segoe UI",Roboto,Arial,sans-serif; box-shadow:0 6px 24px rgba(0,0,0,.5); pointer-events:none; opacity:.92}
   #listenChip.on{display:flex} #listenChip span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  body.hasqr #listenChip{max-width:calc(100vw - (1.6vw + var(--gqrS) + 1.6vh + 3vh) - (2vw + 15vh))}   /* Nghe nhạc: dịch sang trái để lộ logo Boom, vẫn không đè QR */
   body.scoring #listenChip{display:none}
   #hgChip.ye{border-color:#fbbf24; color:#fde68a} #hgChip.rd{border-color:#f87171; color:#fecaca} #hgChip.ot{border-color:#c084fc; color:#f3e8ff}
   #hgMsg{left:1.6vw; bottom:calc(3.2vh + 7.4vh); z-index:13; max-width:min(46vw,760px); box-sizing:border-box; padding:1.3vh 2.2vh; border-radius:16px; background:rgba(10,8,22,.9);
@@ -307,7 +308,7 @@
     <div id="diag"></div>
   </div>
 
-  <div id="gqr"><div class="qw"><img id="gqrImg" alt="QR chọn bài"><div class="qtag" id="gqrTag"></div></div><div class="l">QUÉT CHỌN BÀI<br>GỌI LỄ TÂN</div><div class="r" id="gqrRoom"></div></div>
+  <div id="gqr"><div class="qw"><img id="gqrImg" alt="QR chọn bài"><div class="qtag" id="gqrTag"></div></div><div class="l">QUÉT CHỌN BÀI · GỌI LỄ TÂN</div><div class="r" id="gqrRoom"></div></div>
   <div class="ov" id="ovTitle"><div><div class="lbl">ĐANG HÁT</div><div class="t" id="ovTitleT"></div></div></div>
   <div class="ov" id="ovNext"><div class="lbl">TIẾP THEO</div><div class="t" id="ovNextT"></div></div>
   <div class="ov" id="ovCount"></div>
