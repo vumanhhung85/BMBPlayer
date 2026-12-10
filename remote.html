@@ -763,7 +763,14 @@ if(LON){ document.body.classList.add('lon'); const l = document.createElement('l
       try{ sessionStorage.setItem('bmb_fs', '1'); }catch(e){}
       try{ const r = rq.call(de, { navigationUI: 'hide' }); if(r && r.catch) r.catch(() => {}); }catch(e){}
     };
-    addEventListener('click', go, true); addEventListener('touchend', go, true);
+    const arm = () => { addEventListener('click', go, true); addEventListener('touchend', go, true); };
+    arm();
+    /* 12/2026: Chrome Android hay tự thoát toàn màn hình khi bàn phím bật/tắt → thanh địa chỉ hiện lại khi kéo xuống. Thoát trong lúc đang gõ / vừa gõ (≤8s) thì lên đạn lại, lần chạm kế tiếp ngoài ô gõ bật lại. Khách tự vuốt thoát thì không ép. */
+    let typedAt = 0; const typing = () => { typedAt = Date.now(); };
+    document.addEventListener('focusin', typing, true); document.addEventListener('focusout', typing, true);
+    const fsx = () => { if(document.fullscreenElement || document.webkitFullscreenElement) return;
+      if(document.body && (document.body.classList.contains('kb') || Date.now() - typedAt < 8000)) arm(); };
+    document.addEventListener('fullscreenchange', fsx); document.addEventListener('webkitfullscreenchange', fsx);
   }catch(e){}
 })();
 const DV_KEY = 'bmb_tb_dv';                                  // quyền thiết bị do quầy cấp khi gán (để tự quét QR đổi phòng)
