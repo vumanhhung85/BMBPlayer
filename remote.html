@@ -755,7 +755,10 @@ if(LON){ document.body.classList.add('lon'); const l = document.createElement('l
     if(!rq || document.fullscreenEnabled === false || IS_TB_DEV || /BMBPlayerApp\//.test(navigator.userAgent)) return;
     if(!matchMedia('(pointer: coarse)').matches || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches) return;
     /* 12/2026: thử lại mỗi lần mở trang (trước đây 1 lần/phiên nên tab giữ lâu không bung nữa); khách tự thoát thì trong lần mở đó không ép lại */
-    const go = () => {
+    const go = e => {
+      /* 12/2026: chạm vào ô gõ (ô tìm bài) thì KHÔNG bật toàn màn hình lúc đó: Chrome đổi cửa sổ làm bàn phím vừa bật đã tắt (chớp). Chờ lần chạm khác ngoài ô gõ. */
+      try{ const t = e && e.target; if(t && t.closest && t.closest('input,textarea,select,[contenteditable]')) return; }catch(x){}
+      if(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
       removeEventListener('click', go, true); removeEventListener('touchend', go, true);
       try{ sessionStorage.setItem('bmb_fs', '1'); }catch(e){}
       try{ const r = rq.call(de, { navigationUI: 'hide' }); if(r && r.catch) r.catch(() => {}); }catch(e){}
@@ -1964,8 +1967,16 @@ stickTop();
   let full = 0;
   const hh = () => (window.visualViewport ? visualViewport.height : innerHeight);
   const kbOff = () => { document.body.classList.remove('kb'); const a = document.activeElement; if(isTxt(a)) a.blur(); };
-  const onSize = () => { const h = hh(); if(!document.body.classList.contains('kb')){ full = Math.max(full * .98, h); return; } if(full && h >= full * .85) kbOff(); };
+  /* Bàn phím vừa bật / vừa đổi toàn màn hình thì chiều cao nhảy lung tung vài trăm ms: không coi là "bàn phím đã hạ"; hạ thật phải giữ cao ổn định ≥350ms */
+  let hold = 0, kbT = 0;
+  const onSize = () => { const h = hh(); if(!document.body.classList.contains('kb')){ full = Math.max(full * .98, h); return; }
+    if(Date.now() < hold) return;
+    if(full && h >= full * .85){ clearTimeout(kbT); kbT = setTimeout(() => { if(Date.now() >= hold && document.body.classList.contains('kb') && hh() >= full * .85) kbOff(); }, 350); }
+    else clearTimeout(kbT); };
   full = hh();
+  document.addEventListener('focusin', e => { if(isTxt(e.target)) hold = Date.now() + 1200; }, true);
+  const fsc = () => { hold = Date.now() + 1200; if(!document.body.classList.contains('kb')) setTimeout(() => { if(!document.body.classList.contains('kb')) full = hh(); }, 700); };
+  document.addEventListener('fullscreenchange', fsc); document.addEventListener('webkitfullscreenchange', fsc);
   try{ visualViewport.addEventListener('resize', onSize); }catch(e){}
   addEventListener('resize', onSize);
   /* Hàng lọc tone / nút tone nằm ngay dưới ô tìm: không thả bàn phím lúc ĐẶT tay (trang dịch xuống làm trượt nút), chờ bấm xong mới thả */
