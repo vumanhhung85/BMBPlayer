@@ -1969,10 +1969,10 @@ stickTop();
   const kbOff = () => { document.body.classList.remove('kb'); const a = document.activeElement; if(isTxt(a)) a.blur(); };
   /* Bàn phím vừa bật / vừa đổi toàn màn hình thì chiều cao nhảy lung tung vài trăm ms: không coi là "bàn phím đã hạ"; hạ thật phải giữ cao ổn định ≥350ms */
   let hold = 0, kbT = 0;
+  const kbCheck = () => { if(document.body.classList.contains('kb') && Date.now() >= hold && full && hh() >= full * .85) kbOff(); };
   const onSize = () => { const h = hh(); if(!document.body.classList.contains('kb')){ full = Math.max(full * .98, h); return; }
-    if(Date.now() < hold) return;
-    if(full && h >= full * .85){ clearTimeout(kbT); kbT = setTimeout(() => { if(Date.now() >= hold && document.body.classList.contains('kb') && hh() >= full * .85) kbOff(); }, 350); }
-    else clearTimeout(kbT); };
+    clearTimeout(kbT);
+    if(full && h >= full * .85) kbT = setTimeout(kbCheck, Math.max(350, hold - Date.now() + 50)); };
   full = hh();
   document.addEventListener('focusin', e => { if(isTxt(e.target)) hold = Date.now() + 1200; }, true);
   const fsc = () => { hold = Date.now() + 1200; if(!document.body.classList.contains('kb')) setTimeout(() => { if(!document.body.classList.contains('kb')) full = hh(); }, 700); };
