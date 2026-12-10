@@ -756,12 +756,19 @@ if(LON){ document.body.classList.add('lon'); const l = document.createElement('l
     if(!matchMedia('(pointer: coarse)').matches || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches) return;
     /* 12/2026: thử lại mỗi lần mở trang (trước đây 1 lần/phiên nên tab giữ lâu không bung nữa); khách tự thoát thì trong lần mở đó không ép lại */
     const go = e => {
-      /* 12/2026: chạm vào ô gõ (ô tìm bài) thì KHÔNG bật toàn màn hình lúc đó: Chrome đổi cửa sổ làm bàn phím vừa bật đã tắt (chớp). Chờ lần chạm khác ngoài ô gõ. */
-      try{ const t = e && e.target; if(t && t.closest && t.closest('input,textarea,select,[contenteditable]')) return; }catch(x){}
-      if(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+      const a = document.activeElement;
+      if(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;          // đang gõ: chờ lần chạm sau
+      let t = null; try{ t = e && e.target && e.target.closest && e.target.closest('input,textarea'); }catch(x){}
       removeEventListener('click', go, true); removeEventListener('touchend', go, true);
-      try{ sessionStorage.setItem('bmb_fs', '1'); }catch(e){}
-      try{ const r = rq.call(de, { navigationUI: 'hide' }); if(r && r.catch) r.catch(() => {}); }catch(e){}
+      try{ sessionStorage.setItem('bmb_fs', '1'); }catch(x){}
+      /* 12/2026: chạm đầu tiên rơi vào ô gõ (khách mở trang là chạm ô tìm ngay): chặn ô nhận con trỏ ở cú chạm này, bật toàn màn hình trước,
+         cửa sổ đổi xong mới đưa con trỏ vào ô → bàn phím bật sau khi màn đã đứng yên, không bị chớp tắt. */
+      let done = false;
+      const focusIt = () => { if(done || !t) return; done = true; document.removeEventListener('fullscreenchange', later); document.removeEventListener('webkitfullscreenchange', later);
+        try{ t.focus({ preventScroll:true }); }catch(x){ try{ t.focus(); }catch(y){} } };
+      const later = () => setTimeout(focusIt, 250);
+      if(t){ if(e.cancelable) e.preventDefault(); document.addEventListener('fullscreenchange', later); document.addEventListener('webkitfullscreenchange', later); setTimeout(focusIt, 900); }
+      try{ const r = rq.call(de, { navigationUI: 'hide' }); if(r && r.catch) r.catch(() => focusIt()); }catch(x){ focusIt(); }
     };
     const arm = () => { addEventListener('click', go, true); addEventListener('touchend', go, true); };
     arm();
