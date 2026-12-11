@@ -746,38 +746,48 @@ const LON_LS = (() => { try{ return localStorage.getItem('bmb_lon'); }catch(e){ 
 const LON = params.get('lon') === '1' || (params.get('lon') !== '0' && (LON_APP || LON_LS === '1' || (LON_LS !== '0' && IS_TB_DEV && LON_BIG)));
 if(LON){ document.body.classList.add('lon'); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = './lon.css'; document.head.append(l); }
 /* Toàn màn hình cho khách quét QR (điện thoại Android, Chrome): chạm lần đầu thì ẩn thanh địa chỉ.
-   Trình duyệt chỉ cho bật khi có thao tác chạm của khách nên không tự bật được lúc vừa mở trang.
-   Thử 1 lần mỗi phiên: khách vuốt từ trên xuống để thoát thì không ép bật lại.
+   Trình duyệt chỉ cho bật khi có thao tác CHẠM của khách (cú vuốt cuộn danh sách không tính) nên không tự bật được lúc vừa mở trang.
+   11/12/2026: trước đây cú đầu tiên là vuốt cuộn thì lệnh bị Chrome từ chối mà vẫn bị coi là "đã thử" → cả lần mở trang không bao giờ toàn màn hình
+   (lâu lâu mới được khi cú đầu tiên là chạm). Nay: chỉ dùng cú chạm thật, bị từ chối thì chờ cú chạm sau; ra app khác / tắt màn hình rồi quay lại
+   (Chrome tự thoát toàn màn hình) thì cú chạm kế tiếp bật lại. Khách tự bấm Back thoát quá 3 lần thì thôi không bật lại.
    Bỏ qua: máy tính, app BMBPlayer / máy tính bảng của quán, app đã cài ra màn hình chính, iPhone (Safari không hỗ trợ). */
 (function(){
   try{
     const de = document.documentElement, rq = de.requestFullscreen || de.webkitRequestFullscreen;
     if(!rq || document.fullscreenEnabled === false || IS_TB_DEV || /BMBPlayerApp\//.test(navigator.userAgent)) return;
     if(!matchMedia('(pointer: coarse)').matches || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches) return;
-    /* 12/2026: thử lại mỗi lần mở trang (trước đây 1 lần/phiên nên tab giữ lâu không bung nữa); khách tự thoát thì trong lần mở đó không ép lại */
+    const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const isTxt = a => a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(range|checkbox|radio|button)$/.test(a.type || '');
+    let armed = false, typedAt = 0, hiddenAt = 0, manualExits = 0;
     const go = e => {
-      const a = document.activeElement;
-      if(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;          // đang gõ: chờ lần chạm sau
+      if(isFs()){ disarm(); return; }
+      if(isTxt(document.activeElement)) return;                                  // đang gõ: chờ lần chạm sau
+      try{ const ua = navigator.userActivation; if(ua && !ua.isActive) return; }catch(x){}   // cú vuốt cuộn: Chrome không cho → giữ lượt cho cú chạm thật
       let t = null; try{ t = e && e.target && e.target.closest && e.target.closest('input,textarea'); }catch(x){}
-      removeEventListener('click', go, true); removeEventListener('touchend', go, true);
-      try{ sessionStorage.setItem('bmb_fs', '1'); }catch(x){}
-      /* 12/2026: chạm đầu tiên rơi vào ô gõ (khách mở trang là chạm ô tìm ngay): chặn ô nhận con trỏ ở cú chạm này, bật toàn màn hình trước,
+      if(t && !isTxt(t)) t = null;
+      disarm();
+      /* Chạm đầu tiên rơi vào ô gõ (khách mở trang là chạm ô tìm ngay): chặn ô nhận con trỏ ở cú chạm này, bật toàn màn hình trước,
          cửa sổ đổi xong mới đưa con trỏ vào ô → bàn phím bật sau khi màn đã đứng yên, không bị chớp tắt. */
       let done = false;
       const focusIt = () => { if(done || !t) return; done = true; document.removeEventListener('fullscreenchange', later); document.removeEventListener('webkitfullscreenchange', later);
         try{ t.focus({ preventScroll:true }); }catch(x){ try{ t.focus(); }catch(y){} } };
       const later = () => setTimeout(focusIt, 250);
       if(t){ if(e.cancelable) e.preventDefault(); document.addEventListener('fullscreenchange', later); document.addEventListener('webkitfullscreenchange', later); setTimeout(focusIt, 900); }
-      try{ const r = rq.call(de, { navigationUI: 'hide' }); if(r && r.catch) r.catch(() => focusIt()); }catch(x){ focusIt(); }
+      const fail = () => { arm(); focusIt(); };                                  // bị từ chối: lên đạn lại cho cú chạm sau
+      try{ const r = rq.call(de, { navigationUI: 'hide' }); if(r && r.catch) r.catch(fail); }catch(x){ fail(); }
     };
-    const arm = () => { addEventListener('click', go, true); addEventListener('touchend', go, true); };
+    const arm = () => { if(armed) return; armed = true; addEventListener('click', go, true); addEventListener('touchend', go, true); };
+    const disarm = () => { armed = false; removeEventListener('click', go, true); removeEventListener('touchend', go, true); };
     arm();
-    /* 12/2026: Chrome Android hay tự thoát toàn màn hình khi bàn phím bật/tắt → thanh địa chỉ hiện lại khi kéo xuống. Thoát trong lúc đang gõ / vừa gõ (≤8s) thì lên đạn lại, lần chạm kế tiếp ngoài ô gõ bật lại. Khách tự vuốt thoát thì không ép. */
-    let typedAt = 0; const typing = () => { typedAt = Date.now(); };
+    /* Rời toàn màn hình: do bàn phím (đang/vừa gõ ≤8s) hoặc do ra app khác / tắt màn hình → lên đạn lại. Khách tự bấm Back thoát: cho bật lại tối đa 3 lần. */
+    const typing = () => { typedAt = Date.now(); };
     document.addEventListener('focusin', typing, true); document.addEventListener('focusout', typing, true);
-    const fsx = () => { if(document.fullscreenElement || document.webkitFullscreenElement) return;
-      if(document.body && (document.body.classList.contains('kb') || Date.now() - typedAt < 8000)) arm(); };
+    const fsx = () => { if(isFs()) return;
+      const auto = document.visibilityState !== 'visible' || Date.now() - hiddenAt < 2000 || (document.body && document.body.classList.contains('kb')) || Date.now() - typedAt < 8000;
+      if(auto || ++manualExits <= 3) arm(); };
     document.addEventListener('fullscreenchange', fsx); document.addEventListener('webkitfullscreenchange', fsx);
+    document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible') hiddenAt = Date.now(); else if(!isFs()) arm(); });
+    addEventListener('pageshow', () => { if(!isFs()) arm(); });
   }catch(e){}
 })();
 const DV_KEY = 'bmb_tb_dv';                                  // quyền thiết bị do quầy cấp khi gán (để tự quét QR đổi phòng)
