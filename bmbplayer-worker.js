@@ -2825,7 +2825,7 @@ async function adminKnCanhBaoThu(env, body) {
    Chạy bằng Cron Trigger mỗi 30 phút (wrangler.toml, "*/30 * * * *"). KHÔNG đụng TV/box: chỉ ĐỌC D1 (kn_sk ev='phat' đã có sẵn), không thêm gì vào đường ghi.
    Tỉ lệ lỗi = số bài báo lỗi trình phát (dg.err > 0) / số bài, trong cửa sổ gần đây (mặc định 120 phút) so với mức nền 7 ngày trước (kn_phat_ngay, không tính hôm nay).
    Chỉ báo khi đủ lượng bài (tránh báo nhầm lúc quán vắng). Không lặp: mỗi chi nhánh / toàn hệ thống có thời gian im lặng riêng (bảng loi_canhbao).
-   Giờ yên lặng 23:00–07:00 (giờ VN): không gửi, dồn vào 1 tin buổi sáng; riêng lỗi toàn hệ thống RẤT nặng (gấp 5 lần nền, ≥ 5 chi nhánh) vẫn gửi ngay.
+   Giờ yên lặng 23:00–07:00 (giờ VN): không gửi, dồn vào 1 tin buổi sáng; anh chốt 12/12: KHÔNG ngoại lệ, kể cả lỗi rất nặng.
    Cấu hình: kn_cfg khoá 'canhbao_loi' (JSON); tắt hẳn: biến TG_LOIPHAT = "0". Tin ghi TÊN chi nhánh. Lỗi Telegram/D1 không ảnh hưởng gì khác. */
 const LOI_MAC_DINH = {
   bat: 1, cuaSo: 120, nenNgay: 7, nenToiThieu: 200, sanNen: 0.02,
@@ -2912,7 +2912,7 @@ async function canhBaoLoi(env, opt = {}) {
   if (!q.he) for (const id of q.cn) if (imOk('cn:' + id, cfg.cn.im)) gui.push(['cn:' + id, loiTinCn(d.cn[id], ten, id, gio), false]);
   // Đêm: dồn lại (trừ nặng); sáng: gửi 1 tin dồn nếu còn
   const cho = [], truc = [];
-  for (const g of gui) (yen && !g[2] ? cho : truc).push(g);
+  for (const g of gui) (yen ? cho : truc).push(g);
   let tin = truc.map(g => g[1]);
   if (!yen) {
     const dan = (dong || []).filter(r => r.khoa === 'cho' && r.cho);
