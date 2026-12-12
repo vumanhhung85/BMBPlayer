@@ -3698,12 +3698,26 @@ function knNkLoc(){
     + '<select id="knfRole"><option value="">Mọi thiết bị</option><option value="tv">TV</option><option value="tablet">Máy tính bảng</option><option value="remote">Điện thoại khách</option><option value="quay">Quầy</option></select>'
     + '<select id="knfEv"><option value="">Mọi sự kiện</option><option value="rot">Chỉ RỚT</option><option value="noi">Nối vào</option><option value="tai">Nối lại (máy tự báo)</option><option value="kd">⏻ TV khởi động (vì sao mở lại)</option><option value="phat">🎵 Phát nhạc trên TV (giật/đứng hình)</option><option value="lag">🛠 Quầy báo lỗi</option><option value="lenh">📨 Lệnh khách (trễ / mất)</option><option value="jsloi">🐞 Lỗi trang</option><option value="cat">Server cắt</option><option value="tuchoi">Bị từ chối</option><option value="hg">⏱ Nhắc giờ (khách đổi)</option><option value="mo">Mở phòng</option><option value="dong">Đóng phòng</option></select>'
     + '<input id="knfIp" placeholder="Lọc IP" style="width:150px" value="'+esc(L.ip)+'">'
-    + (L.phong ? '<span class="knchip">Phòng '+esc(L.phongTen)+'<button data-bo="phong" title="Bỏ lọc">✕</button></span>' : '')
+    + knPhongSel(L)
     + (L.quanh ? '<span class="knchip">±2 phút quanh '+knTg(L.quanh)+'<button data-bo="quanh" title="Bỏ lọc">✕</button></span>' : '')
     + '<span style="flex:1"></span><button class="btn btn-ghost btn-sm" id="knCsv">⬇ CSV</button></div>';
   return h;
 }
+/* 12/2026: ô chọn phòng của chi nhánh đang xem (thay chip "Phòng ✕") */
+function knPhongSel(L){
+  if(!KN.cn) return '<select id="knfPh" disabled title="Chọn một chi nhánh ở ô phía trên để lọc theo phòng"><option>Chọn chi nhánh để lọc phòng</option></select>';
+  var ds = (KN.dsPh || {})[KN.cn] || [], co = false;
+  var o = '<option value="">Tất cả phòng</option>' + ds.map(function(x){ if(x.id===L.phong) co = true; return '<option value="'+esc(x.id)+'"'+(x.id===L.phong?' selected':'')+'>'+esc(x.ten)+'</option>'; }).join('');
+  if(L.phong && !co) o += '<option value="'+esc(L.phong)+'" selected>'+esc(L.phongTen||'Phòng đang lọc')+'</option>';
+  return '<select id="knfPh" title="Lọc theo phòng">'+o+'</select>';
+}
+function knPhongNap(cb){
+  if(!KN.cn || (KN.dsPh && KN.dsPh[KN.cn])) return cb();
+  var cn = KN.cn;
+  knGoi('admin.knMay').then(function(r){ (KN.dsPh = KN.dsPh || {})[cn] = (r.ds || []).map(function(x){ return { id: x.id, ten: x.ten }; }); cb(); }).catch(function(){ cb(); });
+}
 function knNk(them){
+  if(!them && KN.cn && !(KN.dsPh && KN.dsPh[KN.cn])) return knPhongNap(function(){ knNk(them); });
   var L = KN.loc, ex = { phong: L.phong, role: L.role, ev: L.ev, ip: L.ip, quanh: L.quanh };
   if(them && KN.nk.length) ex.truoc = KN.nk[KN.nk.length-1].t;
   knGoi('admin.knNhatKy', ex).then(function(r){
@@ -4157,6 +4171,7 @@ $('knBody').addEventListener('change', function(ev){
     knGoi('admin.knCl', { id: se.getAttribute('data-cl-id'), cl: +se.value }).then(function(x){ se.disabled = false; toast(x.so ? 'Đã đặt chất lượng cho TV phòng này.' : 'Chưa gửi được tới phòng, thử lại.'); }).catch(function(e){ se.disabled = false; toast(e.message||'Không đặt được.'); }); return; }
   if(id==='knfRole'){ KN.loc.role = ev.target.value; KN.nk = []; knNk(); }
   else if(id==='knfEv'){ KN.loc.ev = ev.target.value; KN.nk = []; knNk(); }
+  else if(id==='knfPh'){ var ph = ev.target.options[ev.target.selectedIndex]; KN.loc.phong = ev.target.value; KN.loc.phongTen = ev.target.value ? ph.text : ''; KN.nk = []; knNk(); }
   else if(id==='knfIp'){ KN.loc.ip = ev.target.value.trim(); KN.nk = []; knNk(); }
 });
 
