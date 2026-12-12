@@ -442,6 +442,8 @@ async function handleApi(request, env, ctx) {
         case 'admin.decoSet':            res = await adminDecoSet(env, body); break;
         case 'admin.scoreGet':           res = await adminScoreGet(env, body); break;
         case 'admin.scoreSet':           res = await adminScoreSet(env, body); break;
+        case 'tim.hut':                  res = await timHutGhi(env, body); break;              // khách / máy tính bảng: một lượt tìm hụt (không ghi danh tính)
+        case 'admin.timHut':             res = await adminTimHut(env, body); break;
         case 'nghe.list':                res = await ngheKhachList(env, body); break;          // khách / máy tính bảng (mã kênh phòng: body.r, body.role)
         case 'admin.ngheGet':            res = await adminNgheGet(env, body); break;
         case 'admin.ngheSet':            res = await adminNgheSet(env, body); break;
@@ -2255,6 +2257,10 @@ async function knBang(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS bai_chon (ngay TEXT NOT NULL, cn TEXT NOT NULL DEFAULT '', id TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, ten TEXT,
       PRIMARY KEY (ngay, cn, id))`),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS bai_chon_id ON bai_chon (id)'),
+    /* 12/2026: lượt tìm hụt — khách gõ mà ra 0–2 bài hoặc tìm xong không chọn bài nào. KHÔNG có danh tính khách (không IP, không mã máy): chỉ chi nhánh, phòng, chữ gõ, số kết quả, có chọn bài không. Giữ 90 ngày. */
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS tim_hut (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, cn TEXT NOT NULL DEFAULT '', phong_id TEXT NOT NULL DEFAULT '', phong TEXT NOT NULL DEFAULT '',
+      q TEXT NOT NULL, qn TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL DEFAULT 0, chon INTEGER NOT NULL DEFAULT 0)`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS tim_hut_t ON tim_hut (t)'),
     /* 12/2026: chất lượng phát theo ngày × TV (cộng dồn từ tin 'pq'), giữ 180 ngày như kn_ngay → xem TV nào xấu dần mà không phụ thuộc 30 ngày chi tiết.
        n = số bài (cả bài êm chỉ đếm), bao = số bài có báo riêng, xau = bài có vấn đề, bn/bms = đứng hình, st/stn = tổng / số lần đo thời gian mở bài,
        err = lỗi trình phát, fb = phải đổi nguồn, mu = ms tắt tiếng, lk = ms trình duyệt chặn tiếng / chờ chạm, q7/q10/qt = bài 720p / 1080p+ / dưới 720p */
@@ -2353,7 +2359,8 @@ async function knDon(env) {
     env.DB.prepare('DELETE FROM kn_ngay WHERE ngay < ?').bind(ngTH),
     env.DB.prepare('DELETE FROM kn_ip_ngay WHERE ngay < ?').bind(ngTH),
     env.DB.prepare('DELETE FROM kn_phat_ngay WHERE ngay < ?').bind(ngTH),
-    env.DB.prepare('DELETE FROM kn_ip WHERE cuoi < ?').bind(now - KN_GIU_TH * 86400000)
+    env.DB.prepare('DELETE FROM kn_ip WHERE cuoi < ?').bind(now - KN_GIU_TH * 86400000),
+    env.DB.prepare('DELETE FROM tim_hut WHERE id IN (SELECT id FROM tim_hut WHERE t < ? LIMIT 20000)').bind(now - 90 * 86400000)
   ]);
 }
 /* ---------- API tab Kết nối (chỉ admin; cn = '' là xem tất cả chi nhánh) ---------- */
@@ -2674,6 +2681,45 @@ async function adminBaiChon(env, body) {
   const rows = (ds.results || []).map(r => ({ id: r.id, ten: r.ten || '', n: +r.n || 0, soCn: +r.soCn || 0, dau: r.dau, cuoi: r.cuoi }));
   const phu = rows.reduce((a, r) => a + r.n, 0);
   return ok({ ds: rows, luot: +tong.luot || 0, bai: +tong.bai || 0, phu, tuNgay: (dau && dau.dau) || '', ky, top });
+}
+/* ---------- Lượt tìm hụt (12/2026) ----------
+   Máy khách (điện thoại QR / máy tính bảng) gửi 1 dòng khi khách tìm mà kho ra 0–2 bài, hoặc tìm xong không chọn bài nào.
+   Chỉ ghi: chi nhánh + phòng (suy ra từ mã kênh phòng), chữ gõ, số bài ra, có chọn bài hay không. KHÔNG ghi IP, mã máy hay bất cứ gì về khách. Giữ 90 ngày. Lỗi ở đây không bao giờ ảnh hưởng việc phát nhạc. */
+const timChuan = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+async function timHutGhi(env, body) {
+  const [kk, loi] = await kenhKhach(env, body);
+  if (loi) return loi;
+  const q = s(body.q, 80).trim();
+  if (q.length < 3 || /\d{7,}/.test(q)) return ok({});                       // quá ngắn, hoặc trông như số điện thoại → bỏ
+  const rl = await rlTang(env, 'timhut|' + kk.id, 60000);
+  if (rl.dem > 30) return ok({});                                              // 1 phòng tối đa 30 dòng / phút
+  await knBang(env);
+  const p = await env.DB.prepare('SELECT ten_phong FROM order_phong WHERE id = ?').bind(kk.id).first();
+  const n = Math.max(0, Math.min(999, Math.round(+body.n) || 0));
+  await env.DB.prepare('INSERT INTO tim_hut (t, cn, phong_id, phong, q, qn, n, chon) VALUES (?,?,?,?,?,?,?,?)')
+    .bind(Date.now(), String(kk.branch || '').slice(0, 40), kk.id, (p && p.ten_phong) || '', q, timChuan(q), n, body.chon ? 1 : 0).run();
+  return ok({});
+}
+async function adminTimHut(env, body) {
+  const [q, loi] = await knPhien(env, body);
+  if (loi) return loi;
+  const [w, b] = knCn(q, 'cn'), ten = await knTenCn(env);
+  if (body.raw) {                                                               // dữ liệu thô để tải CSV (hiện TÊN chi nhánh)
+    const { results } = await env.DB.prepare(`SELECT t, cn, phong, q, n, chon FROM tim_hut WHERE t >= ?${w} ORDER BY t DESC LIMIT 5000`).bind(q.tu, ...b).all();
+    return ok({ ds: (results || []).map(r => ({ t: r.t, cn: ten[r.cn] || r.cn || '', phong: r.phong, q: r.q, n: r.n, chon: r.chon })) });
+  }
+  const [tong, ds, theoCn] = await Promise.all([
+    env.DB.prepare(`SELECT COUNT(*) AS lan, SUM(CASE WHEN n <= 2 THEN 1 ELSE 0 END) AS hut, SUM(CASE WHEN n > 2 AND chon = 0 THEN 1 ELSE 0 END) AS khongChon FROM tim_hut WHERE t >= ?${w}`).bind(q.tu, ...b).first(),
+    env.DB.prepare(`SELECT qn, MAX(q) AS q, COUNT(*) AS lan, COUNT(DISTINCT phong_id) AS soPhong, MIN(n) AS nMin, MAX(n) AS nMax, SUM(chon) AS chon, MAX(t) AS cuoi, GROUP_CONCAT(DISTINCT cn) AS cn
+      FROM tim_hut WHERE t >= ?${w} AND (n <= 2 OR chon = 0) GROUP BY qn ORDER BY COUNT(*) DESC, MAX(t) DESC LIMIT 300`).bind(q.tu, ...b).all(),
+    env.DB.prepare(`SELECT cn, COUNT(*) AS lan, SUM(CASE WHEN n <= 2 THEN 1 ELSE 0 END) AS hut FROM tim_hut WHERE t >= ?${w} GROUP BY cn ORDER BY COUNT(*) DESC`).bind(q.tu, ...b).all()
+  ]);
+  return ok({
+    lan: +tong.lan || 0, hut: +tong.hut || 0, khongChon: +tong.khongChon || 0,
+    ds: (ds.results || []).map(r => ({ q: r.q, lan: r.lan, soPhong: r.soPhong, nMin: r.nMin, nMax: r.nMax, chon: r.chon, cuoi: r.cuoi,
+      cn: String(r.cn || '').split(',').filter(Boolean).map(c => ten[c] || c) })),
+    theoCn: (theoCn.results || []).map(r => ({ cn: ten[r.cn] || r.cn || '—', lan: r.lan, hut: r.hut }))
+  });
 }
 async function adminKnMay(env, body) {
   const [q, loi] = await knPhien(env, body);

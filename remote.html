@@ -967,7 +967,7 @@ function addBtn(it, fresh){
   let last = 0;
   const add = prio => {
     const now = Date.now(); if(now - last < 700) return; last = now;          // chạm đúp vô tình: không thêm hai lần
-    const cid = addToQueue(it, fresh, prio); reportPick(it.id); expectOnTv(it, cid);
+    const cid = addToQueue(it, fresh, prio); reportPick(it.id); thPicked(); expectOnTv(it, cid);
     try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){}
     b.textContent = '✓ Đã thêm'; b.classList.add('done'); v.classList.add('done');
     setTimeout(() => { b.textContent = '＋ Chọn'; b.classList.remove('done'); v.classList.remove('done'); }, 2000);
@@ -1196,6 +1196,32 @@ const EN_IDS = new Set();             // bài đang hiện thuộc kho Anh → c
 function reportPick(id){ if(hasKho()) kapi('/api/kho/pick', { id }, EN_IDS.has(id)).catch(() => {}); }
 // Mỗi lần bấm Tìm (không phải từng phím gõ): kho ghi lại để đo tỉ lệ tìm hụt và tự đi tìm bài còn thiếu (câu tiếng Anh → kho Anh)
 function logQuery(q, n){ if(hasKho() && q.length >= 3 && !parseYT(q).vid && !parseYT(q).list) kapi('/api/kho/qlog', { q, n }, useEnFor(q)).catch(() => {}); }
+/* Ghi lượt tìm hụt (12/2026): khách gõ mà kho ra 0–2 bài, hoặc tìm xong không chọn bài nào → gửi MỘT dòng (chữ gõ, số bài ra, có chọn không) lên Worker bmbplayer;
+   Worker tự biết chi nhánh/phòng từ mã phòng. Không gửi mã máy, không gửi gì về khách. Chỉ khách / máy tính bảng trong phòng (có mã phòng); nhân viên thử ở máy khác thì bỏ qua.
+   Gửi 1 lần khi: gõ sang câu khác hẳn, khách im 60 giây, hoặc rời trang. Rất nhẹ: không đo gì thêm, chỉ 1 request nhỏ lúc khách đã ngừng thao tác. */
+const TH = { cur:null, timer:null, idle:null };
+function thSettle(retry){
+  clearTimeout(TH.timer);
+  if(!bc || !bc.token || ngMode()) return;
+  const raw = $('q').value.trim(), p = parseYT(raw);
+  if(raw.length < 3 || p.vid || p.list) return;
+  if(lastKho.q !== raw){ if(!retry) TH.timer = setTimeout(() => thSettle(true), 1500); return; }      // kết quả chưa về → chờ thêm một nhịp
+  const c = TH.cur;
+  if(c && c.q === raw){ c.n = lastKho.n; clearTimeout(TH.idle); TH.idle = setTimeout(thFlush, 60000); return; }
+  if(c){ const cont = raw.indexOf(c.q) === 0 || c.q.indexOf(raw) === 0; if(!(cont && !c.picked)) thFlush(); }   // gõ nối tiếp câu cũ mà chưa chọn gì = vẫn là một lượt tìm
+  TH.cur = { q:raw, n:lastKho.n, picked:false };
+  clearTimeout(TH.idle); TH.idle = setTimeout(thFlush, 60000);
+}
+function thFlush(){
+  clearTimeout(TH.idle); const c = TH.cur; TH.cur = null;
+  if(!c || !bc || !bc.token) return;
+  if(!(c.n <= 2 || !c.picked)) return;
+  try{ fetch(phongApi() + '/api', { method:'POST', keepalive:true, headers:{ 'content-type':'application/json' },
+    body: JSON.stringify({ action:'tim.hut', r:bc.token, role:bc.tablet ? 'tablet' : 'remote', q:c.q.slice(0, 80), n:c.n, chon:c.picked ? 1 : 0 }) }).catch(() => {}); }catch(e){}
+}
+function thPicked(){ if(TH.cur) TH.cur.picked = true; }
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') thFlush(); });
+addEventListener('pagehide', thFlush);
 /* Nhận bài K-pop trong kho quốc tế theo tên nhóm/ca sĩ trong tiêu đề (chỉ để gắn nhãn, không ảnh hưởng tìm kiếm) */
 const KPOP_RE = new RegExp('\\b(?:' + ['bts','jung kook','jungkook','jimin','blackpink','jennie','jisoo','g dragon','bigbang','2ne1','girls generation','snsd','wonder girls','t ara','exo','twice','red velvet','iu','newjeans','ive','aespa','le sserafim','g i dle','illit','fifty fifty','ikon','brave girls','stray kids','seventeen','huntr x','saja boys','kpop demon hunters','gummy','psy','super junior','shinee','itzy','nct','txt','enhypen','ateez','got7','monsta x','mamamoo','apink','stayc','kep1er','zerobaseone','nmixx','babymonster'].join('|') + ')\\b');
 const TONE = { nam:'Tone Nam', nu:'Tone Nữ', 'song-ca':'Song ca', 'thieu-nam':'Thiếu giọng nam', 'thieu-nu':'Thiếu giọng nữ' };
@@ -1274,6 +1300,15 @@ function chipWatch(box){
   if(!chipIO) chipIO = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ chipIO.unobserve(e.target); if(e.target.__go) e.target.__go(); } }), { rootMargin:'400px 0px' });
   chipIO.observe(box);
 }
+/* Bản khớp nhất với câu khách gõ (chữ trong tên/kênh, tone/remix/beat đã gõ): có thì hiện ra ngoài thay vì nằm trong "N bản khác". Bằng điểm thì giữ nguyên bản cũ. */
+function matchScore(v, raw){
+  const q = asc(raw); if(!q) return 0;
+  const toks = q.split(' ').filter(w => w && !QN.has(w)), words = (asc(v.title || '') + ' ' + asc(v.channel || '')).split(' '); let sc = 0;
+  toks.forEach(t => { if(words.some(w => w === t || (t.length >= 3 && w.startsWith(t)))) sc += 2; else if(t.length >= 4 && words.some(w => editLe(skel(w), skel(t), t.length >= 7 ? 2 : 1) <= (t.length >= 7 ? 2 : 1))) sc += 1; });
+  const qt = tonesOf({ title:raw }), vt = tonesOf(v);
+  qt.forEach(k => { if(vt.indexOf(k) >= 0) sc += 3; });
+  return sc;
+}
 function pickVersion(v, en){ if(en) EN_IDS.add(v.id); addBtn(kItem(v), true).firstChild.click(); }
 function addChips(wrap, row, it, opts){
   const box = el('div', 'tchips'), vopt = Object.assign({}, opts, { tone:null });
@@ -1291,6 +1326,14 @@ async function loadChips(wrap, box, it, opts, manual){
   try{ list = await versionsOf(opts.key, null, opts.en); }
   catch(e){ box.__busy = false; box.replaceChildren(btn('▾ ' + (opts.versions - 1) + ' bản khác', 'tc tc-more', () => openVers(it, opts))); box.__done = true; if(manual) openVers(it, opts); return; }
   box.__done = true;
+  const qraw = $('q').value.trim();
+  if(!opts.noSwap && qraw && list.length > 1){                      // khách đang tìm: bản khớp nhất hiện ra ngoài
+    let bv = null, bs = matchScore(it, qraw);
+    list.forEach(v => { const s = matchScore(v, qraw); if(s > bs){ bs = s; bv = v; } });
+    if(bv && bv.id !== it.id && wrap.parentNode){
+      const nw = khoRow(bv, Object.assign({}, opts, { noSwap:true, tone:null })); wrap.replaceWith(nw); return;
+    }
+  }
   const qs = qualitySplit(list), items = qs.good, used = new Set();
   box.replaceChildren();
   TCH.forEach(c => {
@@ -1456,7 +1499,8 @@ async function showGroups(box, groups0, seq, suffix){
   const gather = async () => {
     const lists = await Promise.all(groups.map(listOf)), seen = new Set(), rows = [];
     lists.forEach(l => l.forEach(v => { if(v && !seen.has(v.id)){ seen.add(v.id); rows.push(v); } }));
-    return rows.sort((a, b) => (b.views || 0) - (a.views || 0));
+    const raw = $('q').value.trim(), sc = new Map(rows.map(v => [v.id, matchScore(v, raw)]));
+    return rows.sort((a, b) => sc.get(b.id) - sc.get(a.id) || (b.views || 0) - (a.views || 0));          // khớp câu gõ nhất lên đầu, bằng nhau thì nhiều lượt xem trước
   };
   if(tfSel !== 'all'){                       // hàng lọc: trải phẳng MỌI bản đúng tone đã chọn
     const c = TCH.filter(x => x.k === tfSel)[0];
@@ -1466,7 +1510,7 @@ async function showGroups(box, groups0, seq, suffix){
     if(seq !== khoSeq) return;
     const qs = qualitySplit(all.filter(v => tonesOf(v).indexOf(tfSel) >= 0)), rows = qs.good.slice(0, FLAT_CAP);
     if(!rows.length){ box.replaceChildren(head('0 bản ' + c.f), bar(), el('div', 'msg', 'Trong ' + n + ' bài này chưa có bản nào ghi rõ ' + c.f + '. Bấm “Tất cả” để xem các bản khác.')); return; }
-    box.replaceChildren(head(rows.length + ' bản ' + c.f + ' · nhiều lượt xem xếp trước'), bar());
+    box.replaceChildren(head(rows.length + ' bản ' + c.f + ' · khớp nhất và nhiều lượt xem xếp trước'), bar());
     flatList(box, rows, seq, qs.low.slice(0, 60));
     return;
   }
@@ -1476,7 +1520,7 @@ async function showGroups(box, groups0, seq, suffix){
   try{ all = await gather(); }catch(e){ if(seq === khoSeq) grouped(); return; }
   if(seq !== khoSeq) return;
   const qs = qualitySplit(all), rows = qs.good.slice(0, FLAT_CAP);
-  box.replaceChildren(head(rows.length + ' bản phối · nhiều lượt xem xếp trước'), bar());
+  box.replaceChildren(head(rows.length + ' bản phối · khớp nhất và nhiều lượt xem xếp trước'), bar());
   flatList(box, rows, seq, qs.low.slice(0, 60));
 }
 function khoHead(title, act){ const head = el('div', 'secHead'); head.append(el('b', null, title)); if(act){ const a = el('span', 'secAct'); a.append(act); head.append(a); } return head; }
@@ -1747,12 +1791,72 @@ function localHits(ix, raw, lim){
     if(tier) hits.push([tier, g]);
   }
   hits.sort((a, b) => b[0] - a[0] || b[1].hot - a[1].hot || b[1].picks - a[1].picks || b[1].views - a[1].views);
+  if(hits.length < 5 && q.length >= 3){          // khớp đúng còn ít → thêm bài gần giống (sai dấu, sai chính tả nhẹ, thiếu/thừa chữ), xếp SAU các bài khớp đúng
+    const have = new Set(hits.map(h => h[1])), fz = fuzzyHits(ix, toks).filter(h => !have.has(h[1]));
+    fz.sort((a, b) => b[0] - a[0] || b[1].hot - a[1].hot || b[1].picks - a[1].picks || b[1].views - a[1].views);
+    return hits.concat(fz).slice(0, lim);
+  }
   return hits.slice(0, lim);
+}
+/* Tìm gần đúng: so theo "khung phát âm" (tr=ch, gi=d, x=s, y=i, ph=f) và cho sai 1 chữ (từ 4–6 chữ cái) / 2 chữ (từ ≥ 7), kể cả thiếu hoặc thừa 1 chữ, đảo 2 chữ.
+   Không dấu / sai dấu thì asc() đã bỏ dấu hết nên không còn là lỗi. Chỉ chạy khi khớp đúng < 5 bài; dùng bảng từ dựng 1 lần cho mỗi danh mục. */
+const skel = w => w.replace(/tr/g, 'ch').replace(/gi/g, 'd').replace(/x/g, 's').replace(/y/g, 'i').replace(/ph/g, 'f');
+function editLe(a, b, k){        // khoảng cách sửa (có đảo 2 chữ liền nhau), > k thì trả k + 1
+  const la = a.length, lb = b.length; if(Math.abs(la - lb) > k) return k + 1;
+  let p2 = null, p1 = new Array(lb + 1), cur = new Array(lb + 1);
+  for(let j = 0; j <= lb; j++) p1[j] = j;
+  for(let i = 1; i <= la; i++){
+    cur[0] = i; let best = i;
+    for(let j = 1; j <= lb; j++){
+      let v = Math.min(p1[j] + 1, cur[j - 1] + 1, p1[j - 1] + (a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1));
+      if(i > 1 && j > 1 && a.charCodeAt(i - 1) === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === b.charCodeAt(j - 1)) v = Math.min(v, p2[j - 2] + 1);
+      cur[j] = v; if(v < best) best = v;
+    }
+    if(best > k) return k + 1;
+    p2 = p1; p1 = cur; cur = new Array(lb + 1);
+  }
+  return p1[lb];
+}
+function vocabOf(ix){
+  if(ix.vocab) return ix.vocab;
+  const m = new Map();
+  ix.list.forEach((g, i) => { g.hay.trim().split(' ').forEach(w => { if(w.length < 2) return; let e = m.get(w); if(!e){ e = { sk:skel(w), rows:[] }; m.set(w, e); } if(e.rows[e.rows.length - 1] !== i) e.rows.push(i); }); });
+  return (ix.vocab = m);
+}
+const TONE_W = new Set(['nam', 'nu', 'remix', 'lofi', 'duet', 'male', 'female']);
+function fuzzyHits(ix, toks){
+  const vocab = vocabOf(ix), L = ix.list; let tk = toks.filter(t => t.length >= 2);
+  const rest = tk.filter(t => !TONE_W.has(t)); if(rest.length) tk = rest;           // "lap dong nu": chữ nu/nam/remix là loại bản, không phải chữ trong tên bài kho → không bắt buộc
+  if(!tk.length) return [];
+  let acc = null;                                  // Map: chỉ số dòng → tổng số chữ sai
+  for(const t of tk){
+    const sk = skel(t), k = t.length >= 7 ? 2 : t.length >= 4 || (t.length === 3 && tk.length >= 2) ? 1 : 0, cur = new Map();
+    vocab.forEach((e, w) => {
+      let d = 99;
+      if(w === t) d = 0;
+      else if(t.length >= 3 && w.length > t.length && w.startsWith(t)) d = 0;           // đang gõ dở
+      else if(k){
+        d = editLe(e.sk, sk, k);
+        if(d > k && t.length >= 4 && w.length > t.length){ const d2 = editLe(skel(w.slice(0, t.length)), sk, k); if(d2 <= k) d = d2; }   // gõ dở và có sai chữ
+      }
+      if(d > k) return;
+      for(const i of e.rows){ const o = cur.get(i); if(o === undefined || d < o) cur.set(i, d); }
+    });
+    if(acc){ const nx = new Map(); cur.forEach((d, i) => { const o = acc.get(i); if(o !== undefined) nx.set(i, o + d); }); acc = nx; } else acc = cur;
+    if(!acc.size) break;
+  }
+  const out = [];
+  if(acc && acc.size) acc.forEach((d, i) => out.push([0.5 - Math.min(d, 4) * 0.1, L[i]]));
+  if(!out.length && tk.length === 1 && tk[0].length >= 5){                        // gõ dính liền không cách: "lapdong" → Lập Đông
+    const t = tk[0]; L.forEach(g => { if(g.key.replace(/ /g, '').includes(t)) out.push([0.3, g]); });
+  }
+  return out;
 }
 const QN = new Set(['karaoke', 'beat', 'tone', 'ton', 'nhac', 'song', 'bai', 'hat', 'lyric', 'lyrics', 'hd', 'mv']);
 
 /* ---------- Ô nhập thông minh: link bài → thêm; link playlist → nạp; còn lại → tìm ---------- */
 function go(){
+  clearTimeout(TH.timer); TH.timer = setTimeout(thSettle, 1800);          // bấm Tìm: chờ kết quả rồi ghi nhận
   if(ngMode()){ renderKho(); return; }                              // Nghe nhạc: ô tìm chỉ lọc trong danh sách admin duyệt, không gọi YouTube
   const p = parseYT($('q').value);
   if(p.vid) return addByLink(p.vid);
@@ -1761,7 +1865,7 @@ function go(){
 }
 $('goBtn').onclick = go;
 $('q').addEventListener('keydown', e => { if(e.key === 'Enter') go(); });
-$('q').addEventListener('input', () => { updateDetect(); khoSoon(); });
+$('q').addEventListener('input', () => { updateDetect(); khoSoon(); clearTimeout(TH.timer); TH.timer = setTimeout(thSettle, 2200); });
 
 /* ---------- Tabs ---------- */
 let curTab = 'search';

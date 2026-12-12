@@ -759,7 +759,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       <button class="btn btn-ghost btn-sm" id="knTai">↻ Tải lại</button>
       <button class="btn btn-ghost btn-sm" id="knChep" title="Chép tóm tắt để gửi kỹ thuật">📋 Chép báo cáo</button>
     </div>
-    <div class="knsub" id="knSub"><button data-s="tq" class="on">📊 Tổng quan</button><button data-s="may">📺 Thiết bị từng phòng</button><button data-s="nas">📀 NAS quán</button><button data-s="nk">🧾 Nhật ký</button><button data-s="ip">🌐 IP &amp; nhà mạng</button><button data-s="xh">📈 Xu hướng tuần</button><button data-s="cb">🔔 Cảnh báo Telegram</button><button data-s="bh">🎤 Bài hát</button></div>
+    <div class="knsub" id="knSub"><button data-s="tq" class="on">📊 Tổng quan</button><button data-s="may">📺 Thiết bị từng phòng</button><button data-s="nas">📀 NAS quán</button><button data-s="nk">🧾 Nhật ký</button><button data-s="ip">🌐 IP &amp; nhà mạng</button><button data-s="xh">📈 Xu hướng tuần</button><button data-s="cb">🔔 Cảnh báo Telegram</button><button data-s="bh">🎤 Bài hát</button><button data-s="th">🔍 Tìm hụt</button></div>
     <div id="knBody"><div class="mut">Đang tải…</div></div>
     <div class="hint" style="margin-top:14px">Lưu trữ: <b>chi tiết từng sự kiện</b> của TV / máy tính bảng / mở-đóng phòng giữ <b>30 ngày</b>, của điện thoại khách giữ <b>7 ngày</b> (theo dõi nhanh); <b>số liệu tổng hợp theo ngày</b> và <b>danh sách IP</b> giữ <b>180 ngày</b> (theo dõi lâu). “Rớt” = máy tự mất kết nối hoặc im lặng quá lâu bị hệ thống ngắt (số đếm ở Tổng quan tính cả ba loại). Trong <b>Nhật ký</b>, TV rớt được tô màu theo loại: <b style="background:#FFF6D6;color:#8a6d00;border-radius:6px;padding:1px 6px">vàng nhạt = chớp mạng</b> (nối lại dưới 5 giây), <b style="color:#6b6480">xám = TV tắt / khởi động lại</b> (thường cúp điện lúc không có khách), <b style="color:var(--bad)">đỏ = mất mạng từ 5 giây</b>, <b style="color:#B7791F">cam = TV/app khởi động lại ngoài ý muốn</b>. Mỗi lần trang TV mở lại, TV tự ghi một dòng <b>⏻ TV khởi động</b> nói rõ vì sao (TV vừa bật nguồn, app văng, Android tắt vì thiếu RAM, trang tải lại có chủ đích…); TV chạy app 3.2 trở lên mới có số đo của máy. Một ngày tính từ 06:00 sáng. <b>Đếm lượt chọn bài</b> (tab Bài hay chọn) giữ vĩnh viễn.</div>
   </div>
@@ -3518,6 +3518,7 @@ function knVe(){
   else if(KN.sub==='xh') knXh();
   else if(KN.sub==='cb') knCb();
   else if(KN.sub==='bh') knBh();
+  else if(KN.sub==='th') knTh();
 }
 /* ---------- Tổng quan ---------- */
 function knTq(){
@@ -3892,6 +3893,36 @@ function knBhCsv(btn){
     toast('Đã tải '+ds.length+' bản video.');
   }).catch(function(e){ btn.disabled = false; toast(e.message || 'Không tải được.'); });
 }
+/* ---------- Tìm hụt: khách gõ mà kho ra 0–2 bài, hoặc tìm xong không chọn bài nào (không ghi danh tính khách) ---------- */
+function knTh(){
+  knGoi('admin.timHut').then(function(r){
+    var ds = r.ds || [];
+    var h = '<div class="knf"><span style="flex:1"></span><button class="btn btn-ghost btn-sm" id="knThCsv">⬇ Tải danh sách (CSV)</button></div>'
+      + '<div class="stats"><div class="stat"><div class="k">Lượt tìm đã ghi</div><div class="v">'+knSo(r.lan)+'</div></div>'
+      + '<div class="stat r"><div class="k">Ra 0–2 bài (hụt)</div><div class="v">'+knSo(r.hut)+'</div></div>'
+      + '<div class="stat y"><div class="k">Ra nhiều bài nhưng không chọn</div><div class="v">'+knSo(r.khongChon)+'</div></div></div>'
+      + '<div class="hint">Mỗi dòng là một câu khách gõ ở điện thoại / máy tính bảng. <b>Ra ít</b> = kho trả về từ 0 đến 2 bài (có thể khách gõ sai, hoặc kho thật sự thiếu bài). <b>Không chọn</b> = khách tìm xong rồi không chọn bài nào. Chỉ ghi chi nhánh, phòng, chữ gõ và số bài ra — <b>không ghi gì về khách</b>. Giữ 90 ngày.</div>';
+    if((r.theoCn||[]).length > 1) h += '<div class="knsm" style="margin:8px 0">'+r.theoCn.map(function(x){ return '<b>'+esc(x.cn)+'</b>: '+knSo(x.lan)+' lượt, hụt '+knSo(x.hut); }).join(' · ')+'</div>';
+    h += '<div class="tblwrap"><table><thead><tr><th>Khách gõ</th><th>Số lần</th><th>Số bài ra</th><th>Có chọn</th><th>Chi nhánh</th><th>Phòng</th><th>Lần cuối</th></tr></thead><tbody>'
+      + (ds.length ? ds.map(function(x){ return '<tr><td><b>'+esc(x.q)+'</b></td><td><b>'+knSo(x.lan)+'</b></td><td'+(x.nMax<=2?' style="color:var(--bad);font-weight:700"':'')+'>'+(x.nMin===x.nMax?x.nMin:x.nMin+'–'+x.nMax)+'</td><td>'+knSo(x.chon)+'</td><td>'+esc(x.cn.join(', '))+'</td><td>'+knSo(x.soPhong)+'</td><td>'+knTgN(x.cuoi)+'</td></tr>'; }).join('')
+        : '<tr><td colspan="7" class="mut">Chưa có lượt tìm hụt nào trong khoảng này (hoặc điện thoại khách chưa cập nhật trang).</td></tr>')
+      + '</tbody></table></div>';
+    $('knBody').innerHTML = h;
+  }).catch(knLoi);
+}
+function knThCsv(btn){
+  btn.disabled = true;
+  knGoi('admin.timHut', { raw: 1 }).then(function(r){
+    btn.disabled = false;
+    var ds = r.ds || []; if(!ds.length){ toast('Chưa có dữ liệu để tải.'); return; }
+    var q = function(v){ v = String(v==null?'':v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+    var csv = '﻿Thời gian,Chi nhánh,Phòng,Khách gõ,Số bài ra,Có chọn bài\n'
+      + ds.map(function(x){ return [knTgN(x.t), x.cn, x.phong, x.q, x.n, x.chon?'có':'không'].map(q).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'tim-hut-'+(KN.cn?knTenCn(KN.cn):'tat-ca')+'-'+new Date().toISOString().slice(0,10)+'.csv'; document.body.appendChild(a); a.click(); a.remove();
+    toast('Đã tải '+ds.length+' dòng.');
+  }).catch(function(e){ btn.disabled = false; toast(e.message || 'Không tải được.'); });
+}
 /* ---------- IP ---------- */
 function knIp(){
   knGoi('admin.knIp').then(function(r){
@@ -4116,6 +4147,7 @@ $('knBody').addEventListener('click', function(ev){
   if(t.id==='knThem'){ t.disabled = true; knNk(true); return; }
   if(t.id==='knCsv'){ knCsv(); return; }
   if(t.id==='knBhCsv'){ knBhCsv(t); return; }
+  if(t.id==='knThCsv'){ knThCsv(t); return; }
   if((el = t.closest('#knBhKy button'))){ KN.bhKy = +el.getAttribute('data-ky') || 0; knBh(); return; }
   if(t.id==='knIpLai'){ KN.ipXem = ''; knIp(); return; }
 });
