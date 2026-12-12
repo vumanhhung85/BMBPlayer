@@ -412,6 +412,7 @@ async function handleApi(request, env, ctx) {
         case 'admin.knXuHuong':          res = await adminKnXuHuong(env, body); break;
         case 'admin.knCanhBao':          res = await adminKnCanhBao(env, body); break;
         case 'admin.knCanhBaoLuu':       res = await adminKnCanhBaoLuu(env, body); break;
+        case 'admin.knLoiXem':           res = await adminKnLoiXem(env, body); break;
         case 'admin.knCanhBaoThu':       res = await adminKnCanhBaoThu(env, body); break;
         case 'admin.baoCaoThu':          res = await adminBaoCaoThu(env, body); break;
         case 'admin.knTgMa':             res = await adminKnTgMa(env, body); break;
@@ -2819,6 +2820,129 @@ async function adminKnCanhBaoThu(env, body) {
     text: '✅ <b>Thử cảnh báo kết nối</b>\nNếu thấy tin này là Telegram đã nối đúng. Khi có nhiều phòng cùng rớt, tin sẽ có dạng “🚨 Rớt đồng loạt — tên chi nhánh”.' }).catch(() => null);
   return r && r.ok ? ok({ guiDuoc: true }) : fail('gui_loi', 502, 'Telegram không nhận tin (đã chặn bot hoặc ngắt kết nối?).');
 }
+/* ---------- Cảnh báo Telegram khi TỈ LỆ LỖI PHÁT tăng bất thường (12/2026) ----------
+   Mục đích chính: phát hiện sớm YouTube đổi gì đó (NHIỀU chi nhánh cùng tăng lỗi cùng lúc). Phụ: một chi nhánh tăng vọt.
+   Chạy bằng Cron Trigger mỗi 30 phút (wrangler.toml, "*/30 * * * *"). KHÔNG đụng TV/box: chỉ ĐỌC D1 (kn_sk ev='phat' đã có sẵn), không thêm gì vào đường ghi.
+   Tỉ lệ lỗi = số bài báo lỗi trình phát (dg.err > 0) / số bài, trong cửa sổ gần đây (mặc định 120 phút) so với mức nền 7 ngày trước (kn_phat_ngay, không tính hôm nay).
+   Chỉ báo khi đủ lượng bài (tránh báo nhầm lúc quán vắng). Không lặp: mỗi chi nhánh / toàn hệ thống có thời gian im lặng riêng (bảng loi_canhbao).
+   Giờ yên lặng 23:00–07:00 (giờ VN): không gửi, dồn vào 1 tin buổi sáng; riêng lỗi toàn hệ thống RẤT nặng (gấp 5 lần nền, ≥ 5 chi nhánh) vẫn gửi ngay.
+   Cấu hình: kn_cfg khoá 'canhbao_loi' (JSON); tắt hẳn: biến TG_LOIPHAT = "0". Tin ghi TÊN chi nhánh. Lỗi Telegram/D1 không ảnh hưởng gì khác. */
+const LOI_MAC_DINH = {
+  bat: 1, cuaSo: 120, nenNgay: 7, nenToiThieu: 200, sanNen: 0.02,
+  cn: { minBai: 25, minLoi: 5, gap: 3, cong: 0.10, im: 180 },        // chi nhánh: ≥25 bài, ≥5 lỗi, tỉ lệ ≥ 3× nền VÀ cao hơn nền ≥ 10 điểm %
+  he: { minCn: 3, minBai: 100, minLoi: 15, gap: 2.5, cong: 0.08, im: 240, nang: { gap: 5, minCn: 5 } },   // hệ thống: ≥3 chi nhánh cùng vượt (hoặc cả hệ thống ≥ 2,5× nền)
+  yenLang: [23, 7]
+};
+async function loiCfg(env) {
+  const r = await env.DB.prepare(`SELECT gia_tri FROM kn_cfg WHERE khoa = 'canhbao_loi'`).first().catch(() => null);
+  let j = {}; try { j = JSON.parse((r && r.gia_tri) || '{}') || {}; } catch (e) {}
+  const M = LOI_MAC_DINH, mix = (a, b) => Object.assign({}, a, b || {});
+  return Object.assign({}, M, j, { cn: mix(M.cn, j.cn), he: Object.assign(mix(M.he, j.he), { nang: mix(M.he.nang, (j.he || {}).nang) }) });
+}
+async function loiBang(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS loi_canhbao (khoa TEXT PRIMARY KEY, luc INTEGER NOT NULL DEFAULT 0, cho TEXT NOT NULL DEFAULT '')`).run();
+}
+const loiPt = x => (Math.round(x * 1000) / 10).toString().replace('.', ',') + '%';
+/** Đo hiện tại: theo chi nhánh {n, loi, tl, nen, vuot} + toàn hệ thống + mã lỗi YouTube. Không gửi gì. */
+async function loiDo(env, cfg, now = Date.now()) {
+  const tu = now - cfg.cuaSo * 60000, ngayNay = ngayKinhDoanh(now), tuNen = ngayKinhDoanh(now - cfg.nenNgay * 86400000);
+  const [win, ma, nen] = await Promise.all([
+    env.DB.prepare(`SELECT cn, SUM(1 + COALESCE(json_extract(dg, '$.sk'), 0)) AS n, SUM(CASE WHEN COALESCE(json_extract(dg, '$.err'), 0) > 0 THEN 1 ELSE 0 END) AS loi
+      FROM kn_sk WHERE ev = 'phat' AND t >= ? GROUP BY cn`).bind(tu).all(),
+    env.DB.prepare(`SELECT cn, json_extract(dg, '$.err') AS ma, COUNT(*) AS so FROM kn_sk WHERE ev = 'phat' AND t >= ? AND COALESCE(json_extract(dg, '$.err'), 0) > 0 GROUP BY cn, ma`).bind(tu).all(),
+    env.DB.prepare(`SELECT cn, SUM(n) AS n, SUM(err) AS loi FROM kn_phat_ngay WHERE ngay >= ? AND ngay < ? GROUP BY cn`).bind(tuNen, ngayNay).all()
+  ]);
+  const nenCn = {}; let nenN = 0, nenL = 0;
+  for (const r of nen.results || []) { nenCn[r.cn] = r; nenN += r.n; nenL += r.loi; }
+  const tlHe = nenN >= cfg.nenToiThieu ? nenL / nenN : cfg.sanNen;
+  const out = { cn: {}, he: { n: 0, loi: 0, tl: 0, nen: Math.max(cfg.sanNen, tlHe), ma: {} }, nenN };
+  for (const r of win.results || []) {
+    const b = nenCn[r.cn], nenTl = b && b.n >= cfg.nenToiThieu ? b.loi / b.n : tlHe, o = out.cn[r.cn || ''] = { n: r.n, loi: r.loi, tl: r.n ? r.loi / r.n : 0, nen: Math.max(cfg.sanNen, nenTl), vuot: false, ma: {} };
+    const c = cfg.cn; o.vuot = o.n >= c.minBai && o.loi >= c.minLoi && o.tl >= o.nen * c.gap && o.tl - o.nen >= c.cong;
+    out.he.n += r.n; out.he.loi += r.loi;
+  }
+  for (const r of ma.results || []) { const o = out.cn[r.cn || '']; if (o) o.ma[r.ma] = r.so; out.he.ma[r.ma] = (out.he.ma[r.ma] || 0) + r.so; }
+  out.he.tl = out.he.n ? out.he.loi / out.he.n : 0;
+  return out;
+}
+const loiMa = m => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => 'mã ' + k + ' ×' + v).join(', ');
+/** Quyết định: trả { he: {...}|null, cn: [...] } các mục CẦN báo (chưa tính im lặng). */
+function loiQuyet(cfg, d) {
+  const vuot = Object.entries(d.cn).filter(([, o]) => o.vuot), H = cfg.he;
+  let he = null;
+  const heVuot = d.he.n >= H.minBai && d.he.loi >= H.minLoi && d.he.tl >= d.he.nen * H.gap && d.he.tl - d.he.nen >= H.cong;
+  if (vuot.length >= H.minCn || (heVuot && vuot.length >= 2)) {
+    he = { nang: vuot.length >= H.nang.minCn && d.he.tl >= d.he.nen * H.nang.gap, soCn: vuot.length };
+  }
+  return { he, cn: vuot.map(([id, o]) => id) };
+}
+async function loiTinHe(env, d, q, ten, gio) {
+  const ds = Object.entries(d.cn).filter(([, o]) => o.vuot).sort((a, b) => b[1].tl - a[1].tl).slice(0, 8)
+    .map(([id, o]) => '• ' + escHtml(ten[id] || id) + ': ' + loiPt(o.tl) + ' (' + o.loi + '/' + o.n + ' bài)');
+  return ['🚨 <b>Lỗi phát tăng ĐỒNG LOẠT — ' + q.soCn + ' chi nhánh</b>' + (q.nang ? ' · <b>RẤT NẶNG</b>' : ''),
+    'Cả hệ thống: <b>' + loiPt(d.he.tl) + '</b> bài lỗi (' + d.he.loi + '/' + d.he.n + ' bài trong 2 giờ qua), bình thường ~' + loiPt(d.he.nen) + '.',
+    ds.join('\n'),
+    d.he.ma && Object.keys(d.he.ma).length ? 'Mã lỗi YouTube: ' + loiMa(d.he.ma) : '',
+    '→ Nhiều chi nhánh cùng lúc thường là <b>YouTube đổi gì đó</b> (hoặc video bị chặn nhúng), không phải do từng quán. Nên thử vài bài ở 1–2 phòng.',
+    '🕐 ' + gio + ' · xem: Quầy → 🔌 Kết nối → Chất lượng phát'].filter(Boolean).join('\n');
+}
+function loiTinCn(o, ten, id, gio) {
+  return ['⚠️ <b>Lỗi phát tăng — ' + escHtml(ten[id] || id) + '</b>',
+    loiPt(o.tl) + ' bài lỗi (' + o.loi + '/' + o.n + ' bài trong 2 giờ qua), bình thường ~' + loiPt(o.nen) + '.',
+    Object.keys(o.ma).length ? 'Mã lỗi YouTube: ' + loiMa(o.ma) : '',
+    '→ Chỉ chi nhánh này tăng: kiểm tra mạng quán / vài phòng đang lỗi.',
+    '🕐 ' + gio + ' · xem: Quầy → 🔌 Kết nối → Chất lượng phát'].filter(Boolean).join('\n');
+}
+/** Chạy theo Cron mỗi 30 phút. opt.kho = chỉ đo, không gửi (trả kết quả để xem). */
+async function canhBaoLoi(env, opt = {}) {
+  if (String(env.TG_LOIPHAT || '1') === '0') return { lyDo: 'tat' };
+  const cfg = await loiCfg(env);
+  if (!cfg.bat && !opt.kho) return { lyDo: 'tat' };
+  const now = opt.now || Date.now(), d = await loiDo(env, cfg, now), q = loiQuyet(cfg, d);
+  if (opt.kho) return { cfg, d, q };
+  await loiBang(env);
+  const gioVn = new Date(now + VN_MS).getUTCHours(), yen = gioVn >= cfg.yenLang[0] || gioVn < cfg.yenLang[1];
+  const gio = new Date(now + VN_MS).toISOString().slice(11, 16);
+  const ten = await knTenCn(env);
+  const { results: dong } = await env.DB.prepare(`SELECT khoa, luc, cho FROM loi_canhbao`).all();
+  const cu = {}; for (const r of dong || []) cu[r.khoa] = r;
+  const imOk = (khoa, ph) => !cu[khoa] || now - cu[khoa].luc >= ph * 60000;
+  const gui = [];                                           // [khoa, text, nang]
+  if (q.he && imOk('he', cfg.he.im)) gui.push(['he', await loiTinHe(env, d, q.he, ten, gio), q.he.nang]);
+  if (!q.he) for (const id of q.cn) if (imOk('cn:' + id, cfg.cn.im)) gui.push(['cn:' + id, loiTinCn(d.cn[id], ten, id, gio), false]);
+  // Đêm: dồn lại (trừ nặng); sáng: gửi 1 tin dồn nếu còn
+  const cho = [], truc = [];
+  for (const g of gui) (yen && !g[2] ? cho : truc).push(g);
+  let tin = truc.map(g => g[1]);
+  if (!yen) {
+    const dan = (dong || []).filter(r => r.khoa === 'cho' && r.cho);
+    if (dan.length) { let c = []; try { c = JSON.parse(dan[0].cho); } catch (e) {} if (c.length) tin = ['🌅 <b>Dồn đêm qua (đã im lặng 23:00–07:00)</b>\n' + c.slice(0, 6).map(x => x.replace(/\n/g, ' ').replace(/<\/?b>/g, '')).join('\n\n')].concat(tin); }
+  }
+  if (!tin.length && !cho.length && !(dong || []).some(r => r.khoa === 'cho' && r.cho && !yen)) return { gui: 0 };
+  const [token, chats] = await Promise.all([tgToken(env), knCbNguoiNhan(env)]);
+  let guiDuoc = 0;
+  if (token && chats.length) for (const t of tin) for (const c of chats) {
+    const r = await tgGoi(token, 'sendMessage', { chat_id: c, text: t, parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => null);
+    if (r && r.ok) guiDuoc++;
+  }
+  const batch = [];
+  if (token && chats.length && guiDuoc) for (const g of truc) batch.push(env.DB.prepare(`INSERT INTO loi_canhbao (khoa, luc, cho) VALUES (?, ?, '') ON CONFLICT(khoa) DO UPDATE SET luc = excluded.luc`).bind(g[0], now));
+  if (cho.length) {                                          // dồn: ghi nhớ đã "báo" để không lặp, gộp vào danh sách chờ sáng
+    let c = []; const o = (dong || []).find(r => r.khoa === 'cho'); try { c = JSON.parse((o && o.cho) || '[]'); } catch (e) {}
+    c = c.concat(cho.map(g => g[1])).slice(-12);
+    batch.push(env.DB.prepare(`INSERT INTO loi_canhbao (khoa, luc, cho) VALUES ('cho', ?, ?) ON CONFLICT(khoa) DO UPDATE SET luc = excluded.luc, cho = excluded.cho`).bind(now, JSON.stringify(c)));
+    for (const g of cho) batch.push(env.DB.prepare(`INSERT INTO loi_canhbao (khoa, luc, cho) VALUES (?, ?, '') ON CONFLICT(khoa) DO UPDATE SET luc = excluded.luc`).bind(g[0], now));
+  } else if (!yen && guiDuoc) batch.push(env.DB.prepare(`DELETE FROM loi_canhbao WHERE khoa = 'cho'`));
+  if (batch.length) await env.DB.batch(batch);
+  return { gui: guiDuoc, cho: cho.length };
+}
+async function adminKnLoiXem(env, body) {            // admin: xem số đo hiện tại + ngưỡng đang dùng (không gửi tin) → để chỉnh ngưỡng
+  const [q, loi] = await knPhien(env, body);
+  if (loi) return loi;
+  const r = await canhBaoLoi(env, { kho: true }), ten = await knTenCn(env);
+  const cn = Object.entries(r.d.cn).map(([id, o]) => ({ cn: id, ten: ten[id] || id, n: o.n, loi: o.loi, tl: o.tl, nen: o.nen, vuot: o.vuot, ma: o.ma })).sort((a, b) => b.tl - a.tl);
+  return ok({ cfg: r.cfg, he: r.d.he, cn, baoHe: !!r.q.he });
+}
 async function adminKnTgMa(env, body) {
   const [q, loi] = await knPhien(env, body);
   if (loi) return loi;
@@ -4867,7 +4991,8 @@ async function adminBaoCaoThu(env, body) {
 
 export default {
   async scheduled(event, env, ctx){      // Cron Trigger (wrangler.toml → [triggers]): báo cáo sáng 07:55 giờ Việt Nam
-    ctx.waitUntil(baoCaoSang(env).catch(e => console.error('baoCaoSang', e)));
+    if(event.cron === '*/30 * * * *') ctx.waitUntil(canhBaoLoi(env).catch(e => console.error('canhBaoLoi', e)));      // 12/2026: cảnh báo lỗi phát tăng bất thường
+    else ctx.waitUntil(baoCaoSang(env).catch(e => console.error('baoCaoSang', e)));
   },
   async fetch(req, env, ctx){
     const u = new URL(req.url);

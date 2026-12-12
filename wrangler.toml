@@ -37,7 +37,7 @@ service = "kho-nghe"
 
 # Cron Trigger: 00:55 UTC = 07:55 giờ Việt Nam → báo cáo sáng (hàm scheduled)
 [triggers]
-crons = ["55 0 * * *"]
+crons = ["55 0 * * *", "*/30 * * * *"]   # + mỗi 30 phút: cảnh báo lỗi phát tăng bất thường (canhBaoLoi)
 
 # Trang HTML/ảnh/js ở thư mục gốc repo được phục vụ như file tĩnh (miễn phí, không giới hạn lượt).
 # Những file KHÔNG được công khai (code Worker, cấu hình, ghi chú) liệt kê trong .assetsignore.
