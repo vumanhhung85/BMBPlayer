@@ -162,6 +162,19 @@ public class MainActivity extends Activity {
     private boolean bootLaunch = false;
     /** 3.6: BMBPlayer đang hiện trên cùng (BootReceiver dùng để biết app khác có đè lên không) */
     static volatile boolean inFront = false;
+    /** 3.6.1: âm lượng (%) trang đặt lần gần nhất (>0) — để khôi phục nếu app khác (karabox) kéo về 0 lúc khởi động */
+    static volatile int lastSetVol = -1;
+
+    static void restoreVol(Context c) {
+        int want = lastSetVol;
+        if (want <= 0) return;
+        AudioManager am = (AudioManager) c.getSystemService(AUDIO_SERVICE);
+        if (am == null) return;
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        if (max <= 0) return;
+        int idx = Math.max(1, Math.round(want * max / 100f));
+        try { if (am.getStreamVolume(AudioManager.STREAM_MUSIC) != idx) am.setStreamVolume(AudioManager.STREAM_MUSIC, idx, 0); } catch (Exception ignored) {}
+    }
     private String loadWhy = "start";
 
     private final Runnable retry = new Runnable() {
@@ -1618,6 +1631,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setVolume(int pct) {
+            if (pct > 0) lastSetVol = Math.min(100, pct);
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return;
             int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);

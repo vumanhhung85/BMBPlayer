@@ -39,12 +39,22 @@ public class BootReceiver extends BroadcastReceiver {
         for (long sec : REFRONT_SEC) {
             h.postDelayed(new Runnable() {
                 @Override public void run() {
-                    if (MainActivity.inFront) return;    // BMBPlayer đang ở trên cùng: không làm gì (rất nhẹ, không đụng video)
+                    if (MainActivity.inFront) {          // BMBPlayer đang ở trên cùng: chỉ xem âm lượng có bị kéo về 0 không (rất nhẹ, không đụng video)
+                        if (volZero(app)) MainActivity.restoreVol(app);
+                        return;
+                    }
                     Intent i = new Intent(app, MainActivity.class);
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                     try { app.startActivity(i); } catch (Exception ignored) { }
+                    // karabox hay kéo âm lượng hệ thống xuống: trả về mức trang đã đặt (75…), sau khi BMB lên hình
+                    h.postDelayed(new Runnable() { @Override public void run() { MainActivity.restoreVol(app); } }, 1500);
                 }
             }, sec * 1000L);
         }
+    }
+
+    private static boolean volZero(Context c) {
+        android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        return am != null && am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0;
     }
 }
