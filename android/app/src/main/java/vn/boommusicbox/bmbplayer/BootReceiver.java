@@ -23,8 +23,28 @@ public class BootReceiver extends BroadcastReceiver {
         open.putExtra("boot", true);
         try {
             context.startActivity(open);
+            // 3.6: chỉ lúc BẬT MÁY (không phải vừa cập nhật app): app khác (karabox…) khởi động sau hay đè lên → đưa BMBPlayer lên lại ở vài mốc, rồi dừng hẳn
+            if (!"android.intent.action.MY_PACKAGE_REPLACED".equals(intent.getAction())
+                    && android.os.SystemClock.elapsedRealtime() < 3 * 60 * 1000L) scheduleReFront(context.getApplicationContext());
         } catch (Exception ignored) {
             // Máy chặn mở từ nền: người dùng mở bằng biểu tượng, hoặc chọn BMBPlayer làm màn hình chính
+        }
+    }
+
+    /** Mốc kiểm tra sau khi bật máy (giây). Sau mốc cuối KHÔNG làm gì nữa để nhân viên mở karabox dùng khi cần. */
+    private static final long[] REFRONT_SEC = {5, 15, 30, 45};
+
+    private static void scheduleReFront(final Context app) {
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        for (long sec : REFRONT_SEC) {
+            h.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (MainActivity.inFront) return;    // BMBPlayer đang ở trên cùng: không làm gì (rất nhẹ, không đụng video)
+                    Intent i = new Intent(app, MainActivity.class);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    try { app.startActivity(i); } catch (Exception ignored) { }
+                }
+            }, sec * 1000L);
         }
     }
 }

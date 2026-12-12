@@ -160,6 +160,8 @@ public class MainActivity extends Activity {
     // 3.2: trang TV tự ghi dòng "khởi động" vào nhật ký Kết nối — app cho biết máy bật bao lâu, app/trình hiển thị vì sao nạp lại (xem bootInfo)
     private long actBornAt = 0, loadWhyAt = 0;
     private boolean bootLaunch = false;
+    /** 3.6: BMBPlayer đang hiện trên cùng (BootReceiver dùng để biết app khác có đè lên không) */
+    static volatile boolean inFront = false;
     private String loadWhy = "start";
 
     private final Runnable retry = new Runnable() {
@@ -234,6 +236,7 @@ public class MainActivity extends Activity {
         applyScreenPolicy();
         if (web != null) web.onResume();
         resumed = true;
+        inFront = true;
         updateUiVisible();
         if ("quay".equals(mode)) {
             QuayService.onChange = () -> ui.post(() -> { if (web != null) web.evaluateJavascript("window.bmbQuayTrangThai&&bmbQuayTrangThai()", null); });
@@ -285,6 +288,7 @@ public class MainActivity extends Activity {
         pausedAt = SystemClock.elapsedRealtime();
         ui.removeCallbacks(watchdog);
         ui.removeCallbacks(tabletIdle);
+        inFront = false;
         if (web != null) web.onPause();
         super.onPause();
     }
