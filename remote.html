@@ -1226,8 +1226,14 @@ function markDead(id){
   deadIds.add(id); hotCache = null; hotCacheEn = null;
   document.querySelectorAll('[data-vid="' + id + '"]').forEach(r => {
     if(r.classList.contains('dead')) return;
-    r.classList.add('dead');
-    const bs = r.querySelectorAll(':scope > button'); if(bs.length){ bs[0].replaceWith(el('span', 'gone', 'Đã bị gỡ khỏi YouTube')); for(let k = 1; k < bs.length; k++) bs[k].remove(); }
+    r.classList.add('dead');                       // bài bị gỡ: ẩn hẳn khỏi danh sách (không gạch ngang nữa)
+    const card = r.parentElement, t = (card && card.classList.contains('card') && card.children.length === 1) ? card : r;   // còn bản khác trong thẻ → chỉ ẩn dòng này
+    const h = t.offsetHeight, bt = t.getBoundingClientRect().bottom;
+    if(!h || bt < 0 || !t.isConnected){ t.remove(); return; }       // ngoài màn hình / đang ẩn: bỏ luôn, không nhảy dòng
+    r.style.pointerEvents = 'none';
+    t.style.overflow = 'hidden'; t.style.maxHeight = h + 'px'; t.style.transition = 'max-height .25s ease, opacity .2s ease';
+    requestAnimationFrame(() => { t.style.maxHeight = '0'; t.style.opacity = '0'; });
+    setTimeout(() => t.remove(), 300);
   });
 }
 function suspectDead(id){
