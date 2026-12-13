@@ -848,7 +848,7 @@ function roomAnnounce(){
   setTimeout(() => t.classList.remove('roomPulse'), 4200);
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') setTimeout(roomAnnounce, 200); });
-const paintTag = () => { $('roomTag').textContent = 'PHÒNG ' + (roomName || (bc.ws ? '…' : ROOM)) + (bc.tablet ? ' · MÁY TÍNH BẢNG' : ''); };
+const paintTag = () => { $('roomTag').textContent = 'PHÒNG ' + (roomName || (bc.ws ? '…' : ROOM)) + (bc.tablet ? ' · MTB' : ''); };
 paintTag();
 
 /* 11/2026: lệnh quan trọng đi qua hàng chờ của kênh (phong-channel.js → sendCmd): có mã lệnh, mạng chậm / TV vắng thì tự gửi lại tới khi TV báo đã nhận.
