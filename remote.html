@@ -1622,7 +1622,7 @@ function modeBar(cur){            // cur: 'vi' | 'en' | 'nghe' — MỘT hàng b
   if(!enOk && !NG.on) return null;
   const bar = el('div', 'modeBar'), t = el('span', 'hotTabs kara');
   if(enOk){
-    const mic = el('span', 'kmic', '🎤 KARA:'); mic.setAttribute('aria-label', 'Chọn bài karaoke'); t.append(mic);     // 🎤 = nhóm chọn bài karaoke (khác 🎧 Nghe nhạc)
+    const mic = el('button', 'kmic', '🎤 KARA:'); mic.type = 'button'; mic.setAttribute('aria-label', 'Chọn bài karaoke'); mic.onclick = () => { if(cur === 'nghe') setMode('vi'); }; t.append(mic);     // đang ở Nghe nhạc: bấm KARA = về Nhạc Việt     // 🎤 = nhóm chọn bài karaoke (khác 🎧 Nghe nhạc)
     [['vi', 'Nhạc Việt'], ['en', 'Quốc tế']].forEach(([k, label]) => { const b = el('button', cur === k ? 'on' : null, label); b.type = 'button'; b.onclick = () => setMode(k); t.append(b); });
   }
   if(NG.on){
