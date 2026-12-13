@@ -2822,7 +2822,7 @@ async function adminKnCanhBaoThu(env, body) {
 }
 /* ---------- Cảnh báo Telegram khi TỈ LỆ LỖI PHÁT tăng bất thường (12/2026) ----------
    Mục đích chính: phát hiện sớm YouTube đổi gì đó (NHIỀU chi nhánh cùng tăng lỗi cùng lúc). Phụ: một chi nhánh tăng vọt.
-   Chạy bằng Cron Trigger mỗi 30 phút (wrangler.toml, "*/30 * * * *"). KHÔNG đụng TV/box: chỉ ĐỌC D1 (kn_sk ev='phat' đã có sẵn), không thêm gì vào đường ghi.
+   Chạy bằng Cron Trigger mỗi 30 phút (wrangler.toml: cron mỗi 30 phút). KHÔNG đụng TV/box: chỉ ĐỌC D1 (kn_sk ev='phat' đã có sẵn), không thêm gì vào đường ghi.
    Tỉ lệ lỗi = số bài báo lỗi trình phát (dg.err > 0) / số bài, trong cửa sổ gần đây (mặc định 120 phút) so với mức nền 7 ngày trước (kn_phat_ngay, không tính hôm nay).
    Chỉ báo khi đủ lượng bài (tránh báo nhầm lúc quán vắng). Không lặp: mỗi chi nhánh / toàn hệ thống có thời gian im lặng riêng (bảng loi_canhbao).
    Giờ yên lặng 23:00–07:00 (giờ VN): không gửi, dồn vào 1 tin buổi sáng; anh chốt 12/12: KHÔNG ngoại lệ, kể cả lỗi rất nặng.
