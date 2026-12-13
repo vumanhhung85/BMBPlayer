@@ -14,6 +14,10 @@
   #top{position:sticky; top:0; z-index:30; background:var(--bg); box-shadow:0 6px 18px rgba(0,0,0,.45)}
   header{padding:5px 12px; background:linear-gradient(135deg,#1a1530,#0a0a0f); display:flex; align-items:center; gap:10px}
   .logoImg{height:28px; width:auto; display:block}
+  /* 12/2026 MÁY TÍNH BẢNG của quán (APK): tên phòng cố định nổi bật (đỏ, to hơn), và chớp 4 giây mỗi lần mở app / đổi phòng để không chọn nhầm phòng */
+  body.tbDev header .room{background:#E11D48 !important; color:#fff !important; font-size:17px !important; font-weight:900 !important; padding:5px 16px !important; box-shadow:0 0 0 2px rgba(255,255,255,.85), 0 6px 16px -6px rgba(225,29,72,.9)}
+  @keyframes roomPulse{0%,100%{transform:scale(1); background:#E11D48; color:#fff} 50%{transform:scale(1.28); background:#FFD21A; color:#B4002A}}
+  body.tbDev header .room.roomPulse{animation:roomPulse .8s ease-in-out 5; transform-origin:right center; position:relative; z-index:5}
   header .room{margin-left:auto; background:linear-gradient(135deg,#FFD21A,#f5b800); color:#4a148c; font-size:13px; font-weight:900; padding:3px 12px; border-radius:999px; letter-spacing:.3px}
   #gear{background:none; border:1px solid var(--line); color:var(--ink); border-radius:10px; padding:3px 9px; font-size:13px}
 
@@ -835,6 +839,15 @@ const CAT_KEY = 'bmb_yt_catalog_v1';
 const COUNT_KEY = 'bmb_yt_search_count';
 const DAY = 86400000, MAX_AGE = 30 * DAY, REFRESH_AGE = 20 * DAY, MAX_CAT = 500;
 let roomName = '';
+if(IS_TB_DEV) document.body.classList.add('tbDev');
+/* Máy tính bảng (APK): mở app / đổi phòng / app từ nền lên lại → tên phòng chớp 4 giây. Máy đang hiện sẵn thì không làm gì. */
+let annAt = 0;
+function roomAnnounce(){
+  if(!IS_TB_DEV || !roomName || Date.now() - annAt < 3000) return; annAt = Date.now();
+  const t = $('roomTag'); t.classList.remove('roomPulse'); void t.offsetWidth; t.classList.add('roomPulse');
+  setTimeout(() => t.classList.remove('roomPulse'), 4200);
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') setTimeout(roomAnnounce, 200); });
 const paintTag = () => { $('roomTag').textContent = 'PHÒNG ' + (roomName || (bc.ws ? '…' : ROOM)) + (bc.tablet ? ' · MÁY TÍNH BẢNG' : ''); };
 paintTag();
 
@@ -2193,7 +2206,7 @@ stickTop();
 })();
 (function(){                                   // lần đầu mở trang: nhắc nhẹ nút Aa là chỉnh cỡ chữ (hiện 5 giây, một lần)
   try{
-    if(lsGet('bmb_aa_hint')) return; lsSet('bmb_aa_hint', '1');
+    if(IS_TB_DEV || lsGet('bmb_aa_hint')) return; lsSet('bmb_aa_hint', '1');
     setTimeout(() => { const b = $('uiBtn'); if(!b || b.offsetParent === null) return; const r = b.getBoundingClientRect(); const h = el('div', 'aaHint', 'Chỉnh cỡ chữ'); h.style.top = Math.round(r.bottom + 6) + 'px'; h.style.right = Math.max(8, Math.round(innerWidth - r.right)) + 'px'; document.body.append(h); setTimeout(() => h.classList.add('show'), 30); const kill = () => { h.classList.remove('show'); setTimeout(() => h.remove(), 400); }; setTimeout(kill, 5000); b.addEventListener('click', kill, { once:true }); }, 2500);
   }catch(e){}
 })();
@@ -2438,7 +2451,7 @@ if(bc.sendCmd){
 }
 if(GUEST){
   bc.onroom = m => {
-    if(m.name && m.name !== roomName){ roomName = m.name; paintTag(); }
+    if(m.name && m.name !== roomName){ roomName = m.name; paintTag(); roomAnnounce(); }
     if(m.branch && m.branch !== OD.branch){ OD.branch = m.branch; $('tabOrder').style.display = ''; if(curTab === 'order') odLoadMenu(); }
     if(m.gt){ const first = !guestTok; guestTok = m.gt; noTicket = false; if(first){ showQuota(); renderKho(); loadIndex(); probeEn(); } }
     else if(m.open && !guestTok && !noTicket) setTimeout(() => { if(!guestTok && !noTicket){ noTicket = true; renderKho(); } }, 4000);   // chờ tin kèm vé tới (có thể tới sau tin phòng)
