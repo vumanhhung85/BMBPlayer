@@ -267,8 +267,8 @@ public class MainActivity extends Activity {
     }
 
     // Màn hình: TV luôn sáng; máy tính bảng (chạy pin) — 3.7:
-    //  - không chạm 3 phút: làm mờ (chỉ khi phòng KHÔNG đang phát; đang hát thì giữ sáng đủ để nhìn)
-    //  - không chạm 10 phút: tắt đèn nền; riêng lúc phòng đang phát bài thì giữ sáng tới tối đa 30 phút kể từ lần chạm cuối (trần, tránh sáng mãi)
+    //  - phòng KHÔNG phát: không chạm 3 phút thì mờ, 10 phút thì tắt đèn nền
+    //  - phòng ĐANG phát bài: không chạm 10 phút thì mờ (vẫn thấy), 30 phút kể từ lần chạm cuối thì tắt (trần, tránh sáng mãi)
     // Trang remote.html báo "đang phát" qua BMBNative.setPlaying(true/false). Bản web cũ không báo → coi như không phát (10 phút).
     private static final long TABLET_DIM_MS = 3 * 60 * 1000L, TABLET_IDLE_MS = 10 * 60 * 1000L, TABLET_PLAY_MAX_MS = 30 * 60 * 1000L, TABLET_TICK_MS = 15 * 1000L;
     private long lastTouchAt = 0;
@@ -287,7 +287,7 @@ public class MainActivity extends Activity {
                     getWindow().setAttributes(lp);
                     return;   // đã tắt: dừng kiểm; chạm lại thì applyScreenPolicy chạy lại
                 }
-                boolean dim = !webPlaying && el >= TABLET_DIM_MS;
+                boolean dim = el >= (webPlaying ? TABLET_IDLE_MS : TABLET_DIM_MS);
                 if (dim != tabletDimmed) {
                     tabletDimmed = dim;
                     WindowManager.LayoutParams lp = getWindow().getAttributes();
