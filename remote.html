@@ -1860,17 +1860,32 @@ function localHits(ix, raw, lim){
     else if(toks.every(t => g.hay.includes(' ' + t))) tier = 1;
     if(tier) hits.push([tier, g]);
   }
+  const dt = dauToks(raw);
+  if(dt.length) hits.forEach(h => { h[0] += dauScore(h[1], dt); });                  // có chữ có dấu khớp đúng → lên trước
   hits.sort((a, b) => b[0] - a[0] || b[1].hot - a[1].hot || b[1].picks - a[1].picks || b[1].views - a[1].views);
-  if(hits.length < 5 && q.length >= 3){          // khớp đúng còn ít → thêm bài gần giống (sai dấu, sai chính tả nhẹ, thiếu/thừa chữ), xếp SAU các bài khớp đúng
+  /* Tìm gần đúng (sai chính tả nhẹ, giọng miền Nam, thiếu/thừa chữ): chạy khi khớp đúng còn ít, HOẶC khách gõ từ 2 chữ trở lên (hai chữ phổ biến như "mai mắn" khớp đúng ra bài khác
+     đủ 5 bài thì bài "may mắn" thật bị chìm). Bài gần giống xếp xen theo điểm: khớp theo cách phát âm < khớp đúng, nhưng có chữ có dấu trùng thì được cộng. */
+  if((hits.length < 5 || toks.length >= 2) && q.length >= 3){
     const have = new Set(hits.map(h => h[1])), fz = fuzzyHits(ix, toks).filter(h => !have.has(h[1]));
-    fz.sort((a, b) => b[0] - a[0] || b[1].hot - a[1].hot || b[1].picks - a[1].picks || b[1].views - a[1].views);
-    return hits.concat(fz).slice(0, lim);
+    if(dt.length) fz.forEach(h => { h[0] += dauScore(h[1], dt); });
+    const all = hits.concat(fz);
+    all.sort((a, b) => b[0] - a[0] || b[1].hot - a[1].hot || b[1].picks - a[1].picks || b[1].views - a[1].views);
+    return all.slice(0, lim);
   }
   return hits.slice(0, lim);
 }
 /* Tìm gần đúng: so theo "khung phát âm" (tr=ch, gi=d, x=s, y=i, ph=f) và cho sai 1 chữ (từ 4–6 chữ cái) / 2 chữ (từ ≥ 7), kể cả thiếu hoặc thừa 1 chữ, đảo 2 chữ.
    Không dấu / sai dấu thì asc() đã bỏ dấu hết nên không còn là lỗi. Chỉ chạy khi khớp đúng < 5 bài; dùng bảng từ dựng 1 lần cho mỗi danh mục. */
-const skel = w => w.replace(/tr/g, 'ch').replace(/gi/g, 'd').replace(/x/g, 's').replace(/y/g, 'i').replace(/ph/g, 'f');
+/* 12/2026: thêm giọng miền Nam: v=d (vui/dui), r=d (ra/da), -ng cuối chữ = -n (ang/an), -c cuối chữ = -t (ac/at); y=i từ trước (may = mai) */
+const skel = w => w.replace(/tr/g, 'ch').replace(/gi/g, 'd').replace(/x/g, 's').replace(/y/g, 'i').replace(/ph/g, 'f').replace(/[vr]/g, 'd').replace(/ng$/, 'n').replace(/c$/, 't');
+/* Dấu khách đã gõ: "mai mắn" → ['mắn'] (chữ có dấu). Bài có đúng chữ có dấu đó trong tên được cộng điểm, nên "May mắn" đứng trên "Mãi … màn" dù bỏ dấu thì giống nhau. */
+const dauToks = raw => String(raw || '').toLowerCase().normalize('NFC').split(/\s+/).filter(w => w && /[^\x00-\x7f]/.test(w) && !QN.has(asc(w)));
+function dauScore(g, dt){
+  if(!dt.length) return 0;
+  const tl = g._tl || (g._tl = String(g.title || '').toLowerCase().normalize('NFC'));
+  let n = 0; for(const t of dt) if(tl.includes(t)) n++;
+  return n * 0.6;
+}
 function editLe(a, b, k){        // khoảng cách sửa (có đảo 2 chữ liền nhau), > k thì trả k + 1
   const la = a.length, lb = b.length; if(Math.abs(la - lb) > k) return k + 1;
   let p2 = null, p1 = new Array(lb + 1), cur = new Array(lb + 1);
@@ -1905,6 +1920,7 @@ function fuzzyHits(ix, toks){
       let d = 99;
       if(w === t) d = 0;
       else if(t.length >= 3 && w.length > t.length && w.startsWith(t)) d = 0;           // đang gõ dở
+      else if(e.sk === sk) d = 0;                                                         // chỉ khác cách phát âm (may/mai, vui/dui, ra/da), mọi độ dài
       else if(k){
         d = editLe(e.sk, sk, k);
         if(d > k && t.length >= 4 && w.length > t.length){ const d2 = editLe(skel(w.slice(0, t.length)), sk, k); if(d2 <= k) d = d2; }   // gõ dở và có sai chữ
@@ -1916,7 +1932,7 @@ function fuzzyHits(ix, toks){
     if(!acc.size) break;
   }
   const out = [];
-  if(acc && acc.size) acc.forEach((d, i) => out.push([0.5 - Math.min(d, 4) * 0.1, L[i]]));
+  if(acc && acc.size) acc.forEach((d, i) => out.push([d === 0 ? 1 : 0.5 - Math.min(d, 4) * 0.1, L[i]]));    // d = 0: chỉ khác cách phát âm (may/mai) → ngang bài khớp đúng (hơn thua theo bài hot, lượt chọn, lượt xem)
   if(!out.length && tk.length === 1 && tk[0].length >= 5){                        // gõ dính liền không cách: "lapdong" → Lập Đông
     const t = tk[0]; L.forEach(g => { if(g.key.replace(/ /g, '').includes(t)) out.push([0.3, g]); });
   }
