@@ -1158,7 +1158,30 @@ function looksEnglish(raw){
   let en = 0, vn = 0; w.forEach(x => { if(EN_W.has(x)) en++; if(VN_W.has(x)) vn++; });
   return en > 0 && en >= vn;
 }
-const useEnFor = raw => enOk && (looksEnglish(raw) || (lastKho.q === raw && lastKho.en > 0 && lastKho.vi === 0));
+/* Câu tìm là tiếng Việt? (12/2026) Có dấu → có. Không dấu: từ nào có dáng một âm tiết Việt (phụ âm đầu + 1–3 nguyên âm + âm cuối hợp lệ)
+   thì tính là Việt; từ tiếng Anh thông dụng không tính. Nửa số từ trở lên là Việt → Việt. Romaji/Hàn/Anh (uchiage, hanabi, sarang, sweater) không có dáng này. */
+const VN_SYL = /^(ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?[aeiouy]{1,3}(ng|nh|ch|[cmnpt])?$/;
+function looksVietnamese(raw){
+  if(VN_MARK.test(raw)) return true;
+  if(looksEnglish(raw)) return false;
+  const w = asc(raw).split(' ').filter(x => x && !QN.has(x) && !/^\d+$/.test(x)); if(!w.length) return true;
+  const vn = w.filter(x => VN_W.has(x) || (VN_SYL.test(x) && !EN_W.has(x)) || ixWord(x)).length;
+  return vn * 2 >= w.length;
+}
+/* Tên ca sĩ/nhóm Việt không có dáng âm tiết Việt (soobin, hieuthuhai, tlinh, amee…): có trong danh mục kho Việt mà không có trong danh mục kho quốc tế → tính là Việt.
+   Chỉ chạy lúc sắp tìm YouTube (ít khi), nhớ kết quả theo từ. */
+const IXW = new Map();
+function ixWord(x){
+  if(x.length < 3 || !IDX) return false;
+  if(IXW.has(x)) return IXW.get(x);
+  const has = ix => !!ix && ix.list.some(g => g.hay.includes(' ' + x));
+  const r = has(IDX) && !has(IDX_EN);
+  if(IDX_EN) IXW.set(x, r);
+  return r;
+}
+/* Tìm YouTube bằng kho nào: câu tiếng Việt → kho Việt; còn lại (Anh, Nhật, Hàn, pinyin lạ…) → kho quốc tế, để bài tìm được vào kho quốc tế
+   và không đốt lượt của kho Việt (trước 12/2026 chỉ câu "giống tiếng Anh" mới sang kho quốc tế, romaji Nhật bị đẩy về kho Việt rồi bị bộ lọc Việt bỏ). */
+const useEnFor = raw => enOk && (!looksVietnamese(raw) || (lastKho.q === raw && lastKho.en > 0 && lastKho.vi === 0));
 function quotaLeft(){ return quota ? Math.max(0, quota.limit - quota.used) : null; }
 function ytBtn(label){
   const left = quotaLeft();
