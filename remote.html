@@ -1195,6 +1195,8 @@ const FALLBACK_MSG = {
   timeout: '🎤 YouTube đang phản hồi chậm. Trong lúc chờ, đây là những bài gần giống trong kho:',
   error:   '🎤 Tạm thời chưa tìm được trên YouTube. Đây là những bài gần giống trong kho:',
   nokey:   '🎤 Đây là những bài gần giống trong kho:',
+  short:   '🎤 Từ khoá hơi ngắn. Gõ thêm tên bài hoặc ca sĩ để tìm chính xác hơn. Đây là những bài gần giống trong kho:',
+  pace:    '🎤 Đây là những bài gần giống trong kho, bạn chọn hát luôn nhé:',
   offline: '🎤 Mạng đang chập chờn. Đây là những bài gần giống bạn đã lưu trên máy này:'
 };
 function renderFallback(d, raw, term, en){
@@ -1206,6 +1208,8 @@ function renderFallback(d, raw, term, en){
     const nt = el('div', 'notice'); nt.append(el('div', null, FALLBACK_MSG[d.reason] || FALLBACK_MSG.error));
     if(d.reason === 'timeout' || d.reason === 'error' || d.reason === 'offline'){ const act = el('div', 'secAct'); act.append(btn('↻ Thử tìm lại', 'ghost', () => search(true))); nt.append(act); }
     box.append(nt);
+  }else if(d.reason === 'short'){
+    const nt = el('div', 'notice'); nt.append(el('div', null, FALLBACK_MSG.short)); box.append(nt);          // khách: từ khoá quá ngắn thì nhắc gõ thêm (không nhắc YouTube / lượt tìm)
   }else if(d.reason === 'offline'){
     // Khách: chỉ báo khi mạng của chính họ chập chờn (không nhắc YouTube hay lượt tìm); hết lượt / YouTube chậm / lỗi → im lặng, hiện bài gần giống như kết quả bình thường
     const nt = el('div', 'notice'); nt.append(el('div', null, FALLBACK_MSG.offline));
