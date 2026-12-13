@@ -337,7 +337,7 @@
       <span class="empty">Phím: <kbd>Space</kbd> phát/dừng · <kbd>→</kbd> bài kế · <kbd>M</kbd> tắt tiếng · <kbd>F</kbd> toàn màn hình</span>
       <button class="btn" id="fsBtn">⛶ Toàn màn hình</button>
     </div>
-    <div id="queueStrip"><span class="empty">Hàng chờ trống — chọn bài từ remote.</span></div>
+    <div id="queueStrip"><span class="empty">Hàng chờ trống — quét QR hoặc chạm ＋ ở điện thoại để chọn bài.</span></div>
   </div>
 </div>
 
@@ -1182,7 +1182,7 @@ function paintCount(){
 /* ---------- Hàng chờ ---------- */
 function render(){
   const strip = $('queueStrip'); strip.replaceChildren();
-  if(!queue.length){ const s = document.createElement('span'); s.className='empty'; s.textContent='Hàng chờ trống — chọn bài từ remote.'; strip.append(s); return; }
+  if(!queue.length){ const s = document.createElement('span'); s.className='empty'; s.textContent='Hàng chờ trống — quét QR hoặc chạm ＋ ở điện thoại để chọn bài.'; strip.append(s); return; }
   queue.forEach((it,i)=>{
     const c = document.createElement('div'); c.className = 'qchip' + (i===cur ? ' cur' : '');
     const n = document.createElement('span'); n.className='n'; n.textContent = i+1;

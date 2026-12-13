@@ -123,6 +123,9 @@
   .ctrlRow button{width:54px; height:54px; flex:0 0 auto; background:#2e2e44; border:1.5px solid #5a5a7a; color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; padding:0}
   .ctrlRow button svg{width:26px; height:26px; fill:currentColor}
   .ctrlRow button.primary{width:68px; height:68px; background:linear-gradient(135deg,#7c3aed,#c084fc); border:none; box-shadow:0 6px 20px rgba(139,92,246,.6)} .ctrlRow button.primary svg{width:34px; height:34px}
+  body:not(.wide) #dock .ctrlRow button[data-l]{position:relative; overflow:visible}
+  body:not(.wide) #dock .ctrlRow button[data-l]::after{content:attr(data-l); position:absolute; left:50%; top:calc(100% + 1px); transform:translateX(-50%); font-size:9.5px; font-weight:700; line-height:1; white-space:nowrap; color:var(--quiet,#8a8aa0); letter-spacing:0; pointer-events:none}
+  body:not(.wide) #dock .ctrlRow{padding-bottom:10px}
   .ctrlRow button:active{transform:scale(.94)} .ctrlRow button.off{color:#f87171}
   .vol{display:flex; align-items:center; gap:12px; padding:0 4px}
   .vol .vn{min-width:30px; text-align:right; color:#FFD21A; font-size:15px; font-variant-numeric:tabular-nums}
@@ -161,6 +164,7 @@
   .pkBtns{display:flex; flex-direction:column; gap:10px; padding:10px 16px 0}
   .pkBtns.h{flex-direction:row} .pkBtns.h button{flex:1}
   .pkBtns button{border:none; border-radius:12px; padding:14px 10px; font:inherit; font-weight:800; font-size:16px; color:#fff; background:linear-gradient(135deg,#7c3aed,#a855f7); letter-spacing:.3px}
+  .pkBtns button small{display:block; margin-top:3px; font-size:11.5px; font-weight:600; letter-spacing:0; opacity:.9; text-transform:none; line-height:1.25}
   .pkBtns button.y{background:linear-gradient(135deg,#f59e0b,#fbbf24); color:#2b1400}
   .pkBtns button.r{background:#3a1520; color:#fecdd3; border:1px solid #7f1d1d}
   .pkBtns button.g{background:#20202e; color:var(--ink); border:1px solid var(--line)}
@@ -297,6 +301,9 @@
   body.wide #uiBtn{order:4}
   #uiMenu{display:none; position:fixed; top:54px; right:10px; z-index:80; width:min(320px,calc(100vw - 20px)); background:#fff; color:#24123A; border:1px solid #E2D6F0; border-radius:16px; padding:12px 14px 14px; box-shadow:0 14px 40px rgba(40,8,70,.45)}
   #uiMenu.show{display:block}
+  .aaHint{position:fixed; z-index:85; background:#24123A; color:#fff; font-size:12.5px; font-weight:700; padding:6px 11px; border-radius:10px; box-shadow:0 8px 20px -8px rgba(0,0,0,.6); opacity:0; transform:translateY(-4px); transition:opacity .3s, transform .3s; pointer-events:none}
+  .aaHint.show{opacity:1; transform:none}
+  .aaHint::before{content:''; position:absolute; top:-5px; right:18px; border:5px solid transparent; border-top:0; border-bottom-color:#24123A}
   #uiMenu .uiT{font-size:12.5px; font-weight:800; color:#7B6A91; margin:6px 0 6px; letter-spacing:.3px}
   #uiMenu .uiSeg{display:flex; gap:6px}
   #uiMenu .uiSeg button{flex:1; min-width:0; padding:9px 4px; border-radius:12px; border:1.5px solid #CDB8E3; background:#fff; color:#4B1272; font:inherit; font-size:14px; font-weight:700}
@@ -988,12 +995,19 @@ function pickBox(title, thumb, buttons, horiz){
   const img = $('pkImg'); if(thumb){ img.src = thumb; img.style.display = ''; } else img.style.display = 'none';
   $('pkT').textContent = title;
   const box = $('pkBtns'); box.replaceChildren(); box.classList.toggle('h', !!horiz);
-  buttons.forEach(([label, cls, fn]) => box.append(btn(label, cls, () => { closePick(); fn(); })));
+  buttons.forEach(([label, cls, fn, sub]) => { const b = btn(label, cls, () => { closePick(); fn(); }); if(sub){ const sm = el('small', null, sub); b.append(sm); } box.append(b); });
   $('pk').style.display = 'flex';
 }
 function closePick(){ $('pk').style.display = 'none'; }
 $('vmX').onclick = closeVers; $('vm').addEventListener('click', e => { if(e.target === $('vm')) closeVers(); });
 $('pk').addEventListener('click', e => { if(e.target === $('pk')) closePick(); });
+/* Dòng giải thích dưới 2 nút CHỌN / ƯU TIÊN (khách mới hay bấm ƯU TIÊN vì tưởng "xịn hơn") */
+function pickWhere(prio){
+  let wait = 0;
+  try{ const s = lastState, q = (s && s.queue) || [], cur = s ? s.cur : -1; wait = Math.max(0, q.length - Math.max(cur + 1, 0)); }catch(e){}
+  if(prio) return 'Hát ngay sau bài đang hát, chen lên trước các bài khác';
+  return wait > 0 ? 'Xếp cuối hàng chờ, sau ' + wait + ' bài đang chờ' : 'Xếp vào hàng chờ, tới lượt sẽ hát';
+}
 function addBtn(it, fresh){
   const b = el('button', 'pick', '＋ Chọn');
   const v = el('button', 'addv'); v.type = 'button'; v.setAttribute('aria-label', 'Chọn bài ' + (it.title || '')); v.innerHTML = SVG.plus + SVG.ok; v.onclick = () => b.click();
@@ -1005,7 +1019,7 @@ function addBtn(it, fresh){
     b.textContent = '✓ Đã thêm'; b.classList.add('done'); v.classList.add('done');
     setTimeout(() => { b.textContent = '＋ Chọn'; b.classList.remove('done'); v.classList.remove('done'); }, 2000);
   };
-  b.onclick = () => pickBox(it.title, it.thumb || thumbOf(it.id), [['CHỌN', '', () => add(false)], ['ƯU TIÊN', 'y', () => add(true)]]);
+  b.onclick = () => pickBox(it.title, it.thumb || thumbOf(it.id), [['CHỌN', '', () => add(false), pickWhere(false)], ['ƯU TIÊN', 'y', () => add(true), pickWhere(true)]]);
   const f = document.createDocumentFragment(); f.append(b, v); return f;       // b = nút ẩn (rowTap bấm), v = nút + tròn hiện ra
 }
 /* Chạm vào cả dòng / thẻ bài cũng mở hộp chọn */
@@ -1407,7 +1421,7 @@ function khoRow(v, opts){
   const wrap = el('div', 'card'); wrap.append(row);
   if(opts.versions > 1){
     if(opts.key && opts.chips) addChips(wrap, row, it, opts);
-    else{ const mb = btn('', 'more', () => openVers(it, opts)); mb.append(el('span', 'arr'), document.createTextNode((opts.versions - 1) + ' bản khác')); meta.append(mb); }
+    else{ const mb = btn('', 'more', () => openVers(it, opts)); mb.append(el('span', 'arr'), document.createTextNode((opts.versions - 1) + ' bản khác (tone, beat…)')); meta.append(mb); }
   }
   row.append(addBtn(it, true));
   if(deadIds.has(it.id)) setTimeout(() => markDead(it.id), 0);
@@ -2047,6 +2061,7 @@ const IC = {
   low:'<svg viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9z"/></svg>'
 };
 $('replayBtn').innerHTML = IC.replay; $('playBtn').innerHTML = IC.play; $('nextBtn').innerHTML = IC.next; $('muteBtn').innerHTML = IC.muteKey;
+[['replayBtn', 'Hát lại'], ['nextBtn', 'Qua bài'], ['muteBtn', 'Tắt tiếng'], ['dnBtn', 'Nhỏ'], ['upBtn', 'To']].forEach(([id, l]) => $(id).setAttribute('data-l', l));
 $('dnBtn').innerHTML = IC.low; $('upBtn').innerHTML = IC.vol; $('volLo').innerHTML = IC.low; $('volHi').innerHTML = IC.vol;
 [['sPlay', IC.play], ['sNext', IC.next], ['sReplay', IC.replay], ['sMute', IC.muteKey], ['sDown', IC.low], ['sUp', IC.vol]].forEach(([id, ic]) => { $(id).querySelector('.i').innerHTML = ic; });
 $('sPlay').onclick = () => send('play', { on:!lastPlaying }); $('sNext').onclick = () => send('next'); $('sReplay').onclick = () => send('replay');
@@ -2179,6 +2194,12 @@ stickTop();
   pane.addEventListener('scroll', onScroll, { passive:true });
   $('q').addEventListener('focus', () => set(false));
 })();
+(function(){                                   // lần đầu mở trang: nhắc nhẹ nút Aa là chỉnh cỡ chữ (hiện 5 giây, một lần)
+  try{
+    if(lsGet('bmb_aa_hint')) return; lsSet('bmb_aa_hint', '1');
+    setTimeout(() => { const b = $('uiBtn'); if(!b || b.offsetParent === null) return; const r = b.getBoundingClientRect(); const h = el('div', 'aaHint', 'Chỉnh cỡ chữ'); h.style.top = Math.round(r.bottom + 6) + 'px'; h.style.right = Math.max(8, Math.round(innerWidth - r.right)) + 'px'; document.body.append(h); setTimeout(() => h.classList.add('show'), 30); const kill = () => { h.classList.remove('show'); setTimeout(() => h.remove(), 400); }; setTimeout(kill, 5000); b.addEventListener('click', kill, { once:true }); }, 2500);
+  }catch(e){}
+})();
 $('uiBtn').onclick = e => { e.stopPropagation(); $('uiMenu').classList.toggle('show'); };
 document.addEventListener('click', e => { if(!e.target.closest('#uiMenu') && !e.target.closest('#uiBtn')) $('uiMenu').classList.remove('show'); });
 document.querySelectorAll('#uiMenu .uiSeg button').forEach(b => b.onclick = () => {
@@ -2207,7 +2228,7 @@ $('vol').addEventListener('input', e => { volHold = Date.now(); const v = +e.tar
 $('vol').addEventListener('change', e => { volHold = Date.now(); volSend(+e.target.value, true); });
 ['pointerdown','touchstart'].forEach(ev => $('vol').addEventListener(ev, () => { volDrag = true; volHold = Date.now(); }, { passive:true }));
 ['pointerup','pointercancel','touchend','touchcancel'].forEach(ev => window.addEventListener(ev, () => { if(volDrag){ volDrag = false; volHold = Date.now(); } }, { passive:true }));
-function paintMute(m){ $('muteBtn').innerHTML = m ? IC.mute : IC.muteKey; $('muteBtn').classList.toggle('off', !!m);
+function paintMute(m){ $('muteBtn').setAttribute('data-l', m ? 'Bật tiếng' : 'Tắt tiếng'); $('muteBtn').innerHTML = m ? IC.mute : IC.muteKey; $('muteBtn').classList.toggle('off', !!m);
   $('sMute').querySelector('.i').innerHTML = m ? IC.mute : IC.muteKey; $('sMute').classList.toggle('off', !!m); $('sMute').querySelector('.l').textContent = m ? 'Bật tiếng' : 'Tắt tiếng'; }
 
 /* ---------- Thanh tua bài: kéo thanh hoặc bấm ±10 giây (chỉ hiện khi admin bật trong quầy → Cài đặt) ---------- */
@@ -2317,7 +2338,7 @@ bc.onmessage = ev => {
   ngPaint();
   paintSide(s, q, cur);
   const box = $('queueList'); box.replaceChildren();
-  if(!q.length || (cur >= 0 && cur >= q.length)){ box.append(el('div', 'msg', 'Hàng chờ trống. Chọn bài ở tab Tìm bài.')); return; }
+  if(!q.length || (cur >= 0 && cur >= q.length)){ box.append(el('div', 'msg', 'Hàng chờ trống. Qua tab Tìm bài, chạm dấu ＋ cạnh bài hát để đưa lên TV.')); return; }
   const c0 = Math.max(cur, 0), kOf = i => cur >= 0 ? i - cur : i + 1;
   if(cur >= 0) box.append(queueRow(q[cur], cur, cur, null));
   const nxN = q.length - (cur >= 0 ? cur + 1 : 0);
