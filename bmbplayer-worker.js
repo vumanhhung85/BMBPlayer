@@ -446,6 +446,7 @@ async function handleApi(request, env, ctx) {
         case 'kho.hetluot':              res = await khoHetLuotGhi(env, body); break;          // máy khách báo âm thầm: kho hết lượt tìm YouTube hôm nay (chờ cron gửi Telegram)
         case 'tim.hut':                  res = await timHutGhi(env, body); break;              // khách / máy tính bảng: một lượt tìm hụt (không ghi danh tính)
         case 'admin.timHut':             res = await adminTimHut(env, body); break;
+        case 'admin.knNguon':            res = await adminKnNguon(env, body); break;           // thống kê nguồn phát R2/NAS/YouTube theo ngày, tháng, chi nhánh (chỉ đọc lib_dem)
         case 'nghe.list':                res = await ngheKhachList(env, body); break;          // khách / máy tính bảng (mã kênh phòng: body.r, body.role)
         case 'admin.ngheGet':            res = await adminNgheGet(env, body); break;
         case 'admin.ngheSet':            res = await adminNgheSet(env, body); break;
@@ -2750,6 +2751,24 @@ async function adminTimHut(env, body) {
     ds: (ds.results || []).map(r => ({ q: r.q, lan: r.lan, soPhong: r.soPhong, nMin: r.nMin, nMax: r.nMax, chon: r.chon, cuoi: r.cuoi,
       cn: String(r.cn || '').split(',').filter(Boolean).map(c => ten[c] || c) })),
     theoCn: (theoCn.results || []).map(r => ({ cn: ten[r.cn] || r.cn || '—', lan: r.lan, hut: r.hut }))
+  });
+}
+/* Thống kê nguồn phát (chỉ ĐỌC lib_dem, không thêm gì vào TV): theo ngày, theo chi nhánh trong khoảng chọn, theo tháng (toàn bộ lịch sử) */
+async function adminKnNguon(env, body) {
+  const [q, loi] = await knPhien(env, body);
+  if (loi) return loi;
+  await libBang(env);
+  const [w, b] = knCn(q, 'cn'), ten = await knTenCn(env);
+  const [ng, cn, th] = await Promise.all([
+    env.DB.prepare(`SELECT ngay, src, SUM(n) AS n FROM lib_dem WHERE ngay >= ?${w} GROUP BY ngay, src ORDER BY ngay DESC`).bind(q.tuNgay, ...b).all(),
+    env.DB.prepare(`SELECT cn, src, SUM(n) AS n FROM lib_dem WHERE ngay >= ?${w} GROUP BY cn, src`).bind(q.tuNgay, ...b).all(),
+    env.DB.prepare(`SELECT substr(ngay, 1, 7) AS thang, src, SUM(n) AS n FROM lib_dem WHERE 1 = 1${w} GROUP BY thang, src ORDER BY thang DESC LIMIT 60`).bind(...b).all()
+  ]);
+  const gom = (rs, khoa) => { const m = new Map(); for (const r of rs.results || []) { const k = r[khoa]; if (!m.has(k)) m.set(k, { k, nas: 0, r2: 0, yt: 0, loi: 0, nasloi: 0 }); const o = m.get(k); if (r.src in o) o[r.src] += +r.n || 0; } return [...m.values()]; };
+  return ok({
+    ngay: gom(ng, 'ngay').map(o => ({ ngay: o.k, nas: o.nas, r2: o.r2, yt: o.yt, loi: o.loi, nasloi: o.nasloi })),
+    cn: gom(cn, 'cn').map(o => ({ cn: ten[o.k] || o.k || '—', nas: o.nas, r2: o.r2, yt: o.yt, loi: o.loi, nasloi: o.nasloi })),
+    thang: gom(th, 'thang').map(o => ({ thang: o.k, nas: o.nas, r2: o.r2, yt: o.yt, loi: o.loi, nasloi: o.nasloi }))
   });
 }
 async function adminKnMay(env, body) {
