@@ -266,20 +266,43 @@ public class MainActivity extends Activity {
         if (updWaitVc > 0 && canInstall()) { int vc = updWaitVc; updWaitVc = 0; downloadAndInstall(vc); }
     }
 
-    // Màn hình: TV luôn sáng; máy tính bảng KHÔNG giữ sáng — không chạm quá 3 phút thì tắt (tiết kiệm pin khi khách đã trả phòng)
-    private static final long TABLET_IDLE_MS = 3 * 60 * 1000L;
-    private final Runnable tabletIdle = () -> {
-        try {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF;   // tắt đèn nền; hệ thống ngủ theo thời gian chờ của máy
-            getWindow().setAttributes(lp);
-        } catch (Throwable ignored) {}
+    // Màn hình: TV luôn sáng; máy tính bảng (chạy pin) — 3.7:
+    //  - không chạm 3 phút: làm mờ (chỉ khi phòng KHÔNG đang phát; đang hát thì giữ sáng đủ để nhìn)
+    //  - không chạm 10 phút: tắt đèn nền; riêng lúc phòng đang phát bài thì giữ sáng tới tối đa 30 phút kể từ lần chạm cuối (trần, tránh sáng mãi)
+    // Trang remote.html báo "đang phát" qua BMBNative.setPlaying(true/false). Bản web cũ không báo → coi như không phát (10 phút).
+    private static final long TABLET_DIM_MS = 3 * 60 * 1000L, TABLET_IDLE_MS = 10 * 60 * 1000L, TABLET_PLAY_MAX_MS = 30 * 60 * 1000L, TABLET_TICK_MS = 15 * 1000L;
+    private long lastTouchAt = 0;
+    private volatile boolean webPlaying = false;
+    private boolean tabletDimmed = false;
+    private final Runnable tabletIdle = new Runnable() {
+        @Override public void run() {
+            try {
+                long el = SystemClock.elapsedRealtime() - lastTouchAt;
+                if (el >= (webPlaying ? TABLET_PLAY_MAX_MS : TABLET_IDLE_MS)) {
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    if (root != null) root.setKeepScreenOn(false);
+                    if (web != null) web.setKeepScreenOn(false);
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF;   // tắt đèn nền; hệ thống ngủ theo thời gian chờ của máy
+                    getWindow().setAttributes(lp);
+                    return;   // đã tắt: dừng kiểm; chạm lại thì applyScreenPolicy chạy lại
+                }
+                boolean dim = !webPlaying && el >= TABLET_DIM_MS;
+                if (dim != tabletDimmed) {
+                    tabletDimmed = dim;
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.screenBrightness = dim ? 0.08f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                    getWindow().setAttributes(lp);
+                }
+            } catch (Throwable ignored) {}
+            ui.postDelayed(this, TABLET_TICK_MS);
+        }
     };
 
     private void applyScreenPolicy() {
         ui.removeCallbacks(tabletIdle);
-        boolean tab = "tablet".equals(mode), keepOn = "tv".equals(mode) || "lon".equals(mode);   // 3.4: màn lớn cố định luôn sáng (trang tự hiện màn chờ)
+        boolean tab = "tablet".equals(mode), keepOn = "tv".equals(mode) || "lon".equals(mode) || tab;   // 3.7: máy chọn bài giữ sáng tới khi bộ đếm tabletIdle tự tắt (trước đây theo thời gian chờ hệ thống)
+        tabletDimmed = false; lastTouchAt = SystemClock.elapsedRealtime();   // 3.4: màn lớn cố định luôn sáng (trang tự hiện màn chờ)
         Window w = getWindow();
         try {
             WindowManager.LayoutParams lp = w.getAttributes();
@@ -291,7 +314,7 @@ public class MainActivity extends Activity {
         if (root != null) root.setKeepScreenOn(keepOn);
         if (web != null) web.setKeepScreenOn(keepOn);
         applyWindowMode();
-        if (tab) ui.postDelayed(tabletIdle, TABLET_IDLE_MS);
+        if (tab) ui.postDelayed(tabletIdle, TABLET_TICK_MS);
     }
 
     @Override
@@ -1604,6 +1627,10 @@ public class MainActivity extends Activity {
         /** 2.9: trang hỏi "app này có cho phát video http của NAS quán trong trang https không?". Bản cũ không có hàm này → trang bỏ qua NAS http. */
         @JavascriptInterface
         public boolean mixedOk() { return true; }
+
+        /** 3.7: trang máy chọn bài báo phòng đang phát bài (true) hay không (false) — để giữ sáng màn tối đa 30 phút thay vì 10. */
+        @JavascriptInterface
+        public void setPlaying(boolean on) { webPlaying = on; }
 
         /** 3.4: trang máy chọn bài gửi mã PIN nhân viên (đã băm) của chi nhánh: "<chi nhánh>:<sha256 64 ký tự>", rỗng = quầy chưa đặt / đã xoá. */
         @JavascriptInterface
