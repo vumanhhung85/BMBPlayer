@@ -443,6 +443,7 @@ async function handleApi(request, env, ctx) {
         case 'admin.decoSet':            res = await adminDecoSet(env, body); break;
         case 'admin.scoreGet':           res = await adminScoreGet(env, body); break;
         case 'admin.scoreSet':           res = await adminScoreSet(env, body); break;
+        case 'kho.hetluot':              res = await khoHetLuotGhi(env, body); break;          // máy khách báo âm thầm: kho hết lượt tìm YouTube hôm nay (chờ cron gửi Telegram)
         case 'tim.hut':                  res = await timHutGhi(env, body); break;              // khách / máy tính bảng: một lượt tìm hụt (không ghi danh tính)
         case 'admin.timHut':             res = await adminTimHut(env, body); break;
         case 'nghe.list':                res = await ngheKhachList(env, body); break;          // khách / máy tính bảng (mã kênh phòng: body.r, body.role)
@@ -2700,6 +2701,35 @@ async function timHutGhi(env, body) {
   await env.DB.prepare('INSERT INTO tim_hut (t, cn, phong_id, phong, q, qn, n, chon) VALUES (?,?,?,?,?,?,?,?)')
     .bind(Date.now(), String(kk.branch || '').slice(0, 40), kk.id, (p && p.ten_phong) || '', q, timChuan(q), n, body.chon ? 1 : 0).run();
   return ok({});
+}
+/* ---------- Hết lượt tìm YouTube (12/2026): khách không thấy gì; admin nhận 1 tin Telegram/ngày (ngày theo giờ Thái Bình Dương, như hạn mức YouTube), ngoài giờ yên lặng ---------- */
+const ngayPacific = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(t));
+async function khoHetLuotGhi(env, body) {
+  const [kk, loi] = await kenhKhach(env, body);
+  if (loi) return loi;
+  await loiBang(env);
+  const ten = await knTenCn(env);
+  await env.DB.prepare(`INSERT OR IGNORE INTO loi_canhbao (khoa, luc, cho) VALUES (?, 0, ?)`).bind('luot:' + ngayPacific(), String(ten[kk.branch] || kk.branch || '').slice(0, 60)).run();
+  return ok({});
+}
+async function canhBaoHetLuot(env, now = Date.now()) {
+  if (String(env.TG_LOIPHAT || '1') === '0') return { gui: 0 };
+  await loiBang(env);
+  const cfg = await loiCfg(env), gioVn = new Date(now + VN_MS).getUTCHours();
+  if (gioVn >= cfg.yenLang[0] || gioVn < cfg.yenLang[1]) return { gui: 0, yen: true };      // đêm: để nguyên (chờ), sáng cron gửi
+  const { results } = await env.DB.prepare(`SELECT khoa, cho FROM loi_canhbao WHERE khoa LIKE 'luot:%' AND luc = 0 ORDER BY khoa`).all();
+  if (!(results || []).length) return { gui: 0 };
+  const hom = 'luot:' + ngayPacific(now), moi = results.filter(r => r.khoa === hom), cu = results.filter(r => r.khoa !== hom);
+  const [token, chats] = await Promise.all([tgToken(env), knCbNguoiNhan(env)]);
+  if (!token || !chats.length) return { gui: 0 };
+  const gio = new Date(now + VN_MS).toISOString().slice(11, 16);
+  const tin = '🔎 <b>Kho hết lượt tìm YouTube hôm nay</b>' + (moi[0] && moi[0].cho ? ' (phát hiện đầu tiên ở ' + escHtml(moi[0].cho) + ')' : '') + '\n'
+    + 'Khách không thấy thông báo gì; vẫn chọn được bài trong kho và dán link. Hạn mức mở lại khoảng 14h–15h giờ Việt Nam. Xem: Quầy → 🎵 Kho.\n🕐 ' + gio;
+  let guiDuoc = 0;
+  if (moi.length) for (const c of chats) { const r = await tgGoi(token, 'sendMessage', { chat_id: c, text: tin, parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => null); if (r && r.ok) guiDuoc++; }
+  const dong = cu.concat(guiDuoc ? moi : []).map(r => env.DB.prepare(`UPDATE loi_canhbao SET luc = ? WHERE khoa = ?`).bind(now, r.khoa));   // ngày cũ (báo trễ): bỏ qua, chỉ đánh dấu
+  if (dong.length) await env.DB.batch(dong);
+  return { gui: guiDuoc };
 }
 async function adminTimHut(env, body) {
   const [q, loi] = await knPhien(env, body);
@@ -4991,7 +5021,7 @@ async function adminBaoCaoThu(env, body) {
 
 export default {
   async scheduled(event, env, ctx){      // Cron Trigger (wrangler.toml → [triggers]): báo cáo sáng 07:55 giờ Việt Nam
-    if(event.cron === '*/30 * * * *') ctx.waitUntil(canhBaoLoi(env).catch(e => console.error('canhBaoLoi', e)));      // 12/2026: cảnh báo lỗi phát tăng bất thường
+    if(event.cron === '*/30 * * * *'){ ctx.waitUntil(canhBaoLoi(env).catch(e => console.error('canhBaoLoi', e))); ctx.waitUntil(canhBaoHetLuot(env).catch(e => console.error('canhBaoHetLuot', e))); }      // 12/2026: cảnh báo lỗi phát tăng bất thường
     else ctx.waitUntil(baoCaoSang(env).catch(e => console.error('baoCaoSang', e)));
   },
   async fetch(req, env, ctx){

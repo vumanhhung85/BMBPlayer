@@ -855,7 +855,7 @@ function showApiError(e){
   if(!e || e.reason === 'noconfig') return;
   if(e.status === 401){ needConfig(); return msg('Sai mật khẩu hoặc địa chỉ Worker.', true); }
   if(e.reason === 'origin') return msg('Worker từ chối địa chỉ trang này. Thêm ' + location.origin + ' vào biến ALLOWED_ORIGINS của Worker.', true);
-  if(e.reason === 'quotaExceeded'){ setCount(100); return msg('Hết lượt tìm hôm nay (100 lượt/ngày). Vẫn chọn được bài trong kho và thêm bằng link. Hạn mức reset khoảng 14h–15h giờ Việt Nam.', true); }
+  if(e.reason === 'quotaExceeded'){ setCount(100); hetLuotBao(); return msg('Chưa tìm thêm được lúc này. Bạn vẫn chọn được bài trong kho hoặc dán link bài hát.', true); }
   if(e.reason === 'notEmbeddable') return msg('Chủ video không cho phép phát nhúng nên player không phát được video này.', true);
   if(e instanceof TypeError) return msg('Không kết nối được tới Worker (mạng, địa chỉ sai hoặc bị chặn CORS).', true);
   msg(e.message || 'Có lỗi xảy ra', true);
@@ -872,18 +872,19 @@ let quota = null;   // { used, limit } do Worker kho đếm, chung cho mọi má
 /* Nhân viên (đã nhập mật khẩu ở nút ⚙) thấy số lượt tìm YouTube và lý do; khách và máy tính bảng phòng thì KHÔNG: hết lượt thì im lặng, hiện bài gần giống trong kho.
    Có try/catch vì được gọi sớm hơn khai báo passBad/guestTok → mặc định coi là khách (im lặng). */
 function staffView(){ try{ return !!cfg.pass && !(passBad && guestTok); }catch(e){ return false; } }
-function setQuota(q){ if(q && typeof q.used === 'number'){ quota = q; showQuota(); } }
+function setQuota(q){ if(q && typeof q.used === 'number'){ quota = q; showQuota(); if(q.limit - q.used <= 0) hetLuotBao(); } }
+/* 12/2026: hết lượt tìm YouTube KHÔNG hiện trên máy khách (khách hiểu nhầm là app thiếu bài). Chỉ báo âm thầm về Worker: Worker gửi Telegram cho admin (ngoài 23–07, mỗi ngày 1 lần). Trạng thái hạn mức xem ở tab Kho (quầy/admin). */
+function hetLuotBao(){
+  try{
+    if(!bc || !bc.token) return;
+    const day = pacificDay(); if(lsGet('bmb_hetluot_bao') === day) return; lsSet('bmb_hetluot_bao', day);
+    fetch(phongApi() + '/api', { method:'POST', keepalive:true, headers:{ 'content-type':'application/json' }, body: JSON.stringify({ action:'kho.hetluot', r:bc.token, ngay:day }) }).catch(() => {});
+  }catch(e){}
+}
 function showQuota(){
   const line = $('quotaLine');
   line.textContent = ''; line.style.display = 'none'; line.classList.remove('low');
-  if(!hasKho()) return;
-  if(!staffView()) return;                    // khách không cần biết lượt tìm YouTube (chỉ nhân viên có mật khẩu mới thấy)
-  if(!quota) return;
-  const left = Math.max(0, quota.limit - quota.used);
-  if(left > 10) return;                       // chỉ nhắc khi sắp hết lượt tìm YouTube
-  line.style.display = '';
-  line.textContent = left ? 'Chỉ còn ' + left + ' lượt tìm thêm trên YouTube hôm nay.' : 'Đã hết lượt tìm thêm trên YouTube hôm nay, vẫn chọn được bài trong kho.';
-  line.classList.add('low');
+  // 12/2026: không hiện số lượt / hết lượt tìm YouTube trên remote (cả khách lẫn máy có mật khẩu); xem ở tab Kho
 }
 
 /* ---------- Nhận diện link YouTube ---------- */
@@ -1105,7 +1106,7 @@ const useEnFor = raw => enOk && (looksEnglish(raw) || (lastKho.q === raw && last
 function quotaLeft(){ return quota ? Math.max(0, quota.limit - quota.used) : null; }
 function ytBtn(label){
   const left = quotaLeft();
-  return btn(label + (staffView() && left != null && left <= 10 ? ' (còn ' + left + ' lượt)' : ''), 'ghost', () => search(true));
+  return btn(label, 'ghost', () => search(true));
 }
 function showGate(raw, n){
   gateFor = raw;
@@ -1134,7 +1135,7 @@ function renderYT(d, term, fromCache, en){
   }
 }
 const FALLBACK_MSG = {
-  limit:   '🎤 Hôm nay đã dùng hết lượt tìm YouTube (mở lại khoảng 14h–15h). Đây là những bài gần giống trong kho, bạn chọn hát luôn nhé:',
+  limit:   '🎤 Đây là những bài gần giống trong kho, bạn chọn hát luôn nhé:',
   timeout: '🎤 YouTube đang phản hồi chậm. Trong lúc chờ, đây là những bài gần giống trong kho:',
   error:   '🎤 Tạm thời chưa tìm được trên YouTube. Đây là những bài gần giống trong kho:',
   nokey:   '🎤 Đây là những bài gần giống trong kho:',
@@ -1143,6 +1144,7 @@ const FALLBACK_MSG = {
 function renderFallback(d, raw, term, en){
   const box = $('results'); box.replaceChildren();
   // hết lượt: nhớ lại để ẩn nút "Tìm thêm" (không để khách bấm rồi nhận lại đúng danh sách kho)
+  if(d.reason === 'limit') hetLuotBao();
   if(d.reason === 'limit' && quotaLeft() !== 0){ const lim = (quota && quota.limit) || 100; setQuota({ used:lim, limit:lim }); }
   if(staffView()){
     const nt = el('div', 'notice'); nt.append(el('div', null, FALLBACK_MSG[d.reason] || FALLBACK_MSG.error));
@@ -1575,7 +1577,7 @@ async function renderKho(){
     const gv = d.groups || [], ge = (de.groups || []).map(x => Object.assign({}, x, { en:true, best:Object.assign({}, x.best, { en:true }) }));
     const g = (looksEnglish(raw) ? ge.concat(gv) : gv.concat(ge)).slice(0, 30);
     lastKho = { q:raw, n:g.length, vi:gv.length, en:ge.length };
-    if(!g.length){ box.replaceChildren(khoHead('Kho karaoke (0 bài)'), el('div', 'msg', !staffView() ? 'Kho chưa có bài khớp. Bấm Tìm để xem thêm bài gần giống.' : quotaLeft() === 0 ? 'Kho chưa có bài khớp. Hôm nay đã hết lượt tìm YouTube, bấm Tìm để xem bài gần giống trong kho.' : 'Kho chưa có bài khớp. Bấm Tìm để tìm trên YouTube; bài tìm được sẽ tự vào kho.')); return 0; }
+    if(!g.length){ box.replaceChildren(khoHead('Kho karaoke (0 bài)'), el('div', 'msg', !staffView() ? 'Kho chưa có bài khớp. Bấm Tìm để xem thêm bài gần giống.' : 'Kho chưa có bài khớp. Bấm Tìm để xem thêm bài gần giống.')); return 0; }
     await showGroups(box, g, seq, '');
     return g.length;
   }catch(e){
