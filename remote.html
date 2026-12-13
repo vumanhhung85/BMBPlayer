@@ -788,12 +788,12 @@ if(LON){ document.body.classList.add('lon'); const l = document.createElement('l
       const auto = document.visibilityState !== 'visible' || Date.now() - hiddenAt < 2000 || (document.body && document.body.classList.contains('kb')) || Date.now() - typedAt < 8000;
       if(auto || ++manualExits <= 3) arm(); };
     document.addEventListener('fullscreenchange', fsx); document.addEventListener('webkitfullscreenchange', fsx);
-    /* 12/2026: Android hiện dòng chữ đen "Để thoát toàn màn hình…" ~5 giây ở đáy màn, che thanh điều khiển và chạm vào không xuyên qua. Web không phát hiện được dòng chữ này nên chỉ nâng thanh lên trong 5 giây ngay sau khi vừa vào toàn màn hình (chỉ Chrome: APK/máy tính bảng đã return ở trên). Tắt: đặt LIFT_HINT = false. */
+    /* 12/2026: Android hiện dòng chữ đen "Để thoát toàn màn hình…" ~5 giây ở đáy màn, che thanh điều khiển và chạm vào không xuyên qua. Web không phát hiện được dòng chữ này nên chỉ nâng thanh lên trong 7 giây ngay sau khi vừa vào toàn màn hình (chỉ Chrome: APK/máy tính bảng đã return ở trên). Tắt: đặt LIFT_HINT = false. */
     const IS_CHROMIUM = (() => { try{ const d = navigator.userAgentData; if(d && d.brands) return d.brands.some(b => /Chromium/i.test(b.brand)); }catch(e){} return /Chrome\//.test(navigator.userAgent) && !/Firefox|FxiOS|CriOS/.test(navigator.userAgent); })();
     const LIFT_HINT = IS_CHROMIUM && /Android/i.test(navigator.userAgent); let liftT = 0;   // chỉ Chromium trên Android (Safari iPhone, Firefox chưa kiểm chứng → không nâng)
     const lift = () => { if(!LIFT_HINT) return; clearTimeout(liftT);
       if(!isFs()){ document.body.classList.remove('fsLift'); return; }
-      document.body.classList.add('fsLift'); liftT = setTimeout(() => document.body.classList.remove('fsLift'), 5000); };
+      document.body.classList.add('fsLift'); liftT = setTimeout(() => document.body.classList.remove('fsLift'), 7000); };
     document.addEventListener('fullscreenchange', lift); document.addEventListener('webkitfullscreenchange', lift);
     document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible') hiddenAt = Date.now(); else if(!isFs()) arm(); });
     addEventListener('pageshow', () => { if(!isFs()) arm(); });
