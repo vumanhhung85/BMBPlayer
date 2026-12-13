@@ -115,7 +115,7 @@
   .err{color:#fecdd3}
 
   #dock{transition:bottom .4s ease}
-  body.fsLift:not(.wide) #dock{bottom:150px}   /* 12/2026: 5 giây đầu sau khi vào toàn màn hình trên Chrome, nâng thanh điều khiển lên trên dòng chữ hướng dẫn thoát của Android */
+  body.fsLift:not(.wide) #dock{bottom:clamp(90px,28vw,130px)}   /* 12/2026: 5 giây đầu sau khi vào toàn màn hình trên Chrome, nâng thanh điều khiển lên trên dòng chữ hướng dẫn thoát của Android */
   #dock{position:fixed; left:0; right:0; bottom:0; background:#15151f; border-top:1px solid #3a3a52; box-shadow:0 -8px 20px rgba(0,0,0,.6); padding:10px 16px calc(10px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px}
   .ctrlRow .vn{min-width:26px; text-align:center; color:#FFD21A; font-size:14px; font-variant-numeric:tabular-nums}
   @media (max-width:420px){ .ctrlRow{gap:6px !important} .ctrlRow button{width:42px !important; height:42px !important} .ctrlRow button svg{width:22px !important; height:22px !important} .ctrlRow button.primary{width:54px !important; height:54px !important} .ctrlRow .vn{min-width:24px; font-size:13px} }
