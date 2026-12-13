@@ -41,7 +41,7 @@
   #paneSearch #searchBox{position:sticky; top:var(--stickTop, 0px); z-index:25; background:var(--bg)}
   #paneSearch #searchBox.stuck{box-shadow:0 8px 16px -8px rgba(0,0,0,.7)}
   #searchBox input{flex:1; background:var(--panel); border:1px solid var(--line); color:var(--ink); border-radius:999px; padding:9px 16px; font-size:16px}
-  #searchBox button{background:linear-gradient(135deg,#7c3aed,#a855f7); border:none; color:#fff; font-weight:700; border-radius:999px; padding:0 16px; font-size:18px}
+  #searchBox > button{background:linear-gradient(135deg,#7c3aed,#a855f7); border:none; color:#fff; font-weight:700; border-radius:999px; padding:0 16px; font-size:18px}
   #detect{display:none; gap:8px; padding:0 16px 8px; flex-wrap:wrap}
   #detect button, .secAct button{background:var(--accent); border:none; color:#fff; font-weight:700; border-radius:10px; padding:8px 12px; font-size:13px}
   .secAct button.ghost{background:#20202e; border:1px solid var(--line)}
@@ -333,7 +333,7 @@
   #paneSearch #searchBox.stuck{ box-shadow:0 8px 16px -8px rgba(75,18,114,.35) }
   #searchBox input{ background:#fff; border:1px solid #CDB8E3; color:var(--ink) }
   #searchBox input:focus{ outline:none; border-color:var(--accent2); box-shadow:0 0 0 3px rgba(139,47,190,.15) }
-  #searchBox button{ background:var(--grape) }
+  #searchBox > button{ background:var(--grape) }
   #detect button, .secAct button{ background:var(--grape) }
   .secAct button.ghost{ background:#fff; color:var(--ink); border:1px solid var(--line) }
   .hotTabs{ background:#fff; border:1px solid var(--line) }
@@ -434,7 +434,7 @@
   #paneSearch #searchBox{ padding:10px 12px 6px }
   #searchBox input{ border:2px solid #8B2FBE; padding:10px 16px; box-shadow:0 6px 16px -10px rgba(139,47,190,.8) }
   #searchBox input{ min-width:0 }
-  #searchBox button{ flex:0 0 auto; padding:0 20px; font-size:15px; font-weight:800 }
+  #searchBox > button{ flex:0 0 auto; padding:0 20px; font-size:15px; font-weight:800 }
   .secHead{ padding:10px 0 4px; font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--quiet) } .secHead b{ font-weight:800 }
   .secAct{ text-transform:none; letter-spacing:0 }
   .row{ gap:11px; padding:9px 0 }
@@ -503,9 +503,8 @@
      2 nút tua 10s hẹp lại để thanh tua dài hơn. Chỉ màn hẹp ≤520px: máy tính bảng / màn lớn giữ nguyên. */
   @media (max-width:520px){
     body:not(.wide) #paneSearch #searchBox{ padding:6px 12px 6px }
-    body:not(.wide) #khoSec > .modeBar:first-child{ padding-top:0 }
-    body:not(.wide) #khoSec .modeBar + .secHead{ padding:6px 0 0; min-height:0 }
-    body:not(.wide) #khoSec .modeBar + .secHead .secAct button{ height:26px; min-width:30px; padding:0 9px; font-size:14px; line-height:1; border-radius:13px }
+    body:not(.wide) #khoSec > .secHead:first-child{ padding:6px 0 0; min-height:0 }
+    body:not(.wide) #khoSec > .secHead:first-child .secAct button{ height:26px; min-width:30px; padding:0 9px; font-size:14px; line-height:1; border-radius:13px }
     body:not(.wide) .seekRow{ gap:5px }
     body:not(.wide) .seekRow .sk{ min-width:0; padding:0 7px; font-size:11.5px; letter-spacing:-.2px }
     body:not(.wide) .seekRow .tm{ min-width:0; font-size:12px }
@@ -520,6 +519,15 @@
   .modeBar .hotTabs .kmic{display:inline-flex; align-items:center; gap:3px; height:30px; padding:0 8px 0 7px; margin:0 1px 0 2px; border-radius:15px; font-size:13px; font-weight:900; letter-spacing:.3px; line-height:1; color:#5b3a00; background:linear-gradient(135deg,#ffe27a,#ffc928); box-shadow:0 2px 6px -2px rgba(120,80,0,.5); white-space:nowrap}
   .modeBar .hotTabs button.ngb{color:#be185d; box-shadow:inset 0 0 0 1.5px #ec4899; background:rgba(236,72,153,.08); margin-left:3px}
   .modeBar .hotTabs button.ngb.on{background:linear-gradient(135deg,#ec4899,#8b5cf6); color:#fff; box-shadow:0 4px 14px -4px rgba(236,72,153,.7)}
+  /* 12/2026: điện thoại — hàng KARA gộp vào khung dính của ô tìm (#modeHost): cùng ẩn khi cuộn xuống, cùng hiện khi cuộn lên.
+     Nghe nhạc dồn sang phải, ngăn với cụm KARA bằng 1 gạch đứng nhẹ ở giữa khoảng trống. */
+  #searchBox{flex-wrap:wrap; row-gap:6px}
+  #modeHost{flex:1 1 100%; min-width:0} #modeHost:empty{display:none}
+  #modeHost .modeBar{padding:0}
+  #modeHost .modeBar .hotTabs.kara{display:flex; width:100%; box-sizing:border-box}
+  .modeBar .hotTabs .msep{flex:1 1 auto; min-width:14px; align-self:stretch; display:flex; justify-content:center}
+  .modeBar .hotTabs .msep::before{content:''; width:1.5px; margin:6px 0; border-radius:1px; background:var(--line, #E2D6F0)}
+  .modeBar .hotTabs .msep + button.ngb{margin-left:0}
   @media (max-width:430px){ .modeBar .hotTabs button{padding:7px 9px} .modeBar .hotTabs .kmic{padding:0 6px 0 5px} }
   .ngChips{display:flex; gap:8px; overflow-x:auto; padding:8px 0 6px; scrollbar-width:none; -webkit-overflow-scrolling:touch}
   .ngChips::-webkit-scrollbar{display:none}
@@ -657,6 +665,7 @@
   <div id="searchBox">
     <input id="q" type="search" placeholder="Gõ tên bài hát…" autocomplete="off" enterkeyhint="go">
     <button id="goBtn" aria-label="Tìm">Tìm</button>
+    <div id="modeHost"></div>
   </div>
   <div id="detect"></div>
   <div class="opt" id="quotaLine"></div>
@@ -1553,12 +1562,13 @@ async function renderKho(){
     // khách đã vào phòng nhưng phòng không cấp vé kho → nói rõ thay vì để trống (thường do Worker bmbplayer thiếu secret GUEST_SECRET)
     if(GUEST && noTicket) box.replaceChildren(khoHead('Kho karaoke'), el('div', 'hint err', 'Danh sách bài của quán chưa mở được cho phòng này, nhờ nhân viên kiểm tra (mã: thiếu vé kho). Vẫn tìm được trên YouTube bằng nút Tìm.'));
     else box.replaceChildren();
+    modePlace(null);
     return 0;
   }
   const raw = $('q').value.trim(), p = parseYT(raw), seq = ++khoSeq;
   chipReset();
   if(raw !== gateFor && gateFor){ gateFor = ''; if($('results').querySelector('.notice')) $('results').replaceChildren(); }
-  if(raw) feedReset();
+  if(raw){ feedReset(); modePlace(null); }
   if(p.vid || p.list){ box.replaceChildren(); return 0; }
   try{
     if(!raw){
@@ -1616,6 +1626,7 @@ function modeBar(cur){            // cur: 'vi' | 'en' | 'nghe' — MỘT hàng b
     [['vi', 'Nhạc Việt'], ['en', 'Quốc tế']].forEach(([k, label]) => { const b = el('button', cur === k ? 'on' : null, label); b.type = 'button'; b.onclick = () => setMode(k); t.append(b); });
   }
   if(NG.on){
+    if(enOk) t.append(el('i', 'msep'));                                          // gạch đứng: tách cụm KARA với Nghe nhạc (Nghe nhạc dồn phải)
     const b = el('button', 'ngb' + (cur === 'nghe' ? ' on' : ''), '🎧 Nghe nhạc'); b.type = 'button'; b.onclick = () => setMode('nghe'); t.append(b);
   }
   bar.append(t);
@@ -1628,11 +1639,17 @@ function setMode(k){
   if(k === 'nghe'){ NG.grp = ''; ngLoad(false); }
   ngUi(); renderKho();
 }
+/* Điện thoại: hàng chọn mục nằm trong khung dính của ô tìm (#modeHost). Màn rộng / màn lớn: giữ trong danh sách như cũ. Trả về bar nếu phải chèn vào danh sách. */
+function modePlace(bar){
+  const h = $('modeHost'); h.replaceChildren();
+  if(bar && !document.body.classList.contains('wide')){ h.append(bar); return null; }
+  return bar;
+}
 function hotHead(en, n){
   const act = el('span', 'secAct');
   act.append(btn('↻', 'ghost', () => { if(en) hotCacheEn = null; else hotCache = null; renderKho(); }));
   const head = el('div', 'secHead'); head.append(el('b', null, (en ? '🌍 Quốc tế hot' : '🔥 Bài hot') + (n != null ? ' (' + n + ')' : ''))); head.append(act);
-  const bar = modeBar(en ? 'en' : 'vi'), f = document.createDocumentFragment(); if(bar) f.append(bar); f.append(head);
+  const bar = modePlace(modeBar(en ? 'en' : 'vi')), f = document.createDocumentFragment(); if(bar) f.append(bar); f.append(head);
   return f;
 }
 
@@ -1665,7 +1682,7 @@ function ngLoad(force){
 }
 function renderNghe(box){
   $('results').replaceChildren();
-  box.replaceChildren(); const bar = modeBar('nghe'); if(bar) box.append(bar);
+  box.replaceChildren(); const bar = modePlace(modeBar('nghe')); if(bar) box.append(bar);
   if(!NG.loaded){ box.append(el('div', 'hint', 'Đang tải danh sách…')); ngLoad(false); return 0; }
   const raw = $('q').value.trim(), toks = nd(raw).split(/\s+/).filter(Boolean);
   if(NG.groups.length > 1){
