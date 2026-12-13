@@ -1538,8 +1538,58 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 29) {
                 try { android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE); if (pm != null) o.put("th", pm.getCurrentThermalStatus()); } catch (Throwable ignored) {}
             }
+            // 3.7.1: phần cố định của máy (tính MỘT lần rồi nhớ, không tốn gì thêm) — chỉ lấy nếu máy cho, không cố
+            org.json.JSONObject f = staticInfo();
+            java.util.Iterator<String> it = f.keys();
+            while (it.hasNext()) { String k = it.next(); o.put(k, f.get(k)); }
         } catch (Throwable ignored) {}
         return o.toString();
+    }
+
+    private org.json.JSONObject staticInfoCache;
+
+    /** 3.7.1 — thông tin cố định để quản lý danh sách TV/MTB (không có dữ liệu cá nhân). Mọi mục đều lấy nếu máy cho, thiếu thì bỏ qua.
+     *  aid = ANDROID_ID (đổi khi khôi phục cài đặt gốc) · ser = số serial (chỉ Android ≤ 8 mới đọc được, đời mới app thường không đọc được)
+     *  br/hw/abi/cpu = nhãn hiệu / chip / kiến trúc / số nhân · sc = màn hình "rộng x cao @dpi" · sp = bản vá bảo mật · fw = bản phần mềm máy
+     *  hd = bộ giải mã video bằng PHẦN CỨNG (bit: 1 H.264, 2 H.265, 4 VP9, 8 AV1) · stt = bộ nhớ trong tổng (MB) · av = mã bản app · fi = lúc cài app lần đầu */
+    @SuppressWarnings("deprecation")
+    private synchronized org.json.JSONObject staticInfo() {
+        if (staticInfoCache != null) return staticInfoCache;
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            try { String a = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ANDROID_ID); if (a != null && !a.isEmpty()) o.put("aid", a); } catch (Throwable ignored) {}
+            if (Build.VERSION.SDK_INT <= 25) {
+                try { String sr = Build.SERIAL; if (sr != null && !sr.isEmpty() && !"unknown".equalsIgnoreCase(sr)) o.put("ser", sr); } catch (Throwable ignored) {}
+            }
+            o.put("br", Build.BRAND); o.put("hw", Build.HARDWARE);
+            try { if (Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0) o.put("abi", Build.SUPPORTED_ABIS[0]); } catch (Throwable ignored) {}
+            o.put("cpu", Runtime.getRuntime().availableProcessors());
+            try { android.util.DisplayMetrics dm = getResources().getDisplayMetrics(); o.put("sc", dm.widthPixels + "x" + dm.heightPixels + "@" + dm.densityDpi); } catch (Throwable ignored) {}
+            if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SECURITY_PATCH != null) o.put("sp", Build.VERSION.SECURITY_PATCH);
+            if (Build.DISPLAY != null) o.put("fw", Build.DISPLAY);
+            try { android.os.StatFs sf = new android.os.StatFs(android.os.Environment.getDataDirectory().getAbsolutePath()); o.put("stt", sf.getTotalBytes() / 1048576L); } catch (Throwable ignored) {}
+            try { android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0); o.put("av", pi.versionCode); o.put("fi", pi.firstInstallTime); } catch (Throwable ignored) {}
+            if (Build.VERSION.SDK_INT >= 21) {
+                try {
+                    int hd = 0;
+                    for (android.media.MediaCodecInfo ci : new android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
+                        if (ci.isEncoder()) continue;
+                        boolean hard = Build.VERSION.SDK_INT >= 29 ? ci.isHardwareAccelerated()
+                                : !(ci.getName().startsWith("OMX.google.") || ci.getName().startsWith("c2.android."));
+                        if (!hard) continue;
+                        for (String ty : ci.getSupportedTypes()) {
+                            if ("video/avc".equalsIgnoreCase(ty)) hd |= 1;
+                            else if ("video/hevc".equalsIgnoreCase(ty)) hd |= 2;
+                            else if ("video/x-vnd.on2.vp9".equalsIgnoreCase(ty)) hd |= 4;
+                            else if ("video/av01".equalsIgnoreCase(ty)) hd |= 8;
+                        }
+                    }
+                    o.put("hd", hd);
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable ignored) {}
+        staticInfoCache = o;
+        return o;
     }
 
     /** 3.3 — mạng thật của máy (trình duyệt trong app không đọc được): t = e dây LAN / w wifi / m di động / o khác / n không mạng,
