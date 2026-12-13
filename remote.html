@@ -1003,10 +1003,7 @@ $('vmX').onclick = closeVers; $('vm').addEventListener('click', e => { if(e.targ
 $('pk').addEventListener('click', e => { if(e.target === $('pk')) closePick(); });
 /* Dòng giải thích dưới 2 nút CHỌN / ƯU TIÊN (khách mới hay bấm ƯU TIÊN vì tưởng "xịn hơn") */
 function pickWhere(prio){
-  let wait = 0;
-  try{ const s = lastState, q = (s && s.queue) || [], cur = s ? s.cur : -1; wait = Math.max(0, q.length - Math.max(cur + 1, 0)); }catch(e){}
-  if(prio) return 'Hát ngay sau bài đang hát, chen lên trước các bài khác';
-  return wait > 0 ? 'Xếp cuối hàng chờ, sau ' + wait + ' bài đang chờ' : 'Xếp vào hàng chờ, tới lượt sẽ hát';
+  return prio ? 'Hát ngay tiếp theo' : 'Xếp cuối hàng chờ';
 }
 function addBtn(it, fresh){
   const b = el('button', 'pick', '＋ Chọn');
