@@ -114,6 +114,8 @@
   .msg{color:var(--quiet); text-align:center; padding:26px 0; line-height:1.6}
   .err{color:#fecdd3}
 
+  #dock{transition:bottom .4s ease}
+  body.fsLift:not(.wide) #dock{bottom:150px}   /* 12/2026: 5 giây đầu sau khi vào toàn màn hình trên Chrome, nâng thanh điều khiển lên trên dòng chữ hướng dẫn thoát của Android */
   #dock{position:fixed; left:0; right:0; bottom:0; background:#15151f; border-top:1px solid #3a3a52; box-shadow:0 -8px 20px rgba(0,0,0,.6); padding:10px 16px calc(10px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px}
   .ctrlRow .vn{min-width:26px; text-align:center; color:#FFD21A; font-size:14px; font-variant-numeric:tabular-nums}
   @media (max-width:420px){ .ctrlRow{gap:6px !important} .ctrlRow button{width:42px !important; height:42px !important} .ctrlRow button svg{width:22px !important; height:22px !important} .ctrlRow button.primary{width:54px !important; height:54px !important} .ctrlRow .vn{min-width:24px; font-size:13px} }
@@ -786,6 +788,13 @@ if(LON){ document.body.classList.add('lon'); const l = document.createElement('l
       const auto = document.visibilityState !== 'visible' || Date.now() - hiddenAt < 2000 || (document.body && document.body.classList.contains('kb')) || Date.now() - typedAt < 8000;
       if(auto || ++manualExits <= 3) arm(); };
     document.addEventListener('fullscreenchange', fsx); document.addEventListener('webkitfullscreenchange', fsx);
+    /* 12/2026: Android hiện dòng chữ đen "Để thoát toàn màn hình…" ~5 giây ở đáy màn, che thanh điều khiển và chạm vào không xuyên qua. Web không phát hiện được dòng chữ này nên chỉ nâng thanh lên trong 5 giây ngay sau khi vừa vào toàn màn hình (chỉ Chrome: APK/máy tính bảng đã return ở trên). Tắt: đặt LIFT_HINT = false. */
+    const IS_CHROMIUM = (() => { try{ const d = navigator.userAgentData; if(d && d.brands) return d.brands.some(b => /Chromium/i.test(b.brand)); }catch(e){} return /Chrome\//.test(navigator.userAgent) && !/Firefox|FxiOS|CriOS/.test(navigator.userAgent); })();
+    const LIFT_HINT = IS_CHROMIUM && /Android/i.test(navigator.userAgent); let liftT = 0;   // chỉ Chromium trên Android (Safari iPhone, Firefox chưa kiểm chứng → không nâng)
+    const lift = () => { if(!LIFT_HINT) return; clearTimeout(liftT);
+      if(!isFs()){ document.body.classList.remove('fsLift'); return; }
+      document.body.classList.add('fsLift'); liftT = setTimeout(() => document.body.classList.remove('fsLift'), 5000); };
+    document.addEventListener('fullscreenchange', lift); document.addEventListener('webkitfullscreenchange', lift);
     document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible') hiddenAt = Date.now(); else if(!isFs()) arm(); });
     addEventListener('pageshow', () => { if(!isFs()) arm(); });
   }catch(e){}
