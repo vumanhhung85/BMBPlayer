@@ -759,7 +759,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       <button class="btn btn-ghost btn-sm" id="knTai">↻ Tải lại</button>
       <button class="btn btn-ghost btn-sm" id="knChep" title="Chép tóm tắt để gửi kỹ thuật">📋 Chép báo cáo</button>
     </div>
-    <div class="knsub" id="knSub"><button data-s="tq" class="on">📊 Tổng quan</button><button data-s="may">📺 Thiết bị từng phòng</button><button data-s="nas">📀 NAS quán</button><button data-s="nk">🧾 Nhật ký</button><button data-s="ip">🌐 IP &amp; nhà mạng</button><button data-s="xh">📈 Xu hướng tuần</button><button data-s="cb">🔔 Cảnh báo Telegram</button><button data-s="bh">🎤 Bài hát</button><button data-s="th">🔍 Tìm hụt</button></div>
+    <div class="knsub" id="knSub"><button data-s="tq" class="on">📊 Tổng quan</button><button data-s="may">📺 Thiết bị từng phòng</button><button data-s="nas">📀 NAS quán</button><button data-s="nk">🧾 Nhật ký</button><button data-s="ip">🌐 IP &amp; nhà mạng</button><button data-s="xh">📈 Xu hướng tuần</button><button data-s="cb">🔔 Cảnh báo Telegram</button><button data-s="bh">🎤 Bài hát</button><button data-s="th">🔍 Tìm hụt</button><button data-s="ng">🎬 Nguồn phát</button></div>
     <div id="knBody"><div class="mut">Đang tải…</div></div>
     <div class="hint" style="margin-top:14px">Lưu trữ: <b>chi tiết từng sự kiện</b> của TV / máy tính bảng / mở-đóng phòng giữ <b>30 ngày</b>, của điện thoại khách giữ <b>7 ngày</b> (theo dõi nhanh); <b>số liệu tổng hợp theo ngày</b> và <b>danh sách IP</b> giữ <b>180 ngày</b> (theo dõi lâu). “Rớt” = máy tự mất kết nối hoặc im lặng quá lâu bị hệ thống ngắt (số đếm ở Tổng quan tính cả ba loại). Trong <b>Nhật ký</b>, TV rớt được tô màu theo loại: <b style="background:#FFF6D6;color:#8a6d00;border-radius:6px;padding:1px 6px">vàng nhạt = chớp mạng</b> (nối lại dưới 5 giây), <b style="color:#6b6480">xám = TV tắt / khởi động lại</b> (thường cúp điện lúc không có khách), <b style="color:var(--bad)">đỏ = mất mạng từ 5 giây</b>, <b style="color:#B7791F">cam = TV/app khởi động lại ngoài ý muốn</b>. Mỗi lần trang TV mở lại, TV tự ghi một dòng <b>⏻ TV khởi động</b> nói rõ vì sao (TV vừa bật nguồn, app văng, Android tắt vì thiếu RAM, trang tải lại có chủ đích…); TV chạy app 3.2 trở lên mới có số đo của máy. Một ngày tính từ 06:00 sáng. <b>Đếm lượt chọn bài</b> (tab Bài hay chọn) giữ vĩnh viễn.</div>
   </div>
@@ -3519,6 +3519,7 @@ function knVe(){
   else if(KN.sub==='cb') knCb();
   else if(KN.sub==='bh') knBh();
   else if(KN.sub==='th') knTh();
+  else if(KN.sub==='ng') knNg();
 }
 /* ---------- Tổng quan ---------- */
 function knTq(){
@@ -3936,6 +3937,28 @@ function knThCsv(btn){
     a.download = 'tim-hut-'+(KN.cn?knTenCn(KN.cn):'tat-ca')+'-'+new Date().toISOString().slice(0,10)+'.csv'; document.body.appendChild(a); a.click(); a.remove();
     toast('Đã tải '+ds.length+' dòng.');
   }).catch(function(e){ btn.disabled = false; toast(e.message || 'Không tải được.'); });
+}
+/* ---------- Nguồn phát: bao nhiêu bài phát từ NAS / R2 / YouTube (đếm do TV gửi theo lô, không ghi danh tính khách) ---------- */
+function knNgBang(ds, cot, nhan){
+  var tg = function(x){ return (+x.nas||0)+(+x.r2||0); }, pc = function(a, t){ return t ? Math.round(a*1000/t)/10 : 0; };
+  var T = ds.reduce(function(a, x){ a.nas+=+x.nas||0; a.r2+=+x.r2||0; a.yt+=+x.yt||0; a.loi+=+x.loi||0; return a; }, { nas:0, r2:0, yt:0, loi:0 });
+  var dong = function(ten, x, dam){
+    var tong = (+x.nas||0)+(+x.r2||0)+(+x.yt||0), tv = tg(x);
+    var bar = tong ? '<div style="display:flex;height:9px;border-radius:5px;overflow:hidden;min-width:90px;background:#2a2a3a"><i style="width:'+pc(x.nas,tong)+'%;background:#35c47c"></i><i style="width:'+pc(x.r2,tong)+'%;background:#3aa0ff"></i><i style="width:'+pc(x.yt,tong)+'%;background:#ff4d5e"></i></div>' : '';
+    return '<tr'+(dam?' style="font-weight:700"':'')+'><td>'+esc(ten)+'</td><td>'+knSo(x.nas)+'</td><td>'+knSo(x.r2)+'</td><td>'+knSo(x.yt)+'</td><td>'+knSo(x.loi)+'</td><td><b>'+(tong ? pc(tv,tong)+'%' : '—')+'</b></td><td>'+bar+'</td></tr>';
+  };
+  return '<div class="tblwrap"><table><thead><tr><th>'+nhan+'</th><th>NAS</th><th>R2</th><th>YouTube</th><th>Lỗi → YouTube</th><th>% từ thư viện</th><th></th></tr></thead><tbody>'
+    + (ds.length ? ds.map(function(x){ return dong(x[cot], x); }).join('') + (ds.length>1 ? dong('Tổng', T, true) : '') : '<tr><td colspan="7" class="mut">Chưa có số liệu trong khoảng này.</td></tr>')
+    + '</tbody></table></div>';
+}
+function knNg(){
+  knGoi('admin.knNguon').then(function(r){
+    var h = '<div class="hint">Mỗi bài phát được TV đếm theo nguồn: <b>NAS</b> (máy chủ trong quán), <b>R2</b> (kho đám mây của BMB), <b>YouTube</b> (bài chưa có trong thư viện). <b>% từ thư viện</b> = (NAS + R2) ÷ (NAS + R2 + YouTube). <b>Lỗi → YouTube</b> là bài có file nhưng phát hỏng nên phải chuyển sang YouTube, chưa tính trong tỉ lệ. Số là lượt TV báo, dùng để so sánh các ngày với nhau; chỉ đếm theo chi nhánh, chưa theo từng phòng. Ngày tính theo ngày kinh doanh.</div>'
+      + '<h4 style="margin:12px 0 6px">Theo chi nhánh ('+(KN.ngay===1?'24 giờ':KN.ngay+' ngày')+')</h4>' + knNgBang(r.cn||[], 'cn', 'Chi nhánh')
+      + '<h4 style="margin:14px 0 6px">Theo ngày</h4>' + knNgBang(r.ngay||[], 'ngay', 'Ngày')
+      + '<h4 style="margin:14px 0 6px">Theo tháng (từ đầu đến nay)</h4>' + knNgBang(r.thang||[], 'thang', 'Tháng');
+    $('knBody').innerHTML = h;
+  }).catch(knLoi);
 }
 /* ---------- IP ---------- */
 function knIp(){
