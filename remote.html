@@ -867,7 +867,7 @@ const SVG = (() => { const f = (c, p, w) => '<svg class="' + c + '" viewBox="0 0
 let INQ = new Set();                                    // mã các bài đang ở hàng chờ (chưa hát xong), TV báo → mọi remote đều thấy ĐÃ CHỌN
 function paintInQ(){ document.querySelectorAll('.row[data-vid]').forEach(r => r.classList.toggle('inq', INQ.has(r.dataset.vid))); }
 function btn(label, cls, fn){ const b = el('button', cls, label); b.onclick = fn; return b; }
-const nd = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+const nd = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase().normalize('NFC');   // NFC: ghép lại chữ Hàn/kana (12/2026)
 const decode = s => new DOMParser().parseFromString(s || '', 'text/html').documentElement.textContent;
 const safeThumb = u => /^https:\/\/[\w.-]*ytimg\.com\//.test(u || '') ? u : '';
 const norm = it => ({ id:it.id, title:decode(it.title), channel:decode(it.channel), thumb:safeThumb(it.thumb) });
@@ -1104,7 +1104,7 @@ async function loadPlaylist(list){
 
 /* ---------- Tìm trên YouTube (100 lượt/ngày) ---------- */
 const cache = new Map();
-const kwTerm = raw => /karaoke/i.test(raw) ? raw : 'karaoke ' + raw;   // luôn tìm karaoke, chữ karaoke đứng đầu
+const kwTerm = raw => /karaoke|노래방|カラオケ/i.test(raw) ? raw : /[\uac00-\ud7af]/.test(raw) ? raw + ' 노래방' : /[\u3040-\u30ff]/.test(raw) ? raw + ' カラオケ' : 'karaoke ' + raw;   // luôn tìm karaoke (chữ Hàn → 노래방, chữ Nhật → カラオケ)
 async function search(force){
   const raw = $('q').value.trim(); if(!raw) return;
   const term = kwTerm(raw);
@@ -1820,7 +1820,7 @@ function khoSoon(){ clearTimeout(khoTimer); if(IDX) renderKho(); else khoTimer =
 const IDX_MAX_AGE = 7 * DAY;
 let IDX = null, IDX_EN = null;
 const vnDay = t => new Date(t + 7 * 3600000).toISOString().slice(0, 10);
-const asc = s => nd(s).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const asc = s => nd(s).replace(/[^a-z0-9 \u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]+/g, ' ').replace(/\s+/g, ' ').trim();   // 12/2026: giữ chữ Hàn/Nhật/Hán để tìm bài Hàn, Nhật
 function idbOpen(){
   return new Promise((res, rej) => {
     if(!window.indexedDB) return rej(new Error('no idb'));
