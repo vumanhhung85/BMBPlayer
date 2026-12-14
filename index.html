@@ -79,7 +79,7 @@
   #idle > *{position:relative}
   .logo{height:clamp(80px,19vh,230px); width:auto; max-width:60vw; object-fit:contain; filter:drop-shadow(0 10px 40px rgba(139,92,246,.55))}
   /* Logo nhỏ ở góc phải trên khi đang phát (nằm dưới màn hình chờ nên tự ẩn khi chờ) */
-  #cornerLogo{position:absolute; right:2vw; top:1.8vh; height:9vh; width:auto; z-index:4; opacity:.88; pointer-events:none; filter:drop-shadow(0 3px 10px rgba(0,0,0,.7))}
+  #cornerLogo{position:absolute; right:var(--mx); top:var(--my); height:9vh; width:auto; z-index:4; opacity:.88; pointer-events:none; filter:drop-shadow(0 3px 10px rgba(0,0,0,.7))}
   #idle h1{font-size:clamp(28px,5vw,64px); letter-spacing:.5px}
   #idle h1 span{color:var(--accent2)}
   #clock{font-size:clamp(40px,8vw,110px); font-weight:300; letter-spacing:3px; font-variant-numeric:tabular-nums; color:#fff; text-shadow:0 4px 30px rgba(139,92,246,.6)}
@@ -124,8 +124,8 @@
   #setup .f{display:flex; gap:10px}
 
   /* ===== QR khách ở góc trái (chỉ khi phòng đang mở; đổi mỗi lượt mở phòng) ===== */
-  :root{--gqrS:clamp(140px,17.3vh,228px)}
-  #gqr{position:absolute; left:1.6vw; top:2vh; z-index:11; display:none; background:#fff; border-radius:14px; box-sizing:content-box; width:var(--gqrS); padding:.8vh .8vh .5vh; text-align:center; box-shadow:0 6px 30px rgba(0,0,0,.55); pointer-events:none}
+  :root{--gqrS:clamp(124px,17.3vh,228px); --mx:3.5vw; --my:4vh}   /* 14/12: sàn 124px (720p cùng cỡ vật lý với 1080p); lề an toàn --mx/--my vì nhiều TV phóng ảnh quá khung (overscan) cắt mép */
+  #gqr{position:absolute; left:var(--mx); top:var(--my); z-index:11; display:none; background:#fff; border-radius:14px; box-sizing:content-box; width:var(--gqrS); padding:.8vh .8vh .5vh; text-align:center; box-shadow:0 6px 30px rgba(0,0,0,.55); pointer-events:none}
   #gqr .qw{position:relative; width:var(--gqrS); height:var(--gqrS); margin:0 auto}
   #gqr .qtag{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap; line-height:1; text-align:center;
     font-family:"Arial Black",Impact,"Segoe UI",Arial,sans-serif; font-weight:900; color:#FFD21A;
@@ -135,7 +135,7 @@
   #gqr img{width:var(--gqrS); height:var(--gqrS); display:block; image-rendering:pixelated}
   #gqr .l{font:800 clamp(7px,1.17vh,15px)/1.25 "Segoe UI",Roboto,Arial,sans-serif; color:#5b21b6; margin-top:.4vh; white-space:nowrap; letter-spacing:-.01em}
   #gqr .r{font:700 clamp(8px,1.1vh,14px)/1.2 Arial,sans-serif; color:#555}
-  body.hasqr #ovTitle{left:calc(1.6vw + var(--gqrS) + 4vh); max-width:calc(100vw - (1.6vw + var(--gqrS) + 4vh) - 4.5vw - 13.4vh)}
+  body.hasqr #ovTitle{left:calc(var(--mx) + var(--gqrS) + 4vh); max-width:calc(100vw - (var(--mx) + var(--gqrS) + 4vh) - var(--mx) - 2.5vw - 13.4vh)}
   #setup input{flex:1; min-width:0; background:#0e0e16; color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:16px}
   #setup button{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border:none; border-radius:12px; padding:0 20px; font-size:16px; font-weight:700; cursor:pointer}
   #setup .err{color:#fecdd3; font-size:14px; margin-top:8px; min-height:1em}
@@ -158,8 +158,8 @@
   #ovNext .t{font-size:clamp(15px,2vw,28px); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   #ovSeek{left:50%; bottom:11vh; transform:translate(-50%,12px); background:rgba(0,0,0,.72); border-radius:999px; padding:8px 24px; font-size:clamp(16px,2.2vw,32px); font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap}
   #ovSeek.show{transform:translate(-50%,0)}
-  #ovCount{right:calc(2vw + 15vh); top:2.4vh; transform:translateY(-12px); background:rgba(0,0,0,.6); border-radius:999px; padding:6px 16px; font-size:clamp(13px,1.6vw,22px); font-weight:700}
-  #ovAdd{right:2.2vw; top:12.5vh; transform:translateX(16px); max-width:46vw; background:rgba(5,95,70,.85); border-left:5px solid var(--good); border-radius:12px; padding:9px 18px}
+  #ovCount{right:calc(var(--mx) + 15vh); top:calc(var(--my) + .6vh); transform:translateY(-12px); background:rgba(0,0,0,.6); border-radius:999px; padding:6px 16px; font-size:clamp(13px,1.6vw,22px); font-weight:700}
+  #ovAdd{right:var(--mx); top:calc(var(--my) + 10.5vh); transform:translateX(16px); max-width:46vw; background:rgba(5,95,70,.85); border-left:5px solid var(--good); border-radius:12px; padding:9px 18px}
   #ovAdd.show{transform:none}
   #ovAdd .lbl{font-size:clamp(11px,1.2vw,16px); color:#a7f3d0; font-weight:700; letter-spacing:1px}
   #ovAdd .t{font-size:clamp(14px,1.8vw,24px); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -184,7 +184,7 @@
   #muteTag svg{width:clamp(24px,2.6vw,40px); height:clamp(24px,2.6vw,40px); flex:none}
 
   /* Yêu cầu gọi lễ tân của phòng: đã gửi → lễ tân đã xác nhận → đã phục vụ (khách nhìn TV là biết) */
-  #svc{position:absolute; left:1.6vw; top:calc(2vh + var(--gqrS) + 6.1vh); z-index:12; display:flex; flex-direction:column; gap:1vh; width:calc(var(--gqrS) + 1.6vh); pointer-events:none}
+  #svc{position:absolute; left:var(--mx); top:calc(var(--my) + var(--gqrS) + 6.1vh); z-index:12; display:flex; flex-direction:column; gap:1vh; width:calc(var(--gqrS) + 1.6vh); pointer-events:none}
   #svc .c{box-sizing:border-box; width:100%; background:#fff; border-radius:14px; border-left:1.1vh solid #f59e0b; padding:.9vh .9vh .9vh .8vh; box-shadow:0 6px 30px rgba(0,0,0,.55); animation:svcIn .4s ease}
   #svc .c.NHAN{border-left-color:#7c3aed} #svc .c.XONG{border-left-color:#10b981} #svc .c.HUY{border-left-color:#ef4444}
   #svc .h{display:flex; align-items:center; gap:.5vh; font:800 clamp(9px,1.3vh,18px)/1.15 "Segoe UI",Roboto,Arial,sans-serif; color:#5b21b6; text-transform:uppercase; letter-spacing:.02em}
@@ -196,17 +196,17 @@
 
   /* Nhắc giờ hát (chỉ chi nhánh bật + phòng có đặt giờ): từ 15 phút cuối hiện chip đếm phút ở góc dưới trái; mốc 15 / 10 / 5 phút có thanh báo xanh / vàng / đỏ;
      hết giờ thì báo "hát tiếp nhé" và chip đếm tăng +n phút. Phòng KHÔNG tự đóng, không chen vào màn hình đang hát. */
-  #hgChip{position:absolute; left:1.6vw; bottom:3.2vh; z-index:12; display:none; align-items:center; gap:.8vh; padding:.9vh 1.8vh; border-radius:999px; background:rgba(10,8,22,.8);
+  #hgChip{position:absolute; left:var(--mx); bottom:3.2vh; z-index:12; display:none; align-items:center; gap:.8vh; padding:.9vh 1.8vh; border-radius:999px; background:rgba(10,8,22,.8);
     border:.4vh solid #34d399; color:#a7f3d0; font:800 clamp(14px,2.5vh,32px)/1 "Segoe UI",Roboto,Arial,sans-serif; box-shadow:0 6px 24px rgba(0,0,0,.5); pointer-events:none; font-variant-numeric:tabular-nums}
   #hgChip.on{display:flex}
   /* Nghe nhạc: chip nhỏ ở góc trên phải suốt lúc nghe mix, để khách hiểu đây KHÔNG phải hàng chờ karaoke */
-  #listenChip{position:absolute; right:calc(2vw + 15vh); top:2.4vh; z-index:12; display:none; align-items:center; gap:1vh; padding:.9vh 1.9vh; border-radius:999px; max-width:calc(98vw - 15vh - 2vw - 1.6vw);
+  #listenChip{position:absolute; right:calc(var(--mx) + 15vh); top:calc(var(--my) + .6vh); z-index:12; display:none; align-items:center; gap:1vh; padding:.9vh 1.9vh; border-radius:999px; max-width:calc(98vw - 15vh - 2vw - 1.6vw);
     background:linear-gradient(90deg,rgba(236,72,153,.85),rgba(139,92,246,.85)); color:#fff; font:800 clamp(13px,2.3vh,30px)/1 "Segoe UI",Roboto,Arial,sans-serif; box-shadow:0 6px 24px rgba(0,0,0,.5); pointer-events:none; opacity:.92}
   #listenChip.on{display:flex} #listenChip span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  body.hasqr #listenChip{max-width:calc(100vw - (1.6vw + var(--gqrS) + 1.6vh + 3vh) - (2vw + 15vh))}   /* Nghe nhạc: dịch sang trái để lộ logo Boom, vẫn không đè QR */
+  body.hasqr #listenChip{max-width:calc(100vw - (var(--mx) + var(--gqrS) + 1.6vh + 3vh) - (var(--mx) + 15vh))}   /* Nghe nhạc: dịch sang trái để lộ logo Boom, vẫn không đè QR */
   body.scoring #listenChip{display:none}
   #hgChip.ye{border-color:#fbbf24; color:#fde68a} #hgChip.rd{border-color:#f87171; color:#fecaca} #hgChip.ot{border-color:#c084fc; color:#f3e8ff}
-  #hgMsg{left:1.6vw; bottom:calc(3.2vh + 7.4vh); z-index:13; max-width:min(46vw,760px); box-sizing:border-box; padding:1.3vh 2.2vh; border-radius:16px; background:rgba(10,8,22,.9);
+  #hgMsg{left:var(--mx); bottom:calc(3.2vh + 7.4vh); z-index:13; max-width:min(46vw,760px); box-sizing:border-box; padding:1.3vh 2.2vh; border-radius:16px; background:rgba(10,8,22,.9);
     border-left:1.2vh solid #34d399; box-shadow:0 8px 34px rgba(0,0,0,.6); transform:translateY(14px)}
   #hgMsg.ye{border-left-color:#fbbf24} #hgMsg.rd{border-left-color:#f87171} #hgMsg.ot{border-left-color:#c084fc}
   #hgMsg .h{font:800 clamp(15px,2.8vh,34px)/1.2 "Segoe UI",Roboto,Arial,sans-serif; color:#a7f3d0} #hgMsg.ye .h{color:#fde68a} #hgMsg.rd .h{color:#fecaca} #hgMsg.ot .h{color:#f3e8ff}
