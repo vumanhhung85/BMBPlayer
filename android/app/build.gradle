@@ -7,11 +7,14 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId 'vn.boommusicbox.bmbplayer'
+        // 3.8b BẢN THỬ (cây chọn bài 2 màn): gói riêng ".beta" cài song song, không đè app thật 3.7.1, không tự cập nhật (MainActivity.isBeta).
+        // Khi chốt 3.8 thật: trả applicationId về 'vn.boommusicbox.bmbplayer', versionCode 41, versionName '3.8', appLabel 'BMBPlayer'.
+        applicationId 'vn.boommusicbox.bmbplayer.beta'
         minSdk 21          // Android 5.0 trở lên (cần WebView cập nhật được)
         targetSdk 34
-        versionCode 40
-        versionName '3.7.1'
+        versionCode 3800
+        versionName '3.8.0'
+        manifestPlaceholders = [appLabel: 'BMBPlayer β']
     }
 
     buildTypes {

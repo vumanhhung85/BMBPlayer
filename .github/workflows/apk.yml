@@ -1,9 +1,10 @@
+# 3.8b BẢN THỬ: nhánh android-apk-3.8b, release riêng apk-build-beta (không đè apk-build của bản thật).
 # Dựng APK BMBPlayer (vỏ WebView) — chỉ chạy trên nhánh android-apk, không đụng trang web ở main.
 # Kết quả: bản CHƯA KÝ đăng ở Release "apk-build"; bản ký (v1+v2) làm ngoài, khoá ký không để trong repo.
 name: Build APK
 on:
   push:
-    branches: [android-apk]
+    branches: [android-apk-3.8b]
     paths: ['android/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 
@@ -35,6 +36,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk BMBPlayer-unsigned.apk
-          gh release delete apk-build -y --cleanup-tag || true
-          gh release create apk-build BMBPlayer-unsigned.apk --target "${{ github.sha }}" --prerelease \
-            --title "APK build (chưa ký) ${{ github.sha }}" --notes "Bản dựng tự động, chưa ký — không cài trực tiếp."
+          gh release delete apk-build-beta -y --cleanup-tag || true
+          gh release create apk-build-beta BMBPlayer-unsigned.apk --target "${{ github.sha }}" --prerelease \
+            --title "APK 3.8b BẢN THỬ (chưa ký) ${{ github.sha }}" --notes "Bản dựng tự động, chưa ký — không cài trực tiếp."

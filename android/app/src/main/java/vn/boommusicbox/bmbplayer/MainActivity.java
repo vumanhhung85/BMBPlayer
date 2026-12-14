@@ -99,6 +99,7 @@ public class MainActivity extends Activity {
 
     static final String PREFS = "bmbplayer";
     static final String K_MODE = "mode";                 // "tv" | "tablet" | "lon" | "quay" | "" (chưa chọn)
+    static final String K_CAY = "cay2";                 // 3.8b: máy "lon" đồng thời xuất trang TV ra màn HDMI (cây chọn bài 2 màn), xem CayTv
     static final String K_KPIN = "kpin";                 // 3.4: "<mã chi nhánh>:<sha256>" mã PIN nhân viên của máy chọn bài màn lớn (quầy đặt, trang gửi xuống)
     static final String K_AUTOSTART = "autostart";
     static final String K_ASK_OVERLAY = "askOverlay";    // số lần đã hỏi quyền tự mở
@@ -128,6 +129,7 @@ public class MainActivity extends Activity {
     private View offline, chooser;
     private TextView offlineDetail;
     private String mode = "";
+    private CayTv cay;                                     // 3.8b: màn TV (HDMI) của cây chọn bài 2 màn
     private boolean loadFailed = false;
     private PermissionRequest pendingPermission;
     private ConnectivityManager.NetworkCallback netCallback;
@@ -228,6 +230,7 @@ public class MainActivity extends Activity {
         } else {
             applyScreenPolicy();
             start();
+            syncCay();
         }
         handleOpenIntent(getIntent());
         ui.postDelayed(updCheck, UPD_FIRST_MS);
@@ -331,6 +334,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (cay != null) cay.stop();
         ui.removeCallbacksAndMessages(null);
         if (volReceiver != null) { try { unregisterReceiver(volReceiver); } catch (Exception ignored) {} volReceiver = null; }
         if (netCallback != null) {
@@ -407,15 +411,17 @@ public class MainActivity extends Activity {
         Button bTab = bigButton("🎤  Máy chọn bài (đặt trong phòng)\n(khách chọn bài + gọi phục vụ)");
         Button bLon = bigButton("🖥  Máy chọn bài MÀN LỚN (cố định trong phòng)\n(màn cảm ứng 15–24 inch: luôn sáng, tự mở khi bật máy)");
         Button bQuay = bigButton("👤  Nhân viên quầy\n(nhận đơn gọi lễ tân, có chuông báo)");
+        Button bCay = bigButton("🖥📺  CÂY CHỌN BÀI 2 MÀN (bản thử 3.8b)\n(màn cảm ứng chọn bài + cổng HDMI ra TV trong cùng một máy)");
         TextView note = text("Chọn một lần. Đổi lại sau: bấm QUAY LẠI 3 lần liên tiếp (hoặc chạm 5 lần góc trên bên phải), chọn \"Đổi chế độ\".", 13, Color.rgb(140, 130, 170), false);
         note.setPadding(0, dp(18), 0, 0);
 
         box.addView(t); box.addView(s);
         if (tv) box.addView(bTv);
-        box.addView(bTab); box.addView(bLon); box.addView(bQuay); box.addView(note);
+        box.addView(bTab); box.addView(bLon); box.addView(bCay); box.addView(bQuay); box.addView(note);
         bTv.setOnClickListener(v -> chooseMode("tv"));
         bTab.setOnClickListener(v -> chooseMode("tablet"));
         bLon.setOnClickListener(v -> chooseMode("lon"));
+        bCay.setOnClickListener(v -> chooseMode("cay"));
         bQuay.setOnClickListener(v -> chooseMode("quay"));
         chooser = sv;
         root.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -424,12 +430,42 @@ public class MainActivity extends Activity {
     }
 
     private void chooseMode(String m) {
+        boolean c = "cay".equals(m);                       // 3.8b: cây 2 màn = chế độ "lon" + màn TV ở HDMI (mọi xử lý "lon" giữ nguyên)
+        if (c) m = "lon";
         mode = m;
-        prefs.edit().putString(K_MODE, m).apply();
+        prefs.edit().putString(K_MODE, m).putBoolean(K_CAY, c).apply();
         applyScreenPolicy();
         if (chooser != null) { root.removeView(chooser); chooser = null; }
         start();
+        syncCay();
     }
+
+    // ======================================================================
+    // 3.8b — Cây chọn bài 2 màn (xem CayTv)
+    // ======================================================================
+    boolean isCay() { return "lon".equals(mode) && prefs.getBoolean(K_CAY, false); }
+
+    /** Bật/tắt màn TV ở HDMI theo chế độ đang chọn. Các chế độ khác: không tạo gì, không tốn gì. */
+    private void syncCay() {
+        if (isCay()) {
+            if (cay == null) cay = new CayTv(this, ui);
+            if (!cay.isOn()) {
+                cay.start();
+                if (cay.status.startsWith("CHƯA")) toast("Chưa thấy màn TV (HDMI). Cắm TV vào cây, màn TV sẽ tự lên.");
+            }
+        } else if (cay != null) cay.stop();
+    }
+
+    String verForUa() { return versionName(); }
+    Object newBridge() { return new NativeBridge(); }
+    void cayRecord(String what) { record("n_tv", what); }
+    /** WebView cũ (64–85): trang TV ở màn HDMI cũng được chèn lớp tương thích như TV thường */
+    WebResourceResponse compatFetch(Uri u, Map<String, String> h) {
+        return compat && compatJs != null && allowed(u) ? fetchWithCompat(u.toString(), h) : null;
+    }
+    static boolean isBeta(Context c) { return c.getPackageName().endsWith(".beta"); }
+    private String verLabel() { return isBeta(this) ? "3.8b (bản thử)" : versionName(); }
+    private String modeLabel() { return isCay() ? "Cây chọn bài 2 màn" : modeName(mode); }
 
     // ======================================================================
     // WebView
@@ -548,7 +584,7 @@ public class MainActivity extends Activity {
         return a == 10 || a == 127 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31) || (a == 169 && b == 254);
     }
 
-    private static boolean allowed(Uri u) {
+    static boolean allowed(Uri u) {
         if (u == null) return false;
         String h = u.getHost();
         return "https".equals(u.getScheme()) && h != null && (h.equals("bmb.id.vn") || h.endsWith(".bmb.id.vn") || h.equals("vmh.io.vn") || h.endsWith(".vmh.io.vn") || h.equals("boommusicbox.vn") || h.endsWith(".boommusicbox.vn"));
@@ -1044,8 +1080,12 @@ public class MainActivity extends Activity {
         final List<String> labels = new ArrayList<>();
         final List<Runnable> acts = new ArrayList<>();
         labels.add("⟳  Tải lại trang"); acts.add(this::loadHome);
+        if (cay != null && cay.isOn()) {
+            labels.add("📺  Màn TV: " + cay.status + (cay.lost > 0 ? " · mất " + cay.lost + " lần" : "") + " (bấm để tải lại trang TV)");
+            acts.add(cay::reload);
+        }
         labels.add("⬆  Kiểm tra bản cập nhật"); acts.add(() -> checkUpdate(true));
-        labels.add("⇄  Đổi chế độ (đang: " + modeName(mode) + ")"); acts.add(this::showModeMenu);
+        labels.add("⇄  Đổi chế độ (đang: " + modeLabel() + ")"); acts.add(this::showModeMenu);
         labels.add("▦  Mở ứng dụng khác…"); acts.add(this::showApps);
         labels.add("📶  Cài đặt Wi-Fi"); acts.add(() -> openSettings(Settings.ACTION_WIFI_SETTINGS));
         labels.add("⚙  Cài đặt Android"); acts.add(() -> openSettings(Settings.ACTION_SETTINGS));
@@ -1072,7 +1112,7 @@ public class MainActivity extends Activity {
         labels.add("✕  Thoát BMBPlayer"); acts.add(() -> { if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish(); });
 
         AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert);
-        b.setTitle("BMBPlayer " + versionName() + " · " + modeName(mode) + " · WebView " + webViewMajor() + (compat ? " (chế độ tương thích)" : ""));
+        b.setTitle("BMBPlayer " + verLabel() + " · " + modeLabel() + " · WebView " + webViewMajor() + (compat ? " (chế độ tương thích)" : ""));
         b.setItems(labels.toArray(new String[0]), (d, which) -> acts.get(which).run());
         b.setNegativeButton("Đóng", null);
         openDialog = b.create();
@@ -1118,11 +1158,12 @@ public class MainActivity extends Activity {
     }
 
     private void showModeMenu() {
-        final String[] keys = {"tv", "tablet", "lon", "quay"};
-        final String[] names = {"📺  TV trong phòng (phát bài, hiện QR khách)", "🎤  Máy chọn bài (đặt trong phòng: chọn bài + gọi phục vụ)", "🖥  Máy chọn bài MÀN LỚN (cố định trong phòng, luôn sáng, tự mở)", "👤  Nhân viên quầy (nhận đơn gọi lễ tân, có chuông báo)"};
+        final String[] keys = {"tv", "tablet", "lon", "cay", "quay"};
+        final String[] names = {"📺  TV trong phòng (phát bài, hiện QR khách)", "🎤  Máy chọn bài (đặt trong phòng: chọn bài + gọi phục vụ)", "🖥  Máy chọn bài MÀN LỚN (cố định trong phòng, luôn sáng, tự mở)", "🖥📺  Cây chọn bài 2 MÀN (cảm ứng + HDMI ra TV, bản thử)", "👤  Nhân viên quầy (nhận đơn gọi lễ tân, có chuông báo)"};
+        final String cur = isCay() ? "cay" : mode;
         new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Máy này dùng làm gì? (đang: " + modeName(mode) + ")")
-                .setItems(names, (d, w) -> { if (!keys[w].equals(mode)) setMode(keys[w]); })
+                .setTitle("Máy này dùng làm gì? (đang: " + modeLabel() + ")")
+                .setItems(names, (d, w) -> { if (!keys[w].equals(cur)) setMode(keys[w]); })
                 .setNegativeButton("Đóng", null)
                 .setOnDismissListener(d -> hideBars())
                 .show();
@@ -1130,11 +1171,14 @@ public class MainActivity extends Activity {
 
     private void setMode(String m) {
         if ("quay".equals(mode) && !"quay".equals(m)) QuayService.logout(this);   // thôi làm quầy: gỡ máy khỏi danh sách nhận đơn
+        boolean c = "cay".equals(m);
+        if (c) m = "lon";
         mode = m;
-        prefs.edit().putString(K_MODE, mode).apply();
+        prefs.edit().putString(K_MODE, mode).putBoolean(K_CAY, c).apply();
         updateUiVisible();
         applyScreenPolicy(); applyUserAgent(); loadHome();
-        toast("Đã chuyển sang chế độ " + modeName(mode));
+        syncCay();
+        toast("Đã chuyển sang chế độ " + modeLabel());
     }
 
     /** Quầy là điện thoại của nhân viên: hiện thanh trạng thái (xem thông báo), không mở khi máy đang khoá */
@@ -1921,6 +1965,7 @@ public class MainActivity extends Activity {
     }
 
     private void checkUpdate(final boolean manual) {
+        if (isBeta(this)) { if (manual) toast("Bản thử 3.8b không tự cập nhật. Cài bản mới bằng tay."); return; }   // 3.8b: không bao giờ tải bản thật đè lên
         if (updBusy) { if (manual) toast("Đang kiểm tra / tải bản mới…"); return; }
         updBusy = true;
         if (manual) toast("Đang kiểm tra bản mới…");
