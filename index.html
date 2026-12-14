@@ -124,7 +124,7 @@
   #setup .f{display:flex; gap:10px}
 
   /* ===== QR khách ở góc trái (chỉ khi phòng đang mở; đổi mỗi lượt mở phòng) ===== */
-  :root{--gqrS:clamp(124px,17.3vh,228px); --mx:3.5vw; --my:4vh}   /* 14/12: sàn 124px (720p cùng cỡ vật lý với 1080p); lề an toàn --mx/--my vì nhiều TV phóng ảnh quá khung (overscan) cắt mép */
+  :root{--gqrS:clamp(124px,17.3vh,228px); --mx:2.5vw; --my:3vh}   /* 14/12: sàn 124px (720p cùng cỡ vật lý với 1080p); lề an toàn --mx/--my vì nhiều TV phóng ảnh quá khung (overscan) cắt mép */
   #gqr{position:absolute; left:var(--mx); top:var(--my); z-index:11; display:none; background:#fff; border-radius:14px; box-sizing:content-box; width:var(--gqrS); padding:.8vh .8vh .5vh; text-align:center; box-shadow:0 6px 30px rgba(0,0,0,.55); pointer-events:none}
   #gqr .qw{position:relative; width:var(--gqrS); height:var(--gqrS); margin:0 auto}
   #gqr .qtag{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap; line-height:1; text-align:center;
@@ -134,7 +134,6 @@
     box-shadow:0 0 0 .05em rgba(255,255,255,.9)}
   #gqr img{width:var(--gqrS); height:var(--gqrS); display:block; image-rendering:pixelated}
   #gqr .l{font:800 clamp(7px,1.17vh,15px)/1.25 "Segoe UI",Roboto,Arial,sans-serif; color:#5b21b6; margin-top:.4vh; white-space:nowrap; letter-spacing:-.01em}
-  #gqr .r{font:700 clamp(8px,1.1vh,14px)/1.2 Arial,sans-serif; color:#555}
   body.hasqr #ovTitle{left:calc(var(--mx) + var(--gqrS) + 4vh); max-width:calc(100vw - (var(--mx) + var(--gqrS) + 4vh) - var(--mx) - 2.5vw - 13.4vh)}
   #setup input{flex:1; min-width:0; background:#0e0e16; color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:16px}
   #setup button{background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border:none; border-radius:12px; padding:0 20px; font-size:16px; font-weight:700; cursor:pointer}
@@ -184,7 +183,7 @@
   #muteTag svg{width:clamp(24px,2.6vw,40px); height:clamp(24px,2.6vw,40px); flex:none}
 
   /* Yêu cầu gọi lễ tân của phòng: đã gửi → lễ tân đã xác nhận → đã phục vụ (khách nhìn TV là biết) */
-  #svc{position:absolute; left:var(--mx); top:calc(var(--my) + var(--gqrS) + 6.1vh); z-index:12; display:flex; flex-direction:column; gap:1vh; width:calc(var(--gqrS) + 1.6vh); pointer-events:none}
+  #svc{position:absolute; left:var(--mx); top:calc(var(--my) + var(--gqrS) + 4.6vh); z-index:12; display:flex; flex-direction:column; gap:1vh; width:calc(var(--gqrS) + 1.6vh); pointer-events:none}
   #svc .c{box-sizing:border-box; width:100%; background:#fff; border-radius:14px; border-left:1.1vh solid #f59e0b; padding:.9vh .9vh .9vh .8vh; box-shadow:0 6px 30px rgba(0,0,0,.55); animation:svcIn .4s ease}
   #svc .c.NHAN{border-left-color:#7c3aed} #svc .c.XONG{border-left-color:#10b981} #svc .c.HUY{border-left-color:#ef4444}
   #svc .h{display:flex; align-items:center; gap:.5vh; font:800 clamp(9px,1.3vh,18px)/1.15 "Segoe UI",Roboto,Arial,sans-serif; color:#5b21b6; text-transform:uppercase; letter-spacing:.02em}
@@ -308,7 +307,7 @@
     <div id="diag"></div>
   </div>
 
-  <div id="gqr"><div class="qw"><img id="gqrImg" alt="QR chọn bài"><div class="qtag" id="gqrTag"></div></div><div class="l">QUÉT CHỌN BÀI · GỌI LỄ TÂN</div><div class="r" id="gqrRoom"></div></div>
+  <div id="gqr"><div class="qw"><img id="gqrImg" alt="QR chọn bài"><div class="qtag" id="gqrTag"></div></div><div class="l">QUÉT CHỌN BÀI · GỌI LỄ TÂN</div></div>
   <div class="ov" id="ovTitle"><div><div class="lbl">ĐANG HÁT</div><div class="t" id="ovTitleT"></div></div></div>
   <div class="ov" id="ovNext"><div class="lbl">TIẾP THEO</div><div class="t" id="ovNextT"></div></div>
   <div class="ov" id="ovCount"></div>
@@ -531,7 +530,7 @@ function tagPhong(el, side, name){
 let shownQr = '';
 function paintGuestQr(tok, name){
   tok = tok || '';
-  if(name){ $('gqrRoom').textContent = 'Phòng ' + name + suffAbbr(); tagPhong($('gqrTag'), 'var(--gqrS)', name); }
+  if(name){ tagPhong($('gqrTag'), 'var(--gqrS)', name); }
   if(tok === shownQr) return;
   shownQr = tok;
   if(!tok){ $('gqr').style.display = 'none'; document.body.classList.remove('hasqr'); return; }
