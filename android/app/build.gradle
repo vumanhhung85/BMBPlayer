@@ -12,8 +12,8 @@ android {
         applicationId 'vn.boommusicbox.bmbplayer.beta'
         minSdk 21          // Android 5.0 trở lên (cần WebView cập nhật được)
         targetSdk 34
-        versionCode 3800
-        versionName '3.8.0'
+        versionCode 3801
+        versionName '3.8.1'
         manifestPlaceholders = [appLabel: 'BMBPlayer β']
     }
 

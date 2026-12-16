@@ -48,6 +48,23 @@ final class CayTv implements DisplayManager.DisplayListener {
     private boolean on = false, closing = false;
     private long lastPong = 0, goneWindow = 0;
     private int goneCount = 0;
+    /** 3.8c: CSS "chế độ nhẹ" tiêm vào trang (không sửa web, chỉ chế độ cây): hiệu ứng chạy 1 lần rồi dừng, bỏ làm mờ nền / đổ bóng hộp.
+     *  Dùng .01ms thay vì none để các sự kiện animationend / transitionend vẫn bắn (trang có thể chờ chúng để ẩn lớp phủ).
+     *  Trang TV: máy này HDMI báo mật độ 2x (960×540 CSS px) nên sàn 124px của mã QR thành 23% chiều cao thay vì 15% → đặt lại theo vh. */
+    private static final String LITE_CSS = "*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;"
+            + "transition-duration:.01ms!important;transition-delay:0s!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}";
+    private static final String TV_CSS = ":root{--gqrS:17.3vh!important}";
+
+    /** Tiêm CSS vào trang vừa tải xong. tv=true: trang TV (thêm chỉnh QR). Chế độ nhẹ tắt (menu nhân viên) thì chỉ chỉnh QR cho trang TV. */
+    static void injectCss(WebView w, boolean tv, boolean lite) {
+        if (w == null) return;
+        String css = (lite ? LITE_CSS : "") + (tv ? TV_CSS : "");
+        if (css.isEmpty()) return;
+        final String js = "(function(){try{var id='bmb-cay-css',o=document.getElementById(id);if(o)o.remove();var s=document.createElement('style');s.id=id;s.textContent="
+                + org.json.JSONObject.quote(css) + ";(document.head||document.documentElement).appendChild(s);}catch(e){}})()";
+        try { w.evaluateJavascript(js, null); } catch (Throwable ignored) {}
+    }
+
     String status = "chưa bật";          // hiện trong menu nhân viên
     int lost = 0;                        // số lần màn TV mất (từ lúc mở app)
 
@@ -280,6 +297,11 @@ final class CayTv implements DisplayManager.DisplayListener {
                 }
             } catch (Throwable ignored) {}
             return null;
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            if (view == tv) injectCss(view, true, act.cayLite());
         }
 
         @Override

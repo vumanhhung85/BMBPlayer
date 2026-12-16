@@ -99,6 +99,7 @@ public class MainActivity extends Activity {
 
     static final String PREFS = "bmbplayer";
     static final String K_MODE = "mode";                 // "tv" | "tablet" | "lon" | "quay" | "" (chưa chọn)
+    static final String K_CAYLITE = "caylite";          // 3.8c: chế độ nhẹ của cây 2 màn (tắt hiệu ứng trang), mặc định BẬT
     static final String K_CAY = "cay2";                 // 3.8b: máy "lon" đồng thời xuất trang TV ra màn HDMI (cây chọn bài 2 màn), xem CayTv
     static final String K_KPIN = "kpin";                 // 3.4: "<mã chi nhánh>:<sha256>" mã PIN nhân viên của máy chọn bài màn lớn (quầy đặt, trang gửi xuống)
     static final String K_AUTOSTART = "autostart";
@@ -411,7 +412,7 @@ public class MainActivity extends Activity {
         Button bTab = bigButton("🎤  Máy chọn bài (đặt trong phòng)\n(khách chọn bài + gọi phục vụ)");
         Button bLon = bigButton("🖥  Máy chọn bài MÀN LỚN (cố định trong phòng)\n(màn cảm ứng 15–24 inch: luôn sáng, tự mở khi bật máy)");
         Button bQuay = bigButton("👤  Nhân viên quầy\n(nhận đơn gọi lễ tân, có chuông báo)");
-        Button bCay = bigButton("🖥📺  CÂY CHỌN BÀI 2 MÀN (bản thử 3.8b)\n(màn cảm ứng chọn bài + cổng HDMI ra TV trong cùng một máy)");
+        Button bCay = bigButton("🖥📺  CÂY CHỌN BÀI 2 MÀN (bản thử 3.8c)\n(màn cảm ứng chọn bài + cổng HDMI ra TV trong cùng một máy)");
         TextView note = text("Chọn một lần. Đổi lại sau: bấm QUAY LẠI 3 lần liên tiếp (hoặc chạm 5 lần góc trên bên phải), chọn \"Đổi chế độ\".", 13, Color.rgb(140, 130, 170), false);
         note.setPadding(0, dp(18), 0, 0);
 
@@ -443,6 +444,8 @@ public class MainActivity extends Activity {
     // ======================================================================
     // 3.8b — Cây chọn bài 2 màn (xem CayTv)
     // ======================================================================
+    boolean cayLite() { return prefs.getBoolean(K_CAYLITE, true); }
+
     boolean isCay() { return "lon".equals(mode) && prefs.getBoolean(K_CAY, false); }
 
     /** Bật/tắt màn TV ở HDMI theo chế độ đang chọn. Các chế độ khác: không tạo gì, không tốn gì. */
@@ -464,7 +467,7 @@ public class MainActivity extends Activity {
         return compat && compatJs != null && allowed(u) ? fetchWithCompat(u.toString(), h) : null;
     }
     static boolean isBeta(Context c) { return c.getPackageName().endsWith(".beta"); }
-    private String verLabel() { return isBeta(this) ? "3.8b (bản thử)" : versionName(); }
+    private String verLabel() { return isBeta(this) ? "3.8c (bản thử)" : versionName(); }
     private String modeLabel() { return isCay() ? "Cây chọn bài 2 màn" : modeName(mode); }
 
     // ======================================================================
@@ -785,6 +788,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             if (!loadFailed) hideOffline();
+            if (isCay()) CayTv.injectCss(view, false, cayLite());   // 3.8c: màn chọn bài của cây: bỏ hiệu ứng nặng
             updateUiVisible();
         }
 
@@ -1083,6 +1087,9 @@ public class MainActivity extends Activity {
         if (cay != null && cay.isOn()) {
             labels.add("📺  Màn TV: " + cay.status + (cay.lost > 0 ? " · mất " + cay.lost + " lần" : "") + " (bấm để tải lại trang TV)");
             acts.add(cay::reload);
+            final boolean lite = cayLite();
+            labels.add(lite ? "✨  Chế độ nhẹ (bỏ hiệu ứng): BẬT, bấm để tắt" : "✨  Chế độ nhẹ (bỏ hiệu ứng): TẮT, bấm để bật");
+            acts.add(() -> { prefs.edit().putBoolean(K_CAYLITE, !lite).apply(); loadHome(); cay.reload(); toast(lite ? "Đã tắt chế độ nhẹ, đang tải lại 2 trang" : "Đã bật chế độ nhẹ, đang tải lại 2 trang"); });
         }
         labels.add("⬆  Kiểm tra bản cập nhật"); acts.add(() -> checkUpdate(true));
         labels.add("⇄  Đổi chế độ (đang: " + modeLabel() + ")"); acts.add(this::showModeMenu);
@@ -1965,7 +1972,7 @@ public class MainActivity extends Activity {
     }
 
     private void checkUpdate(final boolean manual) {
-        if (isBeta(this)) { if (manual) toast("Bản thử 3.8b không tự cập nhật. Cài bản mới bằng tay."); return; }   // 3.8b: không bao giờ tải bản thật đè lên
+        if (isBeta(this)) { if (manual) toast("Bản thử 3.8c không tự cập nhật. Cài bản mới bằng tay."); return; }   // 3.8b: không bao giờ tải bản thật đè lên
         if (updBusy) { if (manual) toast("Đang kiểm tra / tải bản mới…"); return; }
         updBusy = true;
         if (manual) toast("Đang kiểm tra bản mới…");
