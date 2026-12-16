@@ -1116,7 +1116,11 @@ function onStateChange(e){
   if(e.data === S.PLAYING) swapOff();
   if(e.data === S.PLAYING){
     if(lock === 'tap') setLock(null);
-    else if(lock === 'muted') setLock('muted');
+    else if(lock === 'muted'){
+      // 12/2026: trong APK trình duyệt KHÔNG chặn tự phát; khoá "không tiếng" chỉ do bài lên hình chậm >3,5s → bài đã chạy thì bật tiếng lại, không cần chạm
+      if(NATIVE && !userMuted){ try{ P().unMute(); }catch(e){} setLock(null); }
+      else setLock('muted');
+    }
   }
   $('playBtn').textContent = e.data === S.PLAYING ? '⏸ Dừng' : '▶ Phát';
   push();
@@ -1195,6 +1199,7 @@ function load(){
   clearTimeout(wd); clearTimeout(offW); endScoreUi(); playedMs = 0; pStart = 0;
   if(OFF.wait){ OFF.wait = false; $('offMsg').style.display = 'none'; }
   const seq = ++loadSeq;
+  if(NATIVE && lock === 'muted' && !userMuted) setLock(null);          // APK: sang bài mới thì gỡ khoá "không tiếng" cũ (bài trước lên hình chậm)
   if(listen && !(cur >= 0 && cur < queue.length && queue[cur].mix)){           // đang nghe mix mà bài kế là karaoke (hoặc hết hàng chờ): ra khỏi chế độ nghe
     listen = false; mix = null; mixFail = 0; clearTimeout(mixDurT); VP.stopVideo(); document.body.classList.remove('vsrc'); src = 'yt';
     $('ovTitle').querySelector('.lbl').textContent = 'ĐANG HÁT'; paintListen();
