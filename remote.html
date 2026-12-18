@@ -102,6 +102,8 @@
   .tfbar button{flex:0 0 auto; border:1.5px solid #D9C6EE; background:#fff; color:#4B1272; border-radius:999px; padding:4px 10px; font-size:11.5px; font-weight:800; white-space:nowrap}
   .tfbar button.on{color:#fff; border-color:transparent; box-shadow:0 3px 10px rgba(60,20,100,.35)}
   .tfbar .tf-all.on{background:linear-gradient(135deg,#8B2FBE,#4B1272)}
+  .tfbar .gn.on{background:linear-gradient(135deg,#F59E0B,#B45309)}
+  .row .tag.no{background:#EDE7F6; color:#4B1272; font-variant-numeric:tabular-nums}
   .row .tag.t-nam{background:#DCEBFF; color:#1740B5} .row .tag.t-nu{background:#FFE0F0; color:#B0135F} .row .tag.t-sc{background:#D7F7EA; color:#0B7A53} .row .tag.t-rx{background:#FFE5CF; color:#B34300} .row .tag.t-bt{background:#D4F4F9; color:#08677F}
   @keyframes tcPop{from{opacity:0; transform:scale(.7)} to{opacity:1; transform:scale(1)}}
   @keyframes tcShine{to{background-position:300% 0}}
@@ -1448,6 +1450,7 @@ function khoRow(v, opts){
   img.onerror = () => suspectDead(it.id);
   const meta = el('div', 'meta'), sub = el('div', 'sub');
   if(opts.rank) sub.append(el('span', 'tag hot', '🔥 ' + opts.rank));
+  const sno = opts.key ? songNo(opts.key, en) : 0; if(sno) sub.append(el('span', 'tag no', '#' + sno));
   if(en){ const kp = KPOP_RE.test(asc(it.title)); sub.append(el('span', kp ? 'tag kp' : 'tag en', kp ? 'K-POP' : 'EN')); }
   const tk = tonesOf(v);
   if(v.tone && TONE[v.tone]) sub.append(el('span', 'tag', TONE[v.tone]));
@@ -1639,14 +1642,23 @@ async function renderKho(){
       }
       if(seq !== khoSeq) return 0;
       const HC = en ? hotCacheEn : hotCache;
-      box.replaceChildren(hotHead(en, HC.length));
+      if(!en && genreReady()){                                         // tab thể loại (chỉ kho Việt): hàng chọn mục → hàng thể loại → danh sách
+        if(genreSel){
+          const f = document.createDocumentFragment(), mb = modePlace(modeBar('vi')); if(mb) f.append(mb);
+          f.append(genreBar()); box.replaceChildren(f);
+          if(genreList(box, seq)) return 0;
+        }
+        box.replaceChildren(hotHead(en, HC.length)); box.insertBefore(genreBar(), box.querySelector('.secHead'));
+      }else box.replaceChildren(hotHead(en, HC.length));
       if(!HC.length && !(en ? sugCacheEn : sugCache).length) box.append(el('div', 'msg', en ? 'Kho tiếng Anh đang được nạp dần, bạn quay lại sau nhé.' : 'Kho chưa có bài. Thêm kênh karaoke ở trang kho.html, kho sẽ tự đầy dần.'));
       feedStart(box, seq, en);
       return 0;
     }
     if(raw.length < 2){ box.replaceChildren(); lastKho = { q:raw, n:0 }; return 0; }
     if(enOk && !IDX_EN) loadIndex(true);                          // danh mục kho Anh chỉ tải khi khách bắt đầu tìm
-    const hv = localHits(IDX, raw, 30), he = enOk ? localHits(IDX_EN, raw, 30) : null;
+    const nv = numHits(IDX, raw), ne = enOk ? numHits(IDX_EN, raw) : [];                          // gõ số bài: #100245 hoặc 100245
+    let hv = smartHits(IDX, raw, 30), he = enOk ? smartHits(IDX_EN, raw, 30) : null;
+    if(nv.length) hv = nv.concat(hv || []); if(ne.length) he = ne.concat(he || []);
     if((hv && hv.length) || (he && he.length)){
       const engFirst = looksEnglish(raw);
       const loc = (hv || []).concat(he || []).sort((a, b) => b[0] - a[0] || (engFirst ? (b[1].en ? 1 : 0) - (a[1].en ? 1 : 0) : 0) ||
@@ -1811,7 +1823,7 @@ $('ngStripKara').onclick = () => {
   if(!n){ snack('Chưa có bài karaoke nào đang chờ: chọn bài karaoke trước rồi bấm lại nhé.', true); if(hotLang === 'nghe') setMode(lsGet('kho_hotlang') === 'en' && enOk ? 'en' : 'vi'); tab('search'); return; }
   send('karaoke'); snack('🎤 Chuyển sang karaoke…');
 };
-function khoSoon(){ clearTimeout(khoTimer); if(IDX) renderKho(); else khoTimer = setTimeout(renderKho, 300); }   // có danh mục trên máy: tìm ngay, không chờ
+function khoSoon(){ clearTimeout(khoTimer); khoTimer = setTimeout(renderKho, IDX ? 150 : 300); }   // có danh mục trên máy: chờ 0,15 giây sau phím cuối (12/2026: tìm khôn nặng hơn, gõ nhanh không tìm lại từng chữ)
 
 /* ---------- Danh mục kho trên máy (giống songs.dat của SmartK) ----------
    Tải /api/kho/index tối đa 1 lần/ngày, lưu IndexedDB, quá 7 ngày thì xoá (dữ liệu YouTube không giữ quá 30 ngày).
@@ -1838,7 +1850,7 @@ async function prepIndex(d, en){
   const rows = d.rows || [], chans = d.chans || [], list = new Array(rows.length);
   for(let i = 0; i < rows.length; i++){
     const r = rows[i], key = String(r[0] || ''), tw = asc(r[3]);
-    list[i] = { key, tone: r[1] || '', id: r[2], title: r[3], channel: chans[r[4]] || '', versions: r[5] || 1, hot: r[6] || 0, views: r[7] || 0, picks: r[8] || 0, en: !!en,
+    list[i] = { key, tone: r[1] || '', id: r[2], title: r[3], channel: chans[r[4]] || '', versions: r[5] || 1, hot: r[6] || 0, views: r[7] || 0, picks: r[8] || 0, no: r[9] || 0, gn: r[10] || 0, en: !!en,
              ab: key.split(' ').filter(Boolean).map(w => w[0]).join(''), hay: ' ' + key + ' ' + tw + ' ' };
     if(i % 1500 === 1499) await new Promise(res => setTimeout(res, 16));
   }
@@ -1899,8 +1911,8 @@ function localHits(ix, raw, lim){
 }
 /* Tìm gần đúng: so theo "khung phát âm" (tr=ch, gi=d, x=s, y=i, ph=f) và cho sai 1 chữ (từ 4–6 chữ cái) / 2 chữ (từ ≥ 7), kể cả thiếu hoặc thừa 1 chữ, đảo 2 chữ.
    Không dấu / sai dấu thì asc() đã bỏ dấu hết nên không còn là lỗi. Chỉ chạy khi khớp đúng < 5 bài; dùng bảng từ dựng 1 lần cho mỗi danh mục. */
-/* 12/2026: thêm giọng miền Nam: v=d (vui/dui), r=d (ra/da), -ng cuối chữ = -n (ang/an), -c cuối chữ = -t (ac/at); y=i từ trước (may = mai) */
-const skel = w => w.replace(/tr/g, 'ch').replace(/gi/g, 'd').replace(/x/g, 's').replace(/y/g, 'i').replace(/ph/g, 'f').replace(/[vr]/g, 'd').replace(/ng$/, 'n').replace(/c$/, 't');
+/* 12/2026: thêm giọng miền Nam: v=d (vui/dui), r=d (ra/da), -ng cuối chữ = -n (ang/an), -c cuối chữ = -t (ac/at); y=i từ trước (may = mai); l đầu chữ = n */
+const skel = w => w.replace(/tr/g, 'ch').replace(/gi/g, 'd').replace(/x/g, 's').replace(/y/g, 'i').replace(/ph/g, 'f').replace(/[vr]/g, 'd').replace(/ng$/, 'n').replace(/c$/, 't').replace(/^l/, 'n');   // 12/2026: thêm l=n (giọng Bắc: "làng thơ" → Nàng thơ)
 /* Dấu khách đã gõ: "mai mắn" → ['mắn'] (chữ có dấu). Bài có đúng chữ có dấu đó trong tên được cộng điểm, nên "May mắn" đứng trên "Mãi … màn" dù bỏ dấu thì giống nhau. */
 const dauToks = raw => String(raw || '').toLowerCase().normalize('NFC').split(/\s+/).filter(w => w && /[^\x00-\x7f]/.test(w) && !QN.has(asc(w)));
 function dauScore(g, dt){
@@ -1962,6 +1974,187 @@ function fuzzyHits(ix, toks){
   return out;
 }
 const QN = new Set(['karaoke', 'beat', 'tone', 'ton', 'nhac', 'song', 'bai', 'hat', 'lyric', 'lyrics', 'hd', 'mv']);
+/* 12/2026: dọn câu gõ trước khi tìm trên máy: Telex/VNI gõ dở, chữ dính liền, chữ "karaoke" gõ sai, chữ thừa (tên ca sĩ, beat chuẩn…), chữ viết tắt kiểu teen */
+const TEEN = { ko:'khong', k:'khong', hok:'khong', hk:'khong', kh:'khong', khg:'khong', kg:'khong', j:'gi', dc:'duoc', ny:'nguoi yeu', iu:'yeu', mk:'minh', mik:'minh', bik:'biet', z:'vay', ck:'chong', vk:'vo', ng:'nguoi', nta:'nguoi ta', ntn:'nhu the nao', bt:'binh thuong', lk:'lien khuc', tp:'thanh pho', ctrai:'co chang trai', cgai:'co gai', vs:'voi', ms:'moi', r:'roi', nhiu:'nhieu', bh:'bao gio', bjo:'bao gio', mn:'moi nguoi', ae:'anh em', ah:'anh', e:'em', a:'anh' };
+const TEEN_WEAK = new Set(['e', 'a', 'k', 'r', 'z', 'j', 'ng', 'ah']);       // chữ 1–2 ký tự cũng có thể là chữ thật trong tên bài ("E là không thể") → thử cả hai cách
+const XNOISE = new Set(['kara', 'kar', 'oke', 'okee', 'karaok', 'karao', 'beat', 'beats', 'tone', 'tong', 'ton', 'nhac', 'song', 'bai', 'hat', 'lyric', 'lyrics', 'lyic', 'lyics', 'hd', 'mv', 'youtube', 'youtobe', 'official', 'vietsub', 'chuan', 'full']);
+const XOPT = new Set(['nam', 'nu', 'remix', 'ver', 'version', 'live', 'cover', 'lofi', 'rumba', 'bolero', 'cha', 'song', 'ca', 'thap', 'cao', 'tram', 'thanh', 'mashup', 'acoustic', 'piano', 'guitar', 'organ', 'low', 'lower', 'key', 'ha', 'che', 'suy', 'cu', 'moi', 'idol', 'bboc', 'boc']);
+const XWORD = new Set(['nhac', 'bai', 'hat', 'song', 'chuan', 'full', 'ton', 'tong']);    // cũng là chữ thật trong tên bài khi không đứng đầu
+const isKara = w => w.length >= 4 && w[0] === 'k' && editLe(w, 'karaoke', 2) <= 2;              // kẩoke, karoke, karaokee…
+function telexFix(w){
+  if(/[a-z]/.test(w) && /\d/.test(w) && /^[a-z0-9]+$/.test(w)) return w.replace(/(\D)\d/g, '$1').replace(/\d/g, '');    // VNI: no7i → noi (số đứng riêng như "yeu 5" giữ nguyên)
+  let x = w.replace(/dd/g, 'd').replace(/([aeo])\1/g, '$1').replace(/uow/g, 'uo').replace(/([aou])w/g, '$1').replace(/^w/, 'qu');
+  x = x.replace(/([a-z]{2,})[sfrxj]+$/, (m, p) => /[aeiouy]|ng|nh|ch|[cmnpt]$/.test(p) ? p : m);   // dấu thanh Telex ở cuối: tinhf → tinh, cuoiis → cuoi
+  x = x.replace(/([aeiouy])[sfrxj](?=[a-z])/, '$1');                                              // dấu gõ giữa chữ: nawngs → nang, laamf → lam
+  x = x.replace(/([a-z])\1+$/, '$1');                                                             // gõ lặp: hongg → hong
+  return x;
+}
+function bigramsOf(ix){
+  if(ix.bigr) return ix.bigr;
+  const s = new Set(); ix.list.forEach(g => { const w = g.key.split(' '); for(let i = 1; i < w.length; i++) s.add(w[i - 1] + ' ' + w[i]); });
+  return (ix.bigr = s);
+}
+function keyMapOf(ix){ if(ix.kmap) return ix.kmap; const m = new Map(); ix.list.forEach(g => { if(!m.has(g.key)) m.set(g.key, []); m.get(g.key).push(g); }); return (ix.kmap = m); }
+/* Chữ dính liền: "noinaycoanh" → noi nay co anh. Chia thành các chữ có trong kho, mỗi cặp liền nhau phải từng đứng cạnh nhau trong tên một bài. */
+function splitJoined(t, vocab, bg){
+  if(t.length < 4 || t.length > 28) return null;
+  const n = t.length, best = new Array(n + 1).fill(null); best[0] = [];
+  for(let i = 0; i < n; i++){
+    if(!best[i]) continue;
+    for(let j = i + 1; j <= Math.min(n, i + 7); j++){
+      let w = t.slice(i, j); if(!vocab.has(w)){ const f = telexFix(w); if(f === w || !vocab.has(f)) continue; w = f; }
+      const prev = best[i], last = prev[prev.length - 1];
+      if(last && !bg.has(last + ' ' + w)) continue;
+      const cand = prev.concat(w);
+      if(!best[j] || cand.length < best[j].length) best[j] = cand;
+    }
+  }
+  return best[n] && best[n].length >= 2 ? best[n] : null;
+}
+function cleanToks(raw, ix, weak){
+  const vocab = vocabOf(ix), bg = bigramsOf(ix), out = [], src = asc(raw).split(' ').filter(Boolean);
+  for(let i = 0; i < src.length; i++){
+    const t = src[i];
+    if(isKara(t) || (t === 'kara' && src[i + 1] === 'oke')){ if(src[i + 1] === 'oke') i++; continue; }
+    if(XNOISE.has(t) && src.length > 1 && (i === 0 || !XWORD.has(t))) continue;        // "nhạc tết" bỏ chữ nhạc, nhưng "mẹ em nhắc anh" giữ chữ nhắc
+    if(TEEN[t] && src.length > 1 && (weak || !TEEN_WEAK.has(t))){ out.push(...TEEN[t].split(' ')); continue; }
+    if(vocab.has(t) || /^\d+$/.test(t)){ out.push(t); continue; }
+    const f = telexFix(t); if(f !== t && vocab.has(f)){ out.push(f); continue; }
+    const sp = splitJoined(t, vocab, bg) || (f !== t ? splitJoined(f, vocab, bg) : null);
+    if(sp){ out.push(...sp); continue; }
+    out.push(f);
+  }
+  return out.length ? out : src;
+}
+/* Thưởng theo thứ tự chữ: các chữ khách gõ khớp lần lượt với các chữ trong TÊN bài (cho phép sai nhẹ, l/n, giọng miền Nam) → bài đúng đứng trên bài chỉ tình cờ có đủ chữ ở chỗ khác */
+const skelN = w => skel(w.replace(/^l/, 'n'));
+function wordNear(a, b, last){
+  if(a === b) return true;
+  if(last && a.length >= 2 && b.startsWith(a)) return true;
+  const sa = skelN(a), sb = skelN(b); if(sa === sb) return true;
+  return a.length >= 4 && b.length >= 3 && editLe(sa, sb, 1) <= 1;
+}
+function orderBonus(g, toks){
+  const kw = g._kw || (g._kw = g.key.split(' ')), n = toks.length, K = kw.length;
+  let prev = new Array(K + 1).fill(0), first = -1;                     // số chữ khớp theo đúng thứ tự (LCS)
+  for(let i = 1; i <= n; i++){
+    const cur = new Array(K + 1).fill(0);
+    for(let k = 1; k <= K; k++){
+      if(wordNear(toks[i - 1], kw[k - 1], i === n)){ cur[k] = prev[k - 1] + 1; if(i === 1 && k === 1) first = 0; }
+      else cur[k] = Math.max(prev[k], cur[k - 1]);
+    }
+    prev = cur;
+  }
+  const m = prev[K]; if(!m) return 0;
+  if(first < 0 && n && K && wordNear(toks[0], kw[0], n === 1)) first = 0;
+  return 0.6 * m / Math.max(K, n) + (m === n && m === K ? 0.4 : 0) + (first === 0 ? 0.15 : 0);
+}
+const GENRE_HEAD = ['vong co', 'tan co', 'trich doan', 'lien khuc', 'lk', 'nhac', 'karaoke'];
+function headless(toks){ const s = toks.join(' '); for(const h of GENRE_HEAD) if(s.startsWith(h + ' ') && toks.length > h.split(' ').length + 1) return toks.slice(h.split(' ').length); return null; }
+/* Tìm "khôn": thử câu khách gõ nguyên văn và câu đã dọn, lấy điểm cao nhất mỗi bài; không ra bài nào thì bỏ bớt chữ thừa ở cuối/đầu (tên bài thường đứng trước, tên ca sĩ đứng sau) */
+const exactOnly = (ix, toks, lim) => {
+  const qs = toks.join(' '), out = [];
+  for(const g of ix.list){ if(g.key.startsWith(qs)) out.push([3, g]); else if(toks.every(t => g.hay.includes(' ' + t + ' '))) out.push([1, g]); }
+  return out;
+};
+function smartHits(ix, raw, lim){
+  if(!ix) return null;
+  const q0 = asc(raw); if(q0.length < 2) return [];
+  const best = new Map(), put = (h, adj) => h.forEach(([s, g]) => { s += adj; const o = best.get(g); if(o === undefined || s > o) best.set(g, s); });
+  const keyBonus = (qs, adj) => { const m = keyMapOf(ix).get(qs); if(m) put(m.map(g => [4.2, g]), adj); };   // khớp nguyên tên bài → lên đầu
+  const tried = new Set(), run = (toks, adj) => { const qs = toks.join(' '); if(!qs || tried.has(qs)) return; tried.add(qs); put(localHits(ix, qs, Math.max(lim, 60)) || [], adj); keyBonus(qs, adj); };
+  run(q0.split(' '), 0);
+  const c1 = cleanToks(raw, ix, false), c2 = cleanToks(raw, ix, true);
+  run(c1, 0); run(c2, -0.05);
+  // có bài mà tên bắt đầu đúng như câu gõ ("vọng cổ tháng năm…", "bài không tên cuối…") → ưu tiên bài đó, không bỏ chữ đầu/cuối nữa
+  const lit = [], qa = q0 + ' ', qb = c1.join(' ') + ' ';
+  if(q0.includes(' ')) for(const g of ix.list){ const k = g.key + ' '; if(k.startsWith(qa) || (qb.length > 3 && k.startsWith(qb))) lit.push(g); }
+  if(lit.length) put(lit.map(g => [3.4, g]), 0);
+  const hl = lit.length ? null : headless(c1); if(hl) run(hl, -0.6); // "vọng cổ dạ cổ hoài lang" → dạ cổ hoài lang
+  if(!lit.length){                                                                  // chữ thừa phía sau: đoạn đầu câu gõ trùng nguyên tên một bài ("khúc tình nồng remix bốc" → Khúc tình nồng)
+    const km = keyMapOf(ix);
+    for(let n = c1.length - 1; n >= Math.max(2, Math.ceil(c1.length * 0.5)); n--){ const m = km.get(c1.slice(0, n).join(' ')); if(m){ put(m.map(g => [2.8, g]), 0); break; } }
+  }
+  if(c1.length === 1 && /^[a-z]{4,10}$/.test(c1[0])){                // viết tắt mà chữ cuối gõ đủ: "nncanh" → Nơi này có anh
+    const t = c1[0];
+    for(const g of ix.list){ const ab = g.ab, m = ab.length; if(m < 3 || m > t.length) continue;
+      if(t.startsWith(ab.slice(0, m - 1))){ const kw = g._kw || (g._kw = g.key.split(' ')); if(t.slice(m - 1) === kw[kw.length - 1]) put([[2.5, g]], 0); } }
+  }
+  const strong = () => { for(const s of best.values()) if(s >= 1) return true; return false; };
+  if(!strong()){
+    const T = c1.filter(t => !XOPT.has(t) || c1.length <= 2);
+    if(T.length !== c1.length) run(T, -0.3);
+  }
+  if(!strong() && c1.length >= 3){
+    // chữ thừa: giữ đoạn đầu (≥ 60% số chữ, ≥ 2 chữ), chỉ nhận khớp đúng (không gần đúng) để khỏi ra bài lạ
+    const km = keyMapOf(ix);
+    for(let n = c1.length - 1; n >= Math.max(2, Math.ceil(c1.length * 0.5)); n--){
+      const head = c1.slice(0, n), qs = head.join(' ');
+      if(km.has(qs)){ put(km.get(qs).map(g => [2.8, g]), 0); }
+      const h = exactOnly(ix, head, lim); if(h.length){ put(h, -0.6); break; }
+    }
+    if(!strong() && c1.length >= 4){                               // bỏ 1 chữ ở đầu ("cho em xin đừng lặng im" → xin đừng lặng im)
+      const tail = c1.slice(1), h = exactOnly(ix, tail, lim); if(h.length) put(h, -0.7);
+    }
+  }
+  const T = c1.length ? c1 : q0.split(' '), T0 = q0.split(' '), all = [...best].map(([g, s]) => [s + Math.max(orderBonus(g, T), orderBonus(g, T0), hl ? orderBonus(g, hl) - 0.05 : 0), g]);
+  all.sort((a, b) => b[0] - a[0] || b[1].hot - a[1].hot || b[1].picks - a[1].picks || b[1].views - a[1].views);
+  return all.slice(0, lim);
+}
+/* Số bài ngắn (12/2026): kho cấp mỗi bài một số 6 chữ số (kho Việt 100001…, quốc tế 500001…). Gõ "#" hoặc 5–6 chữ số là tìm theo số. */
+function noMapOf(ix){ if(ix.nmap) return ix.nmap; const m = new Map(); ix.list.forEach(g => { if(g.no && !m.has(g.no)) m.set(g.no, g); }); return (ix.nmap = m); }
+function numHits(ix, raw){
+  if(!ix) return [];
+  const m = /^#?\s*(\d{3,6})$/.exec(String(raw || '').trim()); if(!m || (m[1].length < 5 && raw.trim()[0] !== '#')) return [];
+  const d = m[1], out = [], ex = d.length === 6 && noMapOf(ix).get(+d);
+  if(ex) ix.list.forEach(g => { if(g.no === ex.no) out.push([9, g]); });
+  else ix.list.forEach(g => { if(g.no && String(g.no).startsWith(d)) out.push([8, g]); });
+  return out.sort((a, b) => a[1].no - b[1].no).slice(0, 30);
+}
+function songNo(key, en){ const ix = en ? IDX_EN : IDX; if(!ix || !key) return 0; const km = keyMapOf(ix).get(key); return (km && km[0].no) || 0; }
+/* Tab thể loại (12/2026): bit do kho tính từ tiêu đề các bản phối; "Nhạc trẻ" = không thuộc trữ tình, liên khúc, vọng cổ, thiếu nhi, thánh ca, dân ca */
+const GENRES = [
+  { k:'tre', t:'🎤 Nhạc trẻ', ok:g => !(g & (2 | 8 | 16 | 32 | 256 | 512)) },
+  { k:'bo', t:'🌾 Trữ tình – Bolero', ok:g => !!(g & 2) },
+  { k:'rx', t:'💃 Remix', ok:g => !!(g & 4) },
+  { k:'sc', t:'👫 Song ca', ok:g => !!(g & 1024) },
+  { k:'lk', t:'🎶 Liên khúc', ok:g => !!(g & 8) },
+  { k:'vc', t:'🪕 Vọng cổ – Tân cổ', ok:g => !!(g & 16) },
+  { k:'xt', t:'🧧 Xuân – Tết', ok:g => !!(g & 64) },
+  { k:'tn', t:'🧸 Thiếu nhi', ok:g => !!(g & 32) },
+  { k:'hoa', t:'🏮 Nhạc Hoa lời Việt', ok:g => !!(g & 128) },
+  { k:'thc', t:'⛪ Thánh ca', ok:g => !!(g & 256) },
+  { k:'dc', t:'🇻🇳 Dân ca – Cách mạng', ok:g => !!(g & 512) }
+];
+let genreSel = '';
+const genreReady = () => !!(IDX && IDX.list.some(g => g.gn));
+function genreBar(){
+  const bar = el('div', 'tfbar gnbar');
+  [{ k:'', t:'🔥 Bài hot' }].concat(GENRES).forEach(c => {
+    const b = el('button', 'tf gn' + (genreSel === c.k ? ' on' : ''), c.t); b.type = 'button';
+    b.onclick = () => { if(genreSel !== c.k){ genreSel = c.k; renderKho(); } };
+    bar.append(b);
+  });
+  return bar;
+}
+function genreList(box, seq){
+  const c = GENRES.filter(x => x.k === genreSel)[0]; if(!c) return false;
+  const seen = new Set(), rows = [];
+  for(const g of IDX.list){ if(!c.ok(g.gn) || seen.has(g.key)) continue; seen.add(g.key); rows.push(g); }      // mỗi bài một dòng (bản tốt nhất)
+  rows.sort((a, b) => b.hot - a.hot || b.picks - a.picks || b.views - a.views);
+  box.append(khoHead(c.t.replace(/^\S+\s/, '') + ' (' + rows.length + ' bài)'));
+  if(!rows.length){ box.append(el('div', 'msg', 'Chưa có bài nào trong mục này.')); return true; }
+  feedReset();
+  const sent = el('div', 'feedEnd', ''); box.append(sent); let i = 0;
+  const more = () => {
+    if(seq !== khoSeq) return;
+    rows.slice(i, i + 25).forEach(g => box.insertBefore(khoRow({ id:g.id, title:g.title, channel:g.channel, tone:g.tone, views:g.views, picks:g.picks }, { versions:g.versions, key:g.key, tone:null, chips:true }), sent));
+    i += 25; sent.textContent = i < rows.length ? '' : '— hết danh sách —';
+  };
+  more();
+  if('IntersectionObserver' in window){ feedIO = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting) && i < rows.length) more(); }, { rootMargin:'600px 0px' }); feedIO.observe(sent); }
+  return true;
+}
 
 /* ---------- Ô nhập thông minh: link bài → thêm; link playlist → nạp; còn lại → tìm ---------- */
 function go(){
