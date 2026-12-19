@@ -542,6 +542,13 @@
     </details>
   </section>
 
+  <section id="lySec">
+    <h2>Gom lời bài hát <span class="pill">để khách tìm bài theo lời · chỉ kho Việt</span></h2>
+    <div class="hint">Worker tự lấy lời từ LRCLIB (kho cộng đồng), ưu tiên bài khách chọn nhiều. Chỉ dùng để <b>tìm</b>, không hiện lên TV. Mặc định tắt. Làm lần lượt: <b>1) Lập hàng chờ</b> (một lần) → <b>2) Bật gom</b>. Sau đó cứ để yên, mỗi phút gom khoảng 10 bài.</div>
+    <div class="line"><button class="ghost" id="lyQ" type="button">1) Lập hàng chờ</button> <button class="ghost" id="lyOn" type="button">2) Bật gom</button> <button class="ghost" id="lyRun" type="button">Chạy thử 1 lượt</button> <button class="ghost" id="lyRef" type="button">Xem số liệu</button></div>
+    <div class="hint" id="lyOut">Chưa xem.</div>
+  </section>
+
   <section>
     <h2>Sao lưu kho</h2>
     <div class="line"><button class="ghost" id="dumpBtn" type="button"><svg class="i"><use href="#i-dl"/></svg>Tải toàn bộ kho (CSV)</button> <span class="hint" id="dumpOut">Nên tải trước khi dọn thật (dọn xong không hoàn tác được). Tải lại sau khi dọn để so trước/sau.</span></div>
@@ -1536,7 +1543,24 @@ async function bkDo(overwrite){
 }
 $('bkGo').onclick = () => { if(confirm('Khôi phục: chỉ THÊM các dòng còn thiếu vào kho hiện tại, không xoá hay ghi đè gì. Tiếp tục?')) bkDo(false); };
 $('bkOver').onclick = () => { if(confirm('Ghi đè các dòng đang có bằng dòng trong bản sao lưu. Kho sẽ tự lưu một bản trước khi làm. Tiếp tục?')) bkDo(true); };
-function loadAll(){ loadStats(); loadGrow(); loadChannels(); loadHot(); loadBackup(); }
+
+/* ---------- Gom lời bài hát (kho Việt) ---------- */
+const LY_TIER = { 1:'Có trong R2', 2:'Khách từng chọn', 3:'Bài hot', 4:'Bài ≥ 2 bản', 5:'Bài 1 bản' };
+function lyShow(d){
+  const on = d.on ? (d.pausedUntil > Date.now() ? '● Đang bật nhưng nghỉ đến ' + new Date(d.pausedUntil).toLocaleTimeString('vi-VN') : '● Đang bật') : '○ Đang tắt';
+  const t = {}; (d.tiers || []).forEach(r => { (t[r.t] = t[r.t] || {})[r.state] = r.n; });
+  const lines = Object.keys(t).sort().map(k => { const x = t[k], ok = x.ok || 0, miss = x.miss || 0; return (LY_TIER[k] || 'Nhóm ' + k) + ': ' + ok + ' có lời / ' + (ok + miss) + ' đã thử, còn chờ ' + (x.todo || 0) + (x.err ? ', lỗi mạng ' + x.err : '') + (x.nonsong ? ', liên khúc/tân cổ ' + x.nonsong : ''); });
+  const last = d.last ? '\nLượt gần nhất: ' + ago(d.last.at) + ' · ' + (d.last.done || 0) + ' bài (' + (d.last.ok || 0) + ' có lời)' + (d.last.paused ? ' · LRCLIB báo quá nhanh nên nghỉ' : '') + (d.last.lastError ? ' · ' + d.last.lastError : '') : '';
+  $('lyOut').style.whiteSpace = 'pre-line';
+  $('lyOut').textContent = on + (lines.length ? '\n' + lines.join('\n') : '\nChưa lập hàng chờ.') + last;
+  $('lyOn').textContent = d.on ? '2) Tắt gom' : '2) Bật gom'; $('lyOn').dataset.on = d.on ? '1' : '';
+}
+async function lyDo(b, fn){ if(CUR !== 'vi'){ alert('Gom lời chỉ chạy ở kho Việt. Bấm sang kho Việt rồi thử lại.'); return; } b.disabled = true; try{ lyShow(await fn()); }catch(e){ if(!e.switched) $('lyOut').textContent = e.message || String(e); } b.disabled = false; }
+$('lyRef').onclick = e => lyDo(e.target, () => api('/api/kho/ly/status'));
+$('lyQ').onclick = e => { if(confirm('Lập hàng chờ gom lời cho cả kho (khoảng 60 nghìn bài)? Chỉ ghi vào bảng ly_state, không đụng bảng bài.')) lyDo(e.target, async () => (await api('/api/kho/ly/queue', {})).status); };
+$('lyOn').onclick = e => lyDo(e.target, () => api('/api/kho/ly/switch', { on: !$('lyOn').dataset.on }));
+$('lyRun').onclick = e => lyDo(e.target, async () => { const r = await api('/api/kho/ly/run', {}); const s = await api('/api/kho/ly/status'); s.last = Object.assign({ at: Date.now() }, r); return s; });
+function loadAll(){ loadStats(); loadGrow(); loadChannels(); loadHot(); loadBackup(); $('lySec').style.display = CUR === 'vi' ? '' : 'none'; if(CUR === 'vi') api('/api/kho/ly/status').then(lyShow).catch(() => {}); }
 fillCfg(); paintKho();     // địa chỉ Worker điền sẵn, chỉ cần nhập mật khẩu
 if(!(CUR === 'nghe' ? (K.passNghe || K.pass) : cfg.pass)) $('settings').style.display = '';
 showTab(HASH[location.hash.replace('#', '')] || lsGet('kho_tab') || 'home');
