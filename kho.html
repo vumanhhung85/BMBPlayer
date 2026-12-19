@@ -559,6 +559,13 @@
     </div>
   </section>
 
+  <section>
+    <h2>Sửa tên bài rác <span class="pill">thủ công — không xoá bản nào</span></h2>
+    <div class="hint">Có bản karaoke bị kho lấy nhầm chữ đầu tiêu đề làm tên bài (LK, Guitar, MP4, hợp âm (Am), tên kênh TVCHH, ACV…), nên hàng trăm bài khác nhau bị gom vào một dòng và khách không tìm thấy trên điện thoại. Bấm <b>Xem trước</b> (chưa ghi gì) để xem bản nào sẽ đổi tên bài; <b>Sửa thật</b> chỉ đổi tên bài, mỗi lần 400 bản rồi tự gọi tiếp.</div>
+    <div class="line"><button class="ghost" id="rkPrev" type="button">Xem trước</button> <button id="rkGo" type="button" disabled>Sửa thật…</button></div>
+    <pre id="rkOut">Chưa xem trước.</pre>
+  </section>
+
   <section class="zone-danger">
     <h2>Dọn kho <span class="pill">thủ công — kho không bao giờ tự dọn</span></h2>
     <div class="hint">Mỗi bài chỉ giữ lại các bản tốt nhất, bỏ bớt bản thừa và bản quá ít người xem. Luôn bấm <b>Xem trước</b> trước (chưa xoá gì); mỗi lần dọn thật xoá 2.000 bản rồi gọi lặp.</div>
@@ -1304,6 +1311,42 @@ $('fastScan').onclick = async () => {
   }
 };
 window.addEventListener('beforeunload', e => { if(fastRun || cleanRun){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- Sửa tên bài rác (19/12/2026) ---------- */
+let rkPlan = null;
+const rkErr = e => /404|not found|Lỗi 4|Không có đường dẫn/i.test(e.message || '') ? 'Worker kho chưa có chức năng này — dán kho-worker.js bản mới vào Cloudflare rồi Deploy. (' + e.message + ')' : e.message;
+$('rkPrev').onclick = async () => {
+  const b = $('rkPrev'), out = $('rkOut'); b.disabled = true; $('rkGo').disabled = true; rkPlan = null;
+  out.textContent = 'Đang xem các bản có tên bài rác…';
+  try{
+    const d = await api('/api/kho/rekey', { mode:'preview' });
+    const L = ['Có ' + fmt(d.rows) + ' bản đang mang tên bài rác (' + fmt(d.groups) + ' nhóm). Sẽ đổi tên bài cho ' + fmt(d.change) + ' bản, thành ' + fmt(d.newSongs) + ' bài'
+      + ' (' + fmt(d.mergeKnown) + ' bài gộp vào bài kho đã có, ' + fmt(d.brandNew) + ' bài mới). Giữ nguyên ' + fmt(d.keep) + ' bản (không tìm được tên tốt hơn).', '',
+      'Nhóm rác nhiều nhất: ' + (d.byOld || []).slice(0, 20).map(x => x.k + ' ' + fmt(x.n)).join(' · '), '', 'Ví dụ:'];
+    (d.sample || []).forEach(x => L.push('  ' + x.old + ' → ' + x.key + '   ‹' + x.title + '›'));
+    if((d.keepSample || []).length){ L.push('', 'Giữ nguyên, ví dụ:'); d.keepSample.forEach(x => L.push('  ' + x.key + '   ‹' + x.title + '›')); }
+    out.textContent = L.join('\n');
+    rkPlan = d; $('rkGo').disabled = !(d.change > 0);
+  }catch(e){ if(e && e.switched) return; out.textContent = rkErr(e); }
+  finally{ b.disabled = false; }
+};
+$('rkGo').onclick = async () => {
+  if(!rkPlan || !rkPlan.change) return;
+  if(!confirm('Đổi tên bài cho ' + fmt(rkPlan.change) + ' bản? Không xoá bản nào; danh mục điện thoại cập nhật ở lần tải kế tiếp.')) return;
+  const out = $('rkOut'); $('rkGo').disabled = true; $('rkPrev').disabled = true;
+  let done = 0, expect = rkPlan.change;
+  try{
+    for(;;){
+      const d = await api('/api/kho/rekey', { mode:'apply', expectMax:expect, limit:400 });
+      done += d.changed || 0; expect = d.remaining || 0;
+      out.textContent = 'Đã sửa ' + fmt(done) + ' bản, còn ' + fmt(expect) + '…';
+      if(!d.changed || !d.remaining) break;
+    }
+    out.textContent = 'Xong: đã sửa tên bài cho ' + fmt(done) + ' bản. Bấm Xem trước để kiểm lại.';
+    rkPlan = null; loadStats();
+  }catch(e){ if(!(e && e.switched)) out.textContent = 'Đã sửa ' + fmt(done) + ' bản rồi dừng: ' + rkErr(e); }
+  finally{ $('rkPrev').disabled = false; }
+};
 
 /* ---------- Dọn kho (thủ công) ---------- */
 let cleanPlan = null, cleanRun = false;
