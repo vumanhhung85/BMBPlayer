@@ -688,6 +688,7 @@
   <div class="list">
     <div id="results"></div>
     <div id="khoSec"></div>
+    <div id="khoLyr"></div>
     <div id="localSec"></div>
   </div>
 </div>
@@ -1612,6 +1613,26 @@ async function showGroups(box, groups0, seq, suffix){
   flatList(box, rows, seq, qs.low.slice(0, 60));
 }
 function khoHead(title, act){ const head = el('div', 'secHead'); head.append(el('b', null, title)); if(act){ const a = el('span', 'secAct'); a.append(act); head.append(a); } return head; }
+/* ---------- Tìm theo LỜI BÀI HÁT (12/2026) ----------
+   Worker kho Việt có /api/kho/lyric (bảng ly_fts do máy tải gom). Chỉ trả BÀI, không trả chữ lời. Khách gõ từ 3 chữ (sau khi bỏ chữ phụ) thì hỏi thêm,
+   hiện ở mục "Theo lời bài hát" ngay dưới kết quả theo tên, bỏ bài đã hiện ở trên. Worker chưa có bảng lời → trả rỗng, mục này không hiện. */
+let lyrTimer = null, lyrSeqN = 0;
+function lyrKick(raw, seq){
+  clearTimeout(lyrTimer); const host = $('khoLyr'); if(!host) return;
+  const n = ++lyrSeqN, words = asc(raw).split(' ').filter(w => w && !QN.has(w));
+  if(!hasKho() || ngMode() || words.length < 3){ host.replaceChildren(); return; }
+  lyrTimer = setTimeout(async () => {
+    try{
+      const d = await kapi('/api/kho/lyric?q=' + encodeURIComponent(raw) + '&limit=12');
+      if(n !== lyrSeqN || seq !== khoSeq) return;
+      const shown = new Set((localHits(IDX, raw, 30) || []).map(h => h[1].key)), gs = (d.groups || []).filter(g => g.key && !shown.has(g.key));
+      if(!gs.length){ host.replaceChildren(); return; }
+      const head = khoHead('Theo lời bài hát (' + gs.length + ')');
+      host.replaceChildren(head);
+      gs.forEach(x => host.append(khoRow(x.best, { versions:x.versions, key:x.key, tone:null, en:false, open:false, chips:true })));
+    }catch(e){ if(n === lyrSeqN) host.replaceChildren(); }
+  }, 450);                                                         // chờ khách gõ xong một nhịp, đỡ gọi Worker từng phím
+}
 async function renderKho(){
   const box = $('khoSec');
   if(ngMode()) return renderNghe(box);
@@ -1626,7 +1647,8 @@ async function renderKho(){
   chipReset();
   if(raw !== gateFor && gateFor){ gateFor = ''; if($('results').querySelector('.notice')) $('results').replaceChildren(); }
   if(raw){ feedReset(); modePlace(null); }
-  if(p.vid || p.list){ box.replaceChildren(); return 0; }
+  if(p.vid || p.list){ box.replaceChildren(); lyrKick('', seq); return 0; }
+  lyrKick(raw, seq);                                              // 12/2026: tìm thêm theo LỜI BÀI HÁT (mục riêng dưới kết quả theo tên)
   try{
     if(!raw){
       const en = enOk && hotLang === 'en';
