@@ -1632,7 +1632,7 @@ async function showGroups(box, groups0, seq, suffix){
 }
 function khoHead(title, act){ const head = el('div', 'secHead'); head.append(el('b', null, title)); if(act){ const a = el('span', 'secAct'); a.append(act); head.append(a); } return head; }
 /* ---------- Tìm theo LỜI BÀI HÁT (12/2026) ----------
-   Worker kho Việt có /api/kho/lyric (bảng ly_fts do máy tải gom). Chỉ trả BÀI, không trả chữ lời. Khách gõ từ 3 chữ (sau khi bỏ chữ phụ) thì hỏi thêm,
+   Worker kho Việt và kho Anh có /api/kho/lyric (bảng ly_fts do Worker tự gom). Chỉ trả BÀI, không trả chữ lời. Khách gõ từ 3 chữ (sau khi bỏ chữ phụ) thì hỏi thêm,
    hiện ở mục "Theo lời bài hát" ngay dưới kết quả theo tên, bỏ bài đã hiện ở trên. Worker chưa có bảng lời → trả rỗng, mục này không hiện. */
 let lyrTimer = null, lyrSeqN = 0;
 function lyrKick(raw, seq){
@@ -1641,13 +1641,16 @@ function lyrKick(raw, seq){
   if(!hasKho() || ngMode() || words.length < 3){ host.replaceChildren(); return; }
   lyrTimer = setTimeout(async () => {
     try{
-      const d = await kapi('/api/kho/lyric?q=' + encodeURIComponent(raw) + '&limit=12');
+      const lq = '/api/kho/lyric?q=' + encodeURIComponent(raw) + '&limit=12';
+      const [d, de] = await Promise.all([kapi(lq).catch(() => ({ groups:[] })), enOk ? kapi(lq, null, true).catch(() => ({ groups:[] })) : Promise.resolve({ groups:[] })]);   // kho Việt + kho Anh (12/2026: kho Anh cũng gom lời)
       if(n !== lyrSeqN || seq !== khoSeq) return;
-      const shown = new Set((localHits(IDX, raw, 30) || []).map(h => h[1].key)), gs = (d.groups || []).filter(g => g.key && !shown.has(g.key));
+      const shownV = new Set((localHits(IDX, raw, 30) || []).map(h => h[1].key)), shownE = new Set((enOk && IDX_EN ? localHits(IDX_EN, raw, 30) || [] : []).map(h => h[1].key));
+      const gv = (d.groups || []).filter(g => g.key && !shownV.has(g.key)), ge = (de.groups || []).filter(g => g.key && !shownE.has(g.key)).map(g => Object.assign({}, g, { en:true }));
+      const gs = (looksEnglish(raw) ? ge.concat(gv) : gv.concat(ge)).slice(0, 12);
       if(!gs.length){ host.replaceChildren(); return; }
       const head = khoHead('Theo lời bài hát (' + gs.length + ')');
       host.replaceChildren(head);
-      gs.forEach(x => host.append(khoRow(x.best, { versions:x.versions, key:x.key, tone:null, en:false, open:false, chips:true })));
+      gs.forEach(x => host.append(khoRow(x.best, { versions:x.versions, key:x.key, tone:null, en:!!x.en, open:false, chips:true })));
     }catch(e){ if(n === lyrSeqN) host.replaceChildren(); }
   }, 450);                                                         // chờ khách gõ xong một nhịp, đỡ gọi Worker từng phím
 }
