@@ -487,6 +487,15 @@
     <div class="line"><button id="kwSave" type="button">Lưu dấu hiệu được nhận</button></div>
     <div class="samples" id="nearBox" style="max-height:260px; overflow:auto"></div>
   </details>
+  <section>
+    <h2>Lối thoát YouTube (thử nghiệm) <span class="hint" id="webHint"></span></h2>
+    <div class="hint">Khi kho + API không ra bài, Worker đọc trang tìm kiếm youtube.com để lấy mã video. “Bị chặn” = YouTube từ chối (429/403). “Trang đổi” = đọc được trang nhưng không thấy video nào (YouTube đổi giao diện).</div>
+    <div class="grid" id="webStats"></div>
+    <table id="webDays"></table>
+    <details style="margin-top:10px"><summary>Từ khoá đã thử + bài khách chọn</summary>
+      <table id="webLog"></table><table id="webCand" style="margin-top:10px"></table>
+    </details>
+  </section>
 </div>
 
 <!-- ============ 4. BÀI HOT ============ -->
@@ -1172,7 +1181,25 @@ async function loadGrow(){
     g.near.forEach(x => { const d = el('div'); d.append(el('b', null, '[' + ((g.kwOptions || {})[x.kw] || x.kw) + '] '), document.createTextNode(x.title + ' · ' + x.channel)); nb.append(d); });
   }catch(e){ fail('growStats', e); }
 }
-$('reloadGrow').onclick = loadGrow;
+
+async function loadWeb(){
+  try{
+    const w = await api('/api/kho/web/status'), box = $('webStats'); box.replaceChildren();
+    const t = w.byDay[0] || {}, now = Date.now();
+    const state = !w.on ? 'đã tắt (WEB_OFF)' : w.pausedUntil ? 'đang nghỉ tới ' + new Date(w.pausedUntil).toLocaleTimeString('vi-VN', { hour:'2-digit', minute:'2-digit' }) : 'đang chạy';
+    $('webHint').textContent = state;
+    box.append(tile('Lượt hôm nay', [String(t.used || 0), '/ ' + w.limits.day], (t.used || 0) / w.limits.day),
+      tile('Tìm ra bài', [String(t.found || 0), '/ ' + (t.ok || 0) + ' đọc được'], null),
+      tile('Bị chặn (429/403)', String(t.blocked || 0), null, false, t.blocked ? 'bad' : ''),
+      tile('Trang đổi, không đọc ra', String(t.format || 0), null, false, t.format ? 'bad' : ''),
+      tile('Mã lỗi gần nhất', w.last || '—'));
+    table('webDays', [['Ngày'], ['Lượt', 'n'], ['Đọc được', 'n'], ['Ra bài', 'n'], ['Bị chặn', 'n'], ['Trang đổi', 'n']],
+      w.byDay.map(d => [td(d.day), td(String(d.used), 'n'), td(String(d.ok), 'n'), td(String(d.found), 'n'), td(String(d.blocked), 'n'), td(String(d.format), 'n')]));
+    table('webLog', [['Từ khoá'], ['Lần', 'n'], ['Ra bài', 'n'], ['Khi nào']], w.log.map(x => [td(x.q), td(String(x.n), 'n'), td(String(x.found), 'n'), td(ago(x.at), 'hint')]));
+    table('webCand', [['Bài ra từ trang YouTube'], ['Kênh'], ['Từ khoá'], ['Khách chọn', 'n']], w.cand.map(x => [td(x.title), td(x.channel), td(x.kw), td(String(x.picks), 'n')]));
+  }catch(e){ fail('webStats', e); }
+}
+$('reloadGrow').onclick = () => { loadGrow(); loadWeb(); };
 $('kwSave').onclick = async e => {
   const words = [...document.querySelectorAll('#kwBox input:checked')].map(x => x.value);
   e.currentTarget.disabled = true;
@@ -1209,7 +1236,7 @@ $('mergeGo').onclick = async () => {
     const d = await api('/api/kho/grow/miss/merge', { mode:'apply' });
     mergePlanOk = false;
     out.replaceChildren(el('div', 'ok', 'Đã gộp: bỏ ' + fmt(d.removed) + ' dòng, còn ' + fmt(d.after) + ' dòng hụt.'));
-    loadGrow(); loadStats();
+    loadGrow(); loadWeb(); loadStats();
   }catch(e){ if(!(e && e.switched)) out.replaceChildren(el('div', 'err', mergeErr(e))); b.disabled = false; }
   finally{ $('mergePrev').disabled = false; }
 };
@@ -1566,7 +1593,7 @@ $('lyRef').onclick = e => lyDo(e.target, () => api('/api/kho/ly/status'));
 $('lyQ').onclick = e => { if(confirm('Lập hàng chờ gom lời cho cả kho đang chọn (Việt khoảng 60 nghìn bài, Anh khoảng 30 nghìn bài)? Chỉ ghi vào bảng ly_state, không đụng bảng bài.')) lyDo(e.target, async () => (await api('/api/kho/ly/queue', {})).status); };
 $('lyOn').onclick = e => lyDo(e.target, () => api('/api/kho/ly/switch', { on: !$('lyOn').dataset.on }));
 $('lyRun').onclick = e => lyDo(e.target, async () => { const r = await api('/api/kho/ly/run', {}); const s = await api('/api/kho/ly/status'); s.last = Object.assign({ at: Date.now() }, r); return s; });
-function loadAll(){ loadStats(); loadGrow(); loadChannels(); loadHot(); loadBackup(); $('lySec').style.display = (CUR === 'vi' || CUR === 'en') ? '' : 'none'; if(CUR === 'vi' || CUR === 'en') api('/api/kho/ly/status').then(lyShow).catch(() => {}); }
+function loadAll(){ loadStats(); loadGrow(); loadWeb(); loadChannels(); loadHot(); loadBackup(); $('lySec').style.display = (CUR === 'vi' || CUR === 'en') ? '' : 'none'; if(CUR === 'vi' || CUR === 'en') api('/api/kho/ly/status').then(lyShow).catch(() => {}); }
 fillCfg(); paintKho();     // địa chỉ Worker điền sẵn, chỉ cần nhập mật khẩu
 if(!(CUR === 'nghe' ? (K.passNghe || K.pass) : cfg.pass)) $('settings').style.display = '';
 showTab(HASH[location.hash.replace('#', '')] || lsGet('kho_tab') || 'home');
