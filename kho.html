@@ -955,7 +955,7 @@ function renderChannels(){
     meta.append(name, st, l1, l2);
     if(c.rej && c.rej.seen){
       const n = c.rej.seen, pc = k => Math.round((c.rej[k] || 0) * 100 / n) + '%';
-      const parts = [['noembed','không cho nhúng'],['region','chặn vùng'],['dur','sai thời lượng'],['kw','thiếu chữ karaoke'],['other','loại khác'],['gone','đã xoá/riêng tư']].filter(x => c.rej[x[0]]).map(x => x[1] + ' ' + pc(x[0]));
+      const parts = [['noembed','không cho nhúng'],['region','chặn vùng'],['dur','sai thời lượng'],['kw','thiếu chữ karaoke'],['other','loại khác'],['gone','đã xoá/riêng tư'],['views','ít lượt xem']].filter(x => c.rej[x[0]]).map(x => x[1] + ' ' + pc(x[0]));
       const okp = Math.round((c.rej.ok || 0) * 100 / n);
       meta.append(el('div', 'sub' + (okp < 20 && n >= 50 ? ' warn' : ''), 'Đã xét ' + fmt(n) + ' video mới: nhận ' + okp + '%' + (parts.length ? ' · loại: ' + parts.join(', ') : '')));
     }
@@ -992,6 +992,11 @@ function renderChannels(){
     const mi = (label, cls, fn) => btn(label, cls, () => { more.open = false; fn(); });
     menu.append(
       mi('Xem mẫu tiêu đề', null, showSamples),
+      ...(c.minViews === undefined ? [] : [mi('Lượt xem tối thiểu' + (c.minViews ? ' (≥ ' + fmt(c.minViews) + ')' : '') + '…', null, async () => {
+        const v = prompt('Kênh lớn: chỉ nhận bản có từ bao nhiêu lượt xem trở lên?\nBản khách cần (đã có người chọn, bài hot, câu tìm hụt, ca sĩ khách hay tìm) vẫn được nhận.\n0 = không lọc. Chỉ áp dụng cho lượt quét tới.', String(c.minViews || 0));
+        if(v === null) return; const n = Math.max(0, Math.floor(+String(v).replace(/[^0-9]/g, '') || 0));
+        try{ await api('/api/kho/channel/update', { id:c.id, minViews:n }); c.minViews = n; renderChannels(); }catch(e){ alert(e.message); }
+      })]),
       mi('Quét lại toàn bộ', null, async () => { if(!confirm('Quét lại toàn bộ “' + c.title + '”? Chỉ tốn khoảng 1 đơn vị cho mỗi 50 video.')) return; try{ await api('/api/kho/channel/update', { id:c.id, rescan:true }); loadChannels(); }catch(e){ alert(e.message); } }),
       el('hr'),
       mi('Xoá nguồn…', 'danger', async () => {
