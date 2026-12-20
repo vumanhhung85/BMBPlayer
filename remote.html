@@ -1706,8 +1706,11 @@ async function renderKho(){
       const engFirst = looksEnglish(raw);
       const loc = (hv || []).concat(he || []).sort((a, b) => b[0] - a[0] || (engFirst ? (b[1].en ? 1 : 0) - (a[1].en ? 1 : 0) : 0) ||
         b[1].hot - a[1].hot || b[1].picks - a[1].picks || b[1].views - a[1].views).slice(0, 30).map(x => x[1]);
-      lastKho = { q:raw, n:loc.length, vi:(hv || []).length, en:(he || []).length };
-      await showGroups(box, loc.map(g => ({ best:{ id:g.id, title:g.title, channel:g.channel, tone:g.tone, views:g.views, picks:g.picks, en:!!g.en }, versions:g.versions, key:g.key, tone:g.tone, en:!!g.en })), seq, ' · trên máy');
+      let gl = loc.map(g => ({ best:{ id:g.id, title:g.title, channel:g.channel, tone:g.tone, views:g.views, picks:g.picks, en:!!g.en }, versions:g.versions, key:g.key, tone:g.tone, en:!!g.en }));
+      gl = await enTail(raw, gl, (he || []).length, !!(hv && hv.length), engFirst, seq);
+      if(seq !== khoSeq) return 0;
+      lastKho = { q:raw, n:gl.length, vi:(hv || []).length, en:gl.filter(x => x.en).length };
+      await showGroups(box, gl, seq, ' · trên máy');
       return loc.length;
     }
     const q = '/api/kho/search?q=' + encodeURIComponent(raw) + '&limit=30';
@@ -1897,7 +1900,7 @@ async function prepIndex(d, en){
              ab: key.split(' ').filter(Boolean).map(w => w[0]).join(''), hay: ' ' + key + ' ' + tw + ' ' };
     if(i % 1500 === 1499) await new Promise(res => setTimeout(res, 16));
   }
-  return { v: d.v, at: d.at, list };
+  return { v: d.v, at: d.at, list, partial: !!d.partial, total: d.total || rows.length };
 }
 function paintIdx(got){ /* không hiện dòng thông tin danh mục cho khách */ }
 const idxLoading = { vi:false, en:false };
@@ -1923,6 +1926,21 @@ async function loadIndex(en){
   finally{ idxLoading[L] = false; }
 }
 // Xếp hạng: khớp đủ chữ cái đầu > tên bài bắt đầu bằng chữ gõ > khớp đầu chuỗi viết tắt > khớp từng từ; bằng nhau thì bài hot, được chọn nhiều, nhiều lượt xem
+/* Danh mục kho quốc tế 2 tầng (12/2026): Worker chỉ gửi phần "lõi" (bài đã có người chọn, bài hot, bài nhiều lượt xem) khi kho quá lớn, báo partial:true.
+   Phần đuôi nằm ở Worker: câu gõ giống tiếng Anh (hoặc không ra bài Việt) mà trên máy ra ít bài quốc tế → hỏi thêm /api/kho/search của kho quốc tế,
+   chờ tối đa 1,5 giây, ghép bài chưa có vào cuối. Danh mục đầy đủ (partial không có) thì không hỏi gì thêm, y như cũ. */
+const EN_TAIL_MIN = 8, EN_TAIL_WAIT = 1500;
+async function enTail(raw, gl, nEn, hasVi, engFirst, seq){
+  if(!enOk || !IDX_EN || !IDX_EN.partial || nEn >= EN_TAIL_MIN || asc(raw).replace(/ /g, '').length < 3 || (hasVi && !engFirst)) return gl;
+  try{
+    const d = await Promise.race([kapi('/api/kho/search?q=' + encodeURIComponent(raw) + '&limit=20', null, true), new Promise(r => setTimeout(() => r(null), EN_TAIL_WAIT))]);
+    if(!d || seq !== khoSeq) return gl;
+    const have = new Set(gl.filter(x => x.en).map(x => x.key)), add = (d.groups || []).filter(x => x.key && !have.has(x.key))
+      .map(x => Object.assign({}, x, { en:true, best:Object.assign({}, x.best, { en:true }) }));
+    if(!add.length) return gl;
+    return engFirst ? gl.filter(x => x.en).concat(add, gl.filter(x => !x.en)).slice(0, 30) : gl.concat(add).slice(0, 30);
+  }catch(e){ return gl; }
+}
 function localKho(raw, lim){ const h = localHits(IDX, raw, lim); return h && h.map(x => x[1]); }
 function localHits(ix, raw, lim){
   if(!ix) return null;
