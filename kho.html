@@ -1550,9 +1550,10 @@ function lyShow(d){
   const on = d.on ? (d.pausedUntil > Date.now() ? '● Đang bật nhưng nghỉ đến ' + new Date(d.pausedUntil).toLocaleTimeString('vi-VN') : '● Đang bật') : '○ Đang tắt';
   const t = {}; (d.tiers || []).forEach(r => { (t[r.t] = t[r.t] || {})[r.state] = r.n; });
   const lines = Object.keys(t).sort().map(k => { const x = t[k], ok = x.ok || 0, miss = x.miss || 0; return (LY_TIER[k] || 'Nhóm ' + k) + ': ' + ok + ' có lời / ' + (ok + miss) + ' đã thử, còn chờ ' + (x.todo || 0) + (x.err ? ', lỗi mạng ' + x.err : '') + (x.nonsong ? ', liên khúc/tân cổ ' + x.nonsong : ''); });
+  const auto = d.auto ? '\nTự cập nhật hằng ngày: ' + ago(d.auto.at) + ' · thêm ' + (d.auto.queued || 0) + ' bài mới, mở lại ' + (d.auto.opened || 0) + ', thử lại bài thiếu lời ' + (d.auto.retry || 0) : '\nTự cập nhật hằng ngày: chưa chạy (chạy khi gom đang bật)';
   const last = d.last ? '\nLượt gần nhất: ' + ago(d.last.at) + ' · ' + (d.last.done || 0) + ' bài (' + (d.last.ok || 0) + ' có lời)' + (d.last.paused ? ' · LRCLIB báo quá nhanh nên nghỉ' : '') + (d.last.lastError ? ' · ' + d.last.lastError : '') : '';
   $('lyOut').style.whiteSpace = 'pre-line';
-  $('lyOut').textContent = on + (lines.length ? '\n' + lines.join('\n') : '\nChưa lập hàng chờ.') + last;
+  $('lyOut').textContent = on + (lines.length ? '\n' + lines.join('\n') : '\nChưa lập hàng chờ (gom tự lập khi bật).') + auto + last;
   $('lyOn').textContent = d.on ? '2) Tắt gom' : '2) Bật gom'; $('lyOn').dataset.on = d.on ? '1' : '';
 }
 async function lyDo(b, fn){ if(CUR !== 'vi' && CUR !== 'en'){ alert('Gom lời chỉ chạy ở kho Việt hoặc kho Anh. Bấm sang một trong hai kho rồi thử lại.'); return; } b.disabled = true; try{ lyShow(await fn()); }catch(e){ if(!e.switched) $('lyOut').textContent = e.message || String(e); } b.disabled = false; }
