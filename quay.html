@@ -3837,6 +3837,20 @@ function knMayPhat(x){
   if(p.n) h += '<div class="knsm">🎵 '+p.n+' bài'+(p.xau?' · <b style="color:#B7791F">'+p.xau+' có vấn đề</b> (bài 1–3: '+p.dauXau+'/'+p.dau+')':' · êm')+(p.bn?' · đứng hình '+p.bn+' lần':'')+' · hay phát '+knQTop(p.q)+(p.man?'<br>'+esc(p.man):'')+'</div>';
   return h;
 }
+/* 12/2026: tên ngắn nhà mạng + chip màu (quán có 2 đường mạng: nhìn là biết máy đang ra đường nào) */
+function knIspNgan(isp){ isp = String(isp||''); return /viettel/i.test(isp)?'Viettel':/posts and tele|vnpt/i.test(isp)?'VNPT':/fpt/i.test(isp)?'FPT':/cmc/i.test(isp)?'CMC':/mobifone/i.test(isp)?'Mobifone':/vietnamobile/i.test(isp)?'Vietnamobile':(isp.split(/\s+/)[0]||'?'); }
+var KN_ISP_MAU = { Viettel:'#D6314F', VNPT:'#1E6FD9', FPT:'#E8790C', CMC:'#7A3FD1', Mobifone:'#0F8A8A' };
+function knIspChip(isp, ip){ var n = knIspNgan(isp), c = KN_ISP_MAU[n] || '#6B5B85'; return '<span title="'+esc(ip||'')+'" style="display:inline-block;padding:1px 8px;border-radius:999px;background:'+c+';color:#fff;font-size:11px;font-weight:700;letter-spacing:.2px">🌐 '+esc(n)+'</span>'; }
+function knDuong(ds, duong){
+  if(!duong || !duong.length) return '';
+  var tongDoi = ds.reduce(function(a,x){ return a + (x.tvDoi||0) + (x.tbDoi||0); }, 0);
+  var h = '<div class="knbox"><h3>🌐 Đường mạng của quán</h3><div class="tblwrap"><table><thead><tr><th>Đường</th><th>Lần nối (TV + MTB)</th><th>Lần rớt</th><th>Lệnh khách trễ (trung vị)</th></tr></thead><tbody>'
+    + duong.map(function(d){
+        return '<tr><td>'+knIspChip(d.isp, d.ip)+'<div class="knsm">IP '+esc(d.ip)+'</div></td><td>'+d.noi+'<div class="knsm">TV '+d.tv+' · MTB '+d.tb+'</div></td><td>'+d.rot+'</td><td>'+(d.tre!=null?'<b style="color:'+(d.tre>600?'#D6314F':d.tre>400?'#B7791F':'#0F7A4D')+'">'+(d.tre/1000).toFixed(2).replace('.',',')+' giây</b> <span class="knsm">('+d.treN+' lượt đo)</span>':'<span class="mut">chưa có</span>')+'</td></tr>'; }).join('')
+    + '</tbody></table></div>';
+  if(duong.length >= 2) h += '<div class="knnote" style="margin-top:8px">Quán đang ra Internet bằng <b>'+duong.length+' đường</b>. '+(tongDoi ? 'Trong kỳ có <b style="color:#D6314F">'+tongDoi+' lần</b> TV / máy tính bảng nối lại bằng đường KHÁC lần trước (dấu 🔀 bên dưới). Router đang chia tải theo từng kết nối nên máy bị đổi đường giữa chừng và rớt. Nên chỉnh router: <b>mỗi máy cố định một đường</b> (chia tải theo thiết bị / IP nguồn) hoặc chỉ dùng đường thứ hai để <b>dự phòng</b>.' : 'Chưa thấy máy nào bị đổi đường giữa chừng.')+'</div>';
+  return h + '</div>';
+}
 /* 24/12/2026: Thiết bị từng phòng — ghim phòng cần theo dõi lên đầu (nhớ trên máy này, theo chi nhánh), lọc nhanh ALL / P1 / P2… (bấm bật / bấm lại tắt; ALL = bỏ lọc) */
 function knGhimDoc(){ try{ return JSON.parse(localStorage.getItem('kn_ghim') || '{}') || {}; }catch(e){ return {}; } }
 function knGhimLa(cn){ return knGhimDoc()[cn] || []; }
@@ -3848,9 +3862,10 @@ function knMayVe(){
   var thu = ds.slice().sort(function(a, b){ var ga = gh.indexOf(a.id) >= 0 ? 0 : 1, gb = gh.indexOf(b.id) >= 0 ? 0 : 1; return ga - gb; });
   var chip = '<div class="knloc"><button data-kmloc="" class="'+(coLoc?'':'on')+'">ALL</button>'
     + thu.map(function(x){ var g = gh.indexOf(x.id) >= 0; return '<button data-kmloc="'+esc(x.id)+'" class="'+(loc[x.id]?'on':'')+(g?' gh':'')+'">'+(g?'📌 ':'')+esc(x.ten)+(x.tvOn?' <i class="kndot" style="background:#17935F"></i>':'')+'</button>'; }).join('') + '</div>';
-  function o(m, on, k, tv){
+  function o(m, on, k, tv, doi){
     if(!m) return '<span class="kndot" style="background:'+(on?'#17935F':'#CDB8E3')+'"></span>'+(on?'đang nối':'<span class="mut">chưa có dữ liệu</span>');
     return '<span class="kndot" style="background:'+(on?'#17935F':tv?'#D6314F':'#CDB8E3')+'"></span><b>'+(on?'Đang nối':'Không nối')+'</b> · '+esc(m.ua||'')
+      + '<div class="knsm" style="margin-top:3px">'+(m.isp||m.ip?knIspChip(m.isp, m.ip)+' ':'')+(doi?'<b style="color:#D6314F">🔀 đổi đường '+doi+' lần</b>':'')+'</div>'
       + '<div class="knsm">IP '+esc(m.ip||'—')+(m.isp?' · '+esc(m.isp):'')+' · nối '+knTgN(m.lan_noi)+(m.lan_rot?' · rớt '+knTgN(m.lan_rot)+(m.tuoi_rot!=null?' (sau '+knTuoi(m.tuoi_rot)+')':''):'')+'</div>'
       + '<div class="knsm">Trong kỳ: <b style="color:'+(k.rot&&tv?'#D6314F':'inherit')+'">'+k.rot+' lần rớt</b> / '+k.noi+' lần nối</div>';
   }
@@ -3860,8 +3875,8 @@ function knMayVe(){
         return '<tr'+(g?' class="ghim"':'')+'><td><div class="kmten"><b>'+esc(x.ten)+'</b><button class="kmpin'+(g?' on':'')+'" data-kmghim="'+esc(x.id)+'" title="'+(g?'Bỏ ghim':'Ghim phòng này lên đầu để theo dõi riêng')+'">📌</button></div>'
           + '<div class="knsm">'+(x.open?'đang mở':'đóng')+'</div>'
           + '<div class="kmnut"><button class="btn btn-ghost btn-sm" data-nk-phong="'+esc(x.id)+'" data-nk-ten="'+esc(x.ten)+'" data-nk-cn="'+esc(KN.cn)+'">Nhật ký</button>'+knHsNut({ phong_id: x.id, phong: x.ten, cn: KN.cn })+'</div><div data-cdph="'+esc(x.id)+'"></div></td>'
-          + '<td>'+o(x.tv, x.tvOn, x.tvK, true)+knMayDang(x)+knMayPhat(x)+'<div data-cdtv="'+esc(x.id)+'"></div></td>'
-          + '<td>'+(x.tb||x.tbOn?o(x.tb, x.tbOn, x.tbK):'<span class="mut">không có</span>')+'</td><td>'+(x.dt||0)+'</td></tr>'; }).join('')
+          + '<td>'+o(x.tv, x.tvOn, x.tvK, true, x.tvDoi)+knMayDang(x)+knMayPhat(x)+'<div data-cdtv="'+esc(x.id)+'"></div></td>'
+          + '<td>'+(x.tb||x.tbOn?o(x.tb, x.tbOn, x.tbK, false, x.tbDoi):'<span class="mut">không có</span>')+'</td><td>'+(x.dt||0)+'</td></tr>'; }).join('')
       : '<tr><td colspan="4" class="mut">Không có phòng nào khớp bộ lọc.</td></tr>')
     + '</tbody></table></div>';
   $('knMayDs').innerHTML = h;
@@ -3877,6 +3892,7 @@ function knMay(){
       + '<div class="stat y"><div class="k">Điện thoại khách đang nối</div><div class="v">'+ds.reduce(function(a,x){ return a + (x.dt||0); }, 0)+'</div></div></div>';
     h += '<details class="knct knbox"><summary>🎞️ Chất lượng video trên TV (đặt cho cả chi nhánh)</summary><div class="knsm" style="line-height:1.6;margin:8px 0">TV nào hay <b>giật mấy bài đầu</b> thì giới hạn <b>720p</b> (karaoke nhìn gần như không khác). Áp dụng ngay, không cần tải lại TV; bài đang hát có thể đến bài sau mới đổi.</div>'
       + '<div class="knf"><span class="knsm">Đặt cho mọi TV của chi nhánh:</span><select id="knClAll">'+knClOpt(-1)+'</select><button class="btn btn-ghost btn-sm" id="knClAllBtn">Áp dụng</button></div></details>';
+    h += knDuong(ds, r.duong);
     h += '<div id="knMayDs"></div>';
     $('knBody').innerHTML = h;
     knMayVe();

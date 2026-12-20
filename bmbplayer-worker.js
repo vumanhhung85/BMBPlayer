@@ -2931,12 +2931,29 @@ async function adminKnMay(env, body) {
   const [q, loi] = await knPhien(env, body);
   if (loi) return loi;
   if (!q.cn) return fail('chua_chon_chi_nhanh', 400, 'Chọn một chi nhánh để xem thiết bị từng phòng.');
-  const [phong, may, rotK, phat] = await Promise.all([
+  const [phong, may, rotK, phat, noiRs, lenhRs, ipNgay, ipTen] = await Promise.all([
     env.DB.prepare('SELECT id, ten_phong, dang_mo, mo_luc FROM order_phong WHERE chi_nhanh_id = ?').bind(q.cn).all(),
     env.DB.prepare('SELECT * FROM kn_may WHERE cn = ?').bind(q.cn).all(),
     env.DB.prepare(`SELECT phong_id, role, SUM(rot) AS rot, SUM(noi) AS noi FROM kn_ngay WHERE cn = ? AND ngay >= ? AND role IN ('tv','tablet') GROUP BY phong_id, role`).bind(q.cn, q.tuNgay).all(),
-    env.DB.prepare(`SELECT phong_id, dg FROM kn_sk WHERE cn = ? AND ev = 'phat' AND t >= ? ORDER BY t DESC LIMIT 3000`).bind(q.cn, q.tu).all()
+    env.DB.prepare(`SELECT phong_id, dg FROM kn_sk WHERE cn = ? AND ev = 'phat' AND t >= ? ORDER BY t DESC LIMIT 3000`).bind(q.cn, q.tu).all(),
+    // 12/2026: đường mạng của quán (quán có 2 nhà mạng + router chia tải → máy bị đổi đường giữa chừng là rớt)
+    env.DB.prepare(`SELECT phong_id, role, ip FROM kn_sk WHERE cn = ? AND ev = 'noi' AND role IN ('tv','tablet') AND t >= ? ORDER BY t LIMIT 8000`).bind(q.cn, q.tu).all(),
+    env.DB.prepare(`SELECT ip, dg FROM kn_sk WHERE cn = ? AND ev = 'lenh' AND t >= ? ORDER BY t DESC LIMIT 4000`).bind(q.cn, q.tu).all(),
+    env.DB.prepare(`SELECT ip, SUM(noi) AS noi, SUM(rot) AS rot, SUM(tv) AS tv, SUM(tb) AS tb FROM kn_ip_ngay WHERE cn = ? AND ngay >= ? GROUP BY ip HAVING SUM(tv) + SUM(tb) > 0`).bind(q.cn, q.tuNgay).all(),
+    env.DB.prepare(`SELECT ip, isp FROM kn_ip WHERE cn = ?`).bind(q.cn).all()
   ]);
+  const doi = {}, cuoiIp = {};                     // số lần cùng 1 máy nối lại bằng IP quán KHÁC lần trước (= đổi đường mạng)
+  for (const e of noiRs.results || []) {
+    const k = e.phong_id + '|' + e.role;
+    if (cuoiIp[k] && e.ip && cuoiIp[k] !== e.ip) doi[k] = (doi[k] || 0) + 1;
+    if (e.ip) cuoiIp[k] = e.ip;
+  }
+  const tre = {};                                  // độ trễ lệnh (p50) theo đường mạng
+  for (const e of lenhRs.results || []) { try { const d = JSON.parse(e.dg || '{}'); if (d.p50 > 0) (tre[e.ip] = tre[e.ip] || []).push(d.p50); } catch (x) {} }
+  const tenIsp = {}; for (const r of ipTen.results || []) tenIsp[r.ip] = r.isp || '';
+  const giua = a => { if (!a || !a.length) return null; a = a.slice().sort((x, y) => x - y); return a[a.length >> 1]; };
+  const duong = (ipNgay.results || []).filter(r => (r.tv || 0) + (r.tb || 0) >= 3).sort((a, b) => b.noi - a.noi)
+    .map(r => ({ ip: r.ip, isp: tenIsp[r.ip] || '', noi: r.noi || 0, rot: r.rot || 0, tv: r.tv || 0, tb: r.tb || 0, tre: giua(tre[r.ip]), treN: (tre[r.ip] || []).length }));
   const rows = (phong.results || []).sort(sapPhong);
   const ds = await Promise.all(rows.map(async r => {
     let st = {};
@@ -2944,9 +2961,9 @@ async function adminKnMay(env, body) {
     const m = role => (may.results || []).find(x => x.phong_id === r.id && x.role === role) || null;
     const k = role => (rotK.results || []).find(x => x.phong_id === r.id && x.role === role) || { rot: 0, noi: 0 };
     return { id: r.id, ten: r.ten_phong, open: !!r.dang_mo || !!st.open, tvOn: !!st.tv, tbOn: st.tablets || 0, dt: st.remotes || 0, err: !!st.err, cl: st.cl || 0, ph: st.ph || null,
-      tv: m('tv'), tb: m('tablet'), tvK: k('tv'), tbK: k('tablet'), phat: knPhatTk((phat.results || []).filter(x => x.phong_id === r.id)) };
+      tv: m('tv'), tb: m('tablet'), tvK: k('tv'), tbK: k('tablet'), tvDoi: doi[r.id + '|tv'] || 0, tbDoi: doi[r.id + '|tablet'] || 0, phat: knPhatTk((phat.results || []).filter(x => x.phong_id === r.id)) };
   }));
-  return ok({ ds, now: Date.now() });
+  return ok({ ds, duong, now: Date.now() });
 }
 
 /* ---------- Cảnh báo Telegram khi NHIỀU PHÒNG CÙNG RỚT (chỉ tab Kết nối của quầy; không đụng app bảo trì) ----------
