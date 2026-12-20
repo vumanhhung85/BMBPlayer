@@ -1163,8 +1163,25 @@ async function searchViaKho(raw, term, force){
     return renderFallback({ reason:'offline' }, raw, term, en);
   }
   if(!en) setQuota(d.quota);
+  /* Lối thoát (thử nghiệm 20/12/2026): API hết lượt / lỗi / không ra bài → Worker đọc trang tìm kiếm YouTube lấy mã video, TV vẫn phát bằng trình nhúng chính thức */
+  if((d.source === 'fallback' && WEB_REASONS.has(d.reason)) || (d.source === 'youtube' && !(d.items || []).length)){
+    const w = await tryWeb(term, en);
+    if(w.length){
+      const wd = { source:'web', items:w, groups:d.groups };
+      cache.set(ck, wd); renderYT(wd, term, false, en);
+      if(staffView()) $('results').insertBefore(el('div', 'hint', 'Tìm qua trang YouTube (thử nghiệm) vì hết lượt API hoặc API không ra bài.'), $('results').children[1] || null);
+      return;
+    }
+  }
   if(d.source === 'fallback') return renderFallback(d, raw, term, en);
   cache.set(ck, d); renderYT(d, term, d.source === 'cache', en);
+}
+const WEB_REASONS = new Set(['limit', 'pace', 'error', 'timeout', 'nokey']);
+async function tryWeb(term, en){
+  try{
+    const w = await kapi('/api/kho/ytweb?q=' + encodeURIComponent(term), null, en);
+    return Array.isArray(w.items) ? w.items : [];
+  }catch(e){ return []; }          // lối thoát hỏng thì quay về cách cũ, không báo lỗi
 }
 /* Câu tìm là tiếng Anh? Có dấu tiếng Việt → không. Không dấu: đếm từ tiếng Anh thông dụng và từ tiếng Việt không dấu thông dụng. */
 const VN_MARK = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
