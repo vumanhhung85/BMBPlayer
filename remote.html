@@ -459,6 +459,15 @@
   .row.inq .addv .i-plus, .row .addv.done .i-plus{ display:none } .row.inq .addv .i-ok, .row .addv.done .i-ok{ display:block }
   .row.inq .sub::before{ content:'ĐÃ CHỌN'; display:inline-block; font-size:10.5px; font-weight:800; letter-spacing:.04em; background:#DDF3E8; color:#0F7A4D; border-radius:99px; padding:1px 8px; margin-right:6px }
   .row.dead .addv{ display:none }
+  /* 20/12/2026: danh sách Tìm bài không còn nút ＋/✓ → ảnh lớn hơn (~48%, 16:9), dòng lượt xem · kênh được xuống 2 dòng thay vì bị cắt "…" */
+  body:not(.wide) #paneSearch .row img, body:not(.wide) #vmList .row img{ width:124px; height:70px; border-radius:10px; align-self:flex-start }
+  body:not(.wide) #paneSearch .vers .row img{ width:104px; height:58px }
+  #paneSearch .row .sub, #vmList .row .sub{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.45 }
+  #paneSearch .row .sub .tag, #vmList .row .sub .tag{ margin-bottom:1px }
+  #paneSearch .row.tap, #vmList .row.tap{ border-radius:10px; padding-left:4px; padding-right:4px; -webkit-tap-highlight-color:transparent }
+  .row.flash{ animation:rowFlash .9s ease-out }
+  @keyframes rowFlash{ 0%{ background:#FFE680 } 100%{ background:transparent } }
+  .pkQ{ padding:12px 16px 0; font-weight:800; font-size:15px; color:#B35400 }
   body.wide .card > .row, body.wide .row.card{ position:relative }
   body.wide .row.card .addv, body.wide .card > .row .addv{ position:absolute; top:8px; right:8px; width:34px; height:34px; z-index:2 }
   /* hàng chờ */
@@ -967,7 +976,7 @@ function rowEl(it, actions){
   const row = el('div', 'row card tap'); row.dataset.vid = it.id || ''; if(INQ.has(it.id)) row.classList.add('inq');
   const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; if(it.thumb) img.src = it.thumb;
   const meta = el('div', 'meta'); meta.append(el('div', 'name', it.title), el('div', 'sub', it.channel || ''));
-  row.append(img, meta); actions.forEach(a => row.append(a)); return row;
+  row.__it = it; row.append(img, meta); actions.forEach(a => row.append(a)); return row;
 }
 function addToQueue(it, fresh, prio){ const cid = send('add', Object.assign({ id:it.id, title:it.title }, prio ? { prio:true } : {})); if(LISTEN) setTimeout(() => snack('🎤 Đã thêm vào hàng chờ (đang nghe mix). Muốn hát liền: bấm «Hát karaoke» ở thanh trên.'), 300); return cid; }
 /* Báo nhận rõ ràng: nút đổi màu ngay, rồi chờ TV xác nhận (bài xuất hiện trong hàng chờ của TV) */
@@ -1007,9 +1016,11 @@ function confirmFromTv(s){
 }
 /* Hộp hỏi dùng chung (như SK Player): ảnh + tên bài + các nút */
 const thumbOf = id => /^[\w-]{11}$/.test(id || '') ? 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg' : '';
-function pickBox(title, thumb, buttons, horiz){
+function pickBox(title, thumb, buttons, horiz, ask){
   const img = $('pkImg'); if(thumb){ img.src = thumb; img.style.display = ''; } else img.style.display = 'none';
   $('pkT').textContent = title;
+  let q = $('pkQ'); if(!q){ q = el('div', 'pkQ'); q.id = 'pkQ'; $('pkT').parentNode.insertBefore(q, $('pkT')); }
+  q.textContent = ask || ''; q.style.display = ask ? '' : 'none';
   const box = $('pkBtns'); box.replaceChildren(); box.classList.toggle('h', !!horiz);
   buttons.forEach(([label, cls, fn, sub]) => { const b = btn(label, cls, () => { closePick(); fn(); }); if(sub){ const sm = el('small', null, sub); b.append(sm); } box.append(b); });
   $('pk').style.display = 'flex';
@@ -1017,29 +1028,37 @@ function pickBox(title, thumb, buttons, horiz){
 function closePick(){ $('pk').style.display = 'none'; }
 $('vmX').onclick = closeVers; $('vm').addEventListener('click', e => { if(e.target === $('vm')) closeVers(); });
 $('pk').addEventListener('click', e => { if(e.target === $('pk')) closePick(); });
-/* Dòng giải thích dưới 2 nút CHỌN / ƯU TIÊN (khách mới hay bấm ƯU TIÊN vì tưởng "xịn hơn") */
-function pickWhere(prio){
-  return prio ? 'Hát ngay tiếp theo' : 'Xếp cuối hàng chờ';
+/* 20/12/2026 (anh duyệt mẫu): bỏ nút ＋ tròn và dấu ✓ ở mỗi dòng; CHẠM CẢ DÒNG (ảnh hoặc chữ) mở hộp CHỌN / ƯU TIÊN như cũ
+   (anh giữ hộp này vì khách đã quen, ở cả karaBox lẫn BMBPlayer). Bài đang có ĐÃ CHỌN thì hộp ghi thêm "Bài này đã có trong hàng chờ".
+   Chọn xong: dòng sáng lên, ĐÃ CHỌN hiện ngay, báo đã thêm. Nút "N bản khác", nút tone… nằm trong dòng nhưng chỉ làm việc của nó. */
+const lastAdd = {};                                                   // mã bài → lúc vừa thêm (chạm đúp vô tình không thêm hai lần)
+function pickWhere(prio){ return prio ? 'Hát ngay tiếp theo' : 'Xếp cuối hàng chờ'; }   // dòng giải thích dưới 2 nút (khách mới hay bấm ƯU TIÊN vì tưởng "xịn hơn")
+function addSong(it, row, prio){
+  const now = Date.now(); if(now - (lastAdd[it.id] || 0) < 700) return; lastAdd[it.id] = now;
+  const cid = addToQueue(it, true, prio); reportPick(it.id); thPicked(); expectOnTv(it, cid);
+  try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){}
+  INQ.add(it.id); paintInQ();                                         // ĐÃ CHỌN hiện ngay; TV báo hàng chờ thì vẽ lại theo TV
+  if(row){ row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 900); }
+  if(!LISTEN) snack(prio ? '⏫ Ưu tiên, hát ngay tiếp theo: “' + it.title + '”' : '✓ Đã thêm vào hàng chờ: “' + it.title + '”');
 }
-function addBtn(it, fresh){
-  const b = el('button', 'pick', '＋ Chọn');
-  const v = el('button', 'addv'); v.type = 'button'; v.setAttribute('aria-label', 'Chọn bài ' + (it.title || '')); v.innerHTML = SVG.plus + SVG.ok; v.onclick = () => b.click();
-  let last = 0;
-  const add = prio => {
-    const now = Date.now(); if(now - last < 700) return; last = now;          // chạm đúp vô tình: không thêm hai lần
-    const cid = addToQueue(it, fresh, prio); reportPick(it.id); thPicked(); expectOnTv(it, cid);
-    try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){}
-    b.textContent = '✓ Đã thêm'; b.classList.add('done'); v.classList.add('done');
-    setTimeout(() => { b.textContent = '＋ Chọn'; b.classList.remove('done'); v.classList.remove('done'); }, 2000);
-  };
-  b.onclick = () => pickBox(it.title, it.thumb || thumbOf(it.id), [['CHỌN', '', () => add(false), pickWhere(false)], ['ƯU TIÊN', 'y', () => add(true), pickWhere(true)]]);
-  const f = document.createDocumentFragment(); f.append(b, v); return f;       // b = nút ẩn (rowTap bấm), v = nút + tròn hiện ra
+function tapSong(it, row){
+  if(!it || !it.id) return;
+  pickBox(it.title, it.thumb || thumbOf(it.id), [['CHỌN', '', () => addSong(it, row, false), pickWhere(false)], ['ƯU TIÊN', 'y', () => addSong(it, row, true), pickWhere(true)]],
+    false, INQ.has(it.id) ? 'Bài này đã có trong hàng chờ' : '');
 }
-/* Chạm vào cả dòng / thẻ bài cũng mở hộp chọn */
+/* Chạm mà ngón tay đang kéo/cuộn (hoặc chạm để dừng danh sách đang trôi) thì KHÔNG tính là chọn bài */
+const TOUCH = { x:0, y:0, moved:false, fling:false, at:0 };
+let lastScrollAt = 0;
+document.addEventListener('scroll', () => { lastScrollAt = Date.now(); }, { capture:true, passive:true });
+document.addEventListener('touchstart', e => { const t = e.touches[0]; if(!t) return;
+  TOUCH.x = t.clientX; TOUCH.y = t.clientY; TOUCH.moved = false; TOUCH.at = Date.now(); TOUCH.fling = TOUCH.at - lastScrollAt < 120; }, { capture:true, passive:true });
+document.addEventListener('touchmove', e => { const t = e.touches[0]; if(!t || TOUCH.moved) return;
+  if(Math.abs(t.clientX - TOUCH.x) > 10 || Math.abs(t.clientY - TOUCH.y) > 10) TOUCH.moved = true; }, { capture:true, passive:true });
 const rowTap = e => {
   if(e.target.closest('button, a, input, select')) return;
-  const row = e.target.closest('.row'); if(!row) return;
-  const b = row.querySelector('button.pick'); if(b) b.click();
+  const row = e.target.closest('.row'); if(!row || !row.__it || row.classList.contains('dead')) return;
+  if(Date.now() - TOUCH.at < 1500 && (TOUCH.moved || TOUCH.fling)) return;
+  tapSong(row.__it, row);
 };
 $('paneSearch').addEventListener('click', rowTap); $('vmList').addEventListener('click', rowTap);
 function renderResults(items, title, extra){
@@ -1048,7 +1067,7 @@ function renderResults(items, title, extra){
   const act = el('span', 'secAct'); if(extra) act.append(extra); act.append(btn('Đóng', 'ghost', () => box.replaceChildren())); head.append(act);
   box.append(head);
   if(!items.length){ box.append(el('div', 'msg', 'Không có kết quả phù hợp.')); return; }
-  items.forEach(it => box.append(rowEl(it, [addBtn(it, true)])));
+  items.forEach(it => box.append(rowEl(it, [])));
 }
 function updateDetect(){
   const d = $('detect'); d.replaceChildren();
@@ -1397,7 +1416,7 @@ function matchScore(v, raw){
   qt.forEach(k => { if(vt.indexOf(k) >= 0) sc += 3; });
   return sc;
 }
-function pickVersion(v, en){ if(en) EN_IDS.add(v.id); addBtn(kItem(v), true).firstChild.click(); }
+function pickVersion(v, en){ if(en) EN_IDS.add(v.id); tapSong(kItem(v), null); }      // nút tone (Nam/Nữ/Remix…) = hộp CHỌN / ƯU TIÊN cho đúng bản đó
 function addChips(wrap, row, it, opts){
   const box = el('div', 'tchips'), vopt = Object.assign({}, opts, { tone:null });
   row.classList.add('hasch'); box.onclick = e => e.stopPropagation();
@@ -1444,7 +1463,7 @@ async function loadChips(wrap, box, it, opts, manual){
 }
 function khoRow(v, opts){
   const it = kItem(v), row = el('div', 'row tap'), en = !!(opts.en || v.en);
-  row.dataset.vid = it.id; if(INQ.has(it.id)) row.classList.add('inq');
+  row.dataset.vid = it.id; row.__it = it; if(INQ.has(it.id)) row.classList.add('inq');
   if(en){ EN_IDS.add(it.id); opts = Object.assign({}, opts, { en:true }); }
   const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.src = it.thumb;
   img.onload = () => { if(img.naturalWidth === 120 && img.naturalHeight === 90) suspectDead(it.id); };   // mqdefault thật là 320×180
@@ -1464,7 +1483,6 @@ function khoRow(v, opts){
     if(opts.key && opts.chips) addChips(wrap, row, it, opts);
     else{ const mb = btn('', 'more', () => openVers(it, opts)); mb.append(el('span', 'arr'), document.createTextNode((opts.versions - 1) + ' bản khác (tone, beat…)')); meta.append(mb); }
   }
-  row.append(addBtn(it, true));
   if(deadIds.has(it.id)) setTimeout(() => markDead(it.id), 0);
   return wrap;
 }
@@ -2607,7 +2625,7 @@ bc.onmessage = ev => {
   ngPaint();
   paintSide(s, q, cur);
   const box = $('queueList'); box.replaceChildren();
-  if(!q.length || (cur >= 0 && cur >= q.length)){ box.append(el('div', 'msg', 'Hàng chờ trống. Qua tab Tìm bài, chạm dấu ＋ cạnh bài hát để đưa lên TV.')); return; }
+  if(!q.length || (cur >= 0 && cur >= q.length)){ box.append(el('div', 'msg', 'Hàng chờ trống. Qua tab Tìm bài, chạm vào bài hát để đưa lên TV.')); return; }
   const c0 = Math.max(cur, 0), kOf = i => cur >= 0 ? i - cur : i + 1;
   if(cur >= 0) box.append(queueRow(q[cur], cur, cur, null));
   const nxN = q.length - (cur >= 0 ? cur + 1 : 0);
