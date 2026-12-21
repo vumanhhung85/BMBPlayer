@@ -2752,6 +2752,8 @@ const BANNER = {
   full:'Phòng đã đủ số điện thoại kết nối. Vui lòng nhờ nhân viên hỗ trợ.',
   replaced:'Phòng đã chuyển sang thiết bị khác.', dup:'Phòng đang mở ở một tab khác trên máy này. Hãy dùng tab đó (hoặc tải lại trang này).', expired:'Không nối được phòng. Vui lòng quét lại mã QR trên TV.',
   offline:'Mất kết nối, đang nối lại…', connecting:'Đang nối vào phòng…',
+  quetlai:'Vui lòng quét lại mã QR ở góc trái màn hình TV để tiếp tục chọn bài.',            // BMBPlayer Lite: vé hết hạn / mở lại link cũ
+  out:'Phòng đã đủ máy chọn bài nên máy này được nhường cho máy mới. Muốn dùng lại, quét mã QR trên TV.',
   notv:'TV của phòng đang mạng yếu / mất kết nối. Bài vừa chọn vẫn được giữ và sẽ tự tới TV khi TV nối lại — không cần chọn lại.'
 };
 let bannerNow = '', tvVang = false;
@@ -2774,10 +2776,15 @@ if(bc.sendCmd){
     else if(Date.now() - (bc.oncmdfail.t || 0) > 8000){ bc.oncmdfail.t = Date.now(); snack('⚠ Lệnh vừa bấm chưa tới được TV (mạng TV yếu). Bấm lại khi TV ổn.', true); }
   };
 }
+let liteRoom = false;   // 12/2026 BMBPlayer Lite (chi nhánh dự phòng): không có gọi lễ tân qua app, phòng tự sang lượt khách mới
 if(GUEST){
   bc.onroom = m => {
     if(m.name && m.name !== roomName){ roomName = m.name; paintTag(); roomAnnounce(); }
-    if(m.branch && m.branch !== OD.branch){ OD.branch = m.branch; $('tabOrder').style.display = ''; if(curTab === 'order') odLoadMenu(); }
+    if(m.lite && !liteRoom){
+      liteRoom = true; $('tabOrder').style.display = 'none'; if(curTab === 'order') tab('search');
+      BANNER.ended = 'Phòng đã sang lượt khách mới. Muốn hát tiếp, quét mã QR ở góc trái màn hình TV.';
+    }
+    if(m.branch && m.branch !== OD.branch){ OD.branch = m.branch; if(!liteRoom){ $('tabOrder').style.display = ''; if(curTab === 'order') odLoadMenu(); } }
     if(m.gt){ const first = !guestTok; guestTok = m.gt; noTicket = false; if(first){ showQuota(); renderKho(); loadIndex(); probeEn(); } }
     else if(m.open && !guestTok && !noTicket) setTimeout(() => { if(!guestTok && !noTicket){ noTicket = true; renderKho(); } }, 4000);   // chờ tin kèm vé tới (có thể tới sau tin phòng)
     window.__bmbOpen = !!m.open;   /* APK 2.4: chỉ hỏi cập nhật khi phòng đóng */

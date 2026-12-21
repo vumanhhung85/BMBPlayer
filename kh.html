@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Kích hoạt TV · BMBPlayer Lite</title>
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#3A0F5A">
+<style>
+  /* 12/2026 — trang kích hoạt TV của BMBPlayer Lite (chi nhánh dự phòng, không quầy).
+     Mở khi quét QR trên màn "Kích hoạt BMBPlayer Lite" của TV (kh.html#g=<mã 6 số của TV>), hoặc gõ tay bmb.id.vn/kh.html.
+     Nhập mã kích hoạt 8 số của phòng (file Excel kỹ thuật gửi) → TV tự vào đúng phòng. Bảng màu giống quay.html / remote.html (tím đậm, tím nhạt, vàng). */
+  :root{ --bg:#F4F0FB; --card:#fff; --line:#E3D9F2; --ink:#2A1440; --dim:#7A6A92; --pu:#3A0F5A; --pu2:#6B2A9E; --y:#FFD21A; --ok:#11845B; --bad:#C2264B }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{min-height:100vh; min-height:100dvh; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  header{position:relative; overflow:hidden; background:radial-gradient(130% 140% at 100% 0%, #8B2FBE 0%, var(--pu2) 38%, var(--pu) 100%); color:#fff; padding:18px 18px 74px}
+  header::after{content:''; position:absolute; right:-60px; top:-70px; width:220px; height:220px; border-radius:50%; background:radial-gradient(circle, rgba(255,210,26,.35), rgba(255,210,26,0) 70%); animation:glow 6s ease-in-out infinite}
+  @keyframes glow{0%,100%{transform:scale(1); opacity:.8} 50%{transform:scale(1.15); opacity:1}}
+  .hd{position:relative; z-index:1; display:flex; align-items:center; gap:12px; max-width:480px; margin:0 auto}
+  .hd img{height:40px; width:auto; border-radius:10px; background:#fff; padding:3px}
+  .hd b{display:block; font-size:19px; letter-spacing:.01em}
+  .hd span{display:block; color:#E8D8FF; font-size:13px}
+  .lite{display:inline-block; margin-left:6px; background:var(--y); color:var(--pu); font-size:11px; font-weight:900; padding:2px 8px; border-radius:99px; vertical-align:2px}
+  main{position:relative; z-index:2; max-width:480px; margin:-54px auto 0; padding:0 14px 36px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:22px; padding:18px; box-shadow:0 14px 34px rgba(58,15,90,.14)}
+  .card + .card{margin-top:14px}
+  h1{font-size:21px; line-height:1.25; margin-bottom:4px}
+  .sub{color:var(--dim); font-size:14px; margin-bottom:14px}
+  label{display:block; font-weight:700; font-size:14px; margin:14px 0 6px}
+  label small{font-weight:400; color:var(--dim)}
+  input{width:100%; border:2px solid var(--line); border-radius:14px; padding:12px 14px; background:#FBF9FE; color:var(--ink);
+    font:800 26px/1.2 ui-monospace,Consolas,monospace; letter-spacing:.16em; text-align:center; font-variant-numeric:tabular-nums; transition:border-color .2s, box-shadow .2s}
+  input:focus{outline:none; border-color:var(--pu2); box-shadow:0 0 0 4px rgba(107,42,158,.15)}
+  input.ok{border-color:var(--ok)}
+  button{width:100%; margin-top:18px; border:0; border-radius:16px; padding:15px; font-family:inherit; font-weight:800; font-size:18px; line-height:1.2; color:var(--pu); cursor:pointer;
+    background:linear-gradient(180deg, #FFE35A, var(--y)); box-shadow:0 6px 0 #D9A800, 0 10px 22px rgba(217,168,0,.35); transition:transform .08s, box-shadow .08s}
+  button:active{transform:translateY(4px); box-shadow:0 2px 0 #D9A800, 0 4px 10px rgba(217,168,0,.3)}
+  button:disabled{opacity:.6}
+  #msg{margin-top:14px; font-size:15px; min-height:1.4em; text-align:center}
+  #msg.bad{color:var(--bad); font-weight:700}
+  .done{display:none; text-align:center; padding:8px 0 2px}
+  .done .tick{width:74px; height:74px; margin:0 auto 10px; border-radius:50%; background:var(--ok); color:#fff; font-size:44px; line-height:74px; animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{from{transform:scale(.2); opacity:0} to{transform:scale(1); opacity:1}}
+  .done b{display:block; font-size:20px}
+  .done span{color:var(--dim)}
+  ol{padding-left:20px; color:var(--dim); font-size:14px}
+  ol li + li{margin-top:6px}
+  ol b{color:var(--ink)}
+</style>
+</head>
+<body>
+<header><div class="hd"><img src="Logo_BoomBox.png" alt="Boom Music Box"><div><b>Kích hoạt TV <span class="lite">LITE</span></b><span>BMBPlayer Lite · Boom Music Box</span></div></div></header>
+<main>
+  <div class="card" id="form">
+    <h1>Gắn TV vào đúng phòng</h1>
+    <p class="sub">Làm một lần khi cài BMBPlayer Lite. Sau đó TV tự nhớ phòng.</p>
+    <label for="g">Mã 6 số đang hiện trên TV <small>(quét QR trên TV thì tự điền)</small></label>
+    <input id="g" type="text" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="___ ___">
+    <label for="ma">Mã kích hoạt của phòng <small>(8 số, trong file Excel)</small></label>
+    <input id="ma" type="text" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="____ ____">
+    <button id="go">Kích hoạt TV</button>
+    <div id="msg"></div>
+  </div>
+  <div class="card done" id="done">
+    <div class="tick">✓</div>
+    <b id="doneT">Đã kích hoạt</b>
+    <span>TV đang tự vào phòng. Khách quét QR ở góc trái màn hình TV là chọn bài được.</span>
+  </div>
+  <div class="card">
+    <ol>
+      <li>Mở <b>BMBPlayer Lite</b> trên TV. TV hiện ô nhập mã và một mã QR.</li>
+      <li>Cách 1: gõ <b>mã kích hoạt 8 số</b> của phòng ngay trên TV bằng phím số của điều khiển.</li>
+      <li>Cách 2: dùng điện thoại quét QR trên TV, nhập mã 8 số ở trang này.</li>
+      <li>Mỗi phòng một mã riêng. Nhập nhầm mã phòng khác thì TV sẽ vào nhầm phòng đó.</li>
+    </ol>
+  </div>
+</main>
+<script src="phong-channel.js"></script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var api = (window.phongApi ? window.phongApi() : location.origin);
+  function so(el, n, chia){
+    el.addEventListener('input', function(){
+      var v = el.value.replace(/\D/g, '').slice(0, n), f = v.length > chia ? v.slice(0, chia) + ' ' + v.slice(chia) : v;
+      if(el.value !== f) el.value = f;
+      el.classList.toggle('ok', v.length === n); $('msg').textContent = ''; $('msg').className = '';
+    });
+  }
+  so($('g'), 6, 3); so($('ma'), 8, 4);
+  var h = /(?:^|[#&?])g=(\d{6})/.exec(location.hash + '&' + location.search);
+  if(h){ $('g').value = h[1].slice(0, 3) + ' ' + h[1].slice(3); $('g').classList.add('ok'); setTimeout(function(){ $('ma').focus(); }, 300); }
+  else setTimeout(function(){ $('g').focus(); }, 300);
+  function bao(t, xau){ $('msg').textContent = t; $('msg').className = xau ? 'bad' : ''; }
+  $('ma').addEventListener('keydown', function(e){ if(e.key === 'Enter') gui(); });
+  $('go').onclick = gui;
+  function gui(){
+    var g = $('g').value.replace(/\D/g, ''), ma = $('ma').value.replace(/\D/g, '');
+    if(g.length !== 6) return bao('Nhập đủ mã 6 số đang hiện trên TV.', true);
+    if(ma.length !== 8) return bao('Mã kích hoạt của phòng gồm 8 chữ số.', true);
+    $('go').disabled = true; bao('Đang kích hoạt…');
+    fetch(api + '/api/lite/ghep', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify({ g: g, ma: ma }) })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return { ok: r.ok, s: r.status, d: d }; }); })
+      .then(function(x){
+        $('go').disabled = false;
+        if(!x.ok || !x.d.ok) return bao(x.d.error || ('Lỗi ' + x.s + '. Thử lại.'), true);
+        $('doneT').textContent = 'Đã kích hoạt ' + (x.d.bname ? x.d.bname + ' · ' : '') + (x.d.name || '');
+        $('form').style.display = 'none'; $('done').style.display = 'block';
+      })
+      .catch(function(){ $('go').disabled = false; bao('Chưa nối được máy chủ. Kiểm tra mạng rồi thử lại.', true); });
+  }
+})();
+</script>
+</body>
+</html>

@@ -122,6 +122,13 @@
   #setup details{margin-top:12px; color:var(--quiet); font-size:14px}
   #setup summary{cursor:pointer; margin-bottom:8px}
   #setup .f{display:flex; gap:10px}
+  #liteKh{margin-bottom:min(14px,1.8vh); padding-bottom:min(14px,1.8vh); border-bottom:1px dashed rgba(251,191,36,.45)}
+  #liteMa{flex:1 1 auto; font:800 min(4.4vw,7vh,54px)/1.1 ui-monospace,Consolas,monospace; letter-spacing:.14em; text-align:center; padding:6px 10px; border-radius:12px;
+    border:2px solid rgba(251,191,36,.8); background:rgba(0,0,0,.35); color:#FFD21A; min-width:0}
+  #liteMa:focus{outline:none; border-color:#fff; box-shadow:0 0 0 4px rgba(251,191,36,.35)}
+  #liteBtn{flex:0 0 auto; font-family:inherit; font-weight:800; font-size:min(2.2vw,3.6vh,26px); padding:0 22px; border-radius:12px; border:0; background:#FFD21A; color:#3A0F5A; cursor:pointer}
+  #liteBtn:focus{outline:3px solid #fff}
+  #liteErr{margin-top:6px; color:#FFD21A; font-size:min(1.5vw,2.6vh,19px); min-height:1.2em}
 
   /* ===== QR khách ở góc trái (chỉ khi phòng đang mở; đổi mỗi lượt mở phòng) ===== */
   :root{--gqrS:clamp(124px,17.3vh,228px); --mx:2.5vw; --my:3vh}   /* 14/12: sàn 124px (720p cùng cỡ vật lý với 1080p); lề an toàn --mx/--my vì nhiều TV phóng ảnh quá khung (overscan) cắt mép */
@@ -286,11 +293,18 @@
     <div id="roomNote"></div>
     <p id="hint">Chọn bài trên điện thoại hoặc máy tính bảng — bài sẽ tự phát lên màn hình này.</p>
     <div id="setup">
+      <!-- 12/2026 BMBPlayer Lite (chi nhánh dự phòng, không quầy): nhập mã kích hoạt 8 số của phòng bằng phím số trên điều khiển -->
+      <div id="liteKh" style="display:none">
+        <b>Kích hoạt BMBPlayer Lite cho phòng này</b>
+        <p>Nhập <b>mã kích hoạt 8 số</b> của phòng (trong file Excel kỹ thuật gửi) bằng phím số trên điều khiển, rồi bấm OK.</p>
+        <div class="f"><input id="liteMa" type="text" inputmode="numeric" maxlength="9" placeholder="8 chữ số" autocomplete="off"><button id="liteBtn">Kích hoạt</button></div>
+        <div class="err" id="liteErr"></div>
+      </div>
       <div class="pairWrap">
         <div id="pairQr">Đang lấy mã…</div>
         <div>
-          <b>Màn hình này chưa gán phòng</b>
-          <p>Nhân viên mở trang <b>Quầy</b> → tab <b>TV &amp; phòng</b> → bấm <b>Gán TV</b> ở đúng phòng → quét mã QR này, hoặc nhập mã:</p>
+          <b id="pairT">Màn hình này chưa gán phòng</b>
+          <p id="pairP">Nhân viên mở trang <b>Quầy</b> → tab <b>TV &amp; phòng</b> → bấm <b>Gán TV</b> ở đúng phòng → quét mã QR này, hoặc nhập mã:</p>
           <div id="pairCode">··· ···</div>
           <div id="pairSub"></div>
         </div>
@@ -307,7 +321,7 @@
     <div id="diag"></div>
   </div>
 
-  <div id="gqr"><div class="qw"><img id="gqrImg" alt="QR chọn bài"><div class="qtag" id="gqrTag"></div></div><div class="l">QUÉT CHỌN BÀI · GỌI LỄ TÂN</div></div>
+  <div id="gqr"><div class="qw"><img id="gqrImg" alt="QR chọn bài"><div class="qtag" id="gqrTag"></div></div><div class="l" id="gqrL">QUÉT CHỌN BÀI · GỌI LỄ TÂN</div></div>
   <div class="ov" id="ovTitle"><div><div class="lbl">ĐANG HÁT</div><div class="t" id="ovTitleT"></div></div></div>
   <div class="ov" id="ovNext"><div class="lbl">TIẾP THEO</div><div class="t" id="ovNextT"></div></div>
   <div class="ov" id="ovCount"></div>
@@ -350,6 +364,11 @@
      ngay khi có một lần bấm phím / chạm bất kỳ (xem #lock). Muốn bỏ hẳn bước này: dùng trình duyệt/app cho phép tự phát (xem hướng dẫn).
    ============================================================ */
 const params = new URLSearchParams(location.search);
+/* 12/2026 BMBPlayer Lite: TV mở bằng APK BMBPlayer Lite (UA BMBPlayerLiteApp/…) hoặc có ?lite=1 → màn chưa gán phòng cho nhập mã kích hoạt của phòng
+   (chi nhánh dự phòng không có quầy để gán). Nhớ lại trong máy để lần sau mở trang gốc vẫn là màn kích hoạt. */
+const LITE = (function(){ let on = params.get('lite') === '1' || /BMBPlayerLite/.test(navigator.userAgent || '');
+  try{ if(on) localStorage.setItem('bmb_lite', '1'); else on = localStorage.getItem('bmb_lite') === '1'; }catch(e){} return on; })();
+let liteRoom = false, qnNow = '';                 // liteRoom: Worker báo phòng thuộc chi nhánh dự phòng; qnNow: chữ ký "đã thấy QR" in kèm QR khách
 const ROOM0 = (params.get('room') || 'P1').toUpperCase();
 const bc = openRoomChannel('tv', ROOM0);          // có ?r=<mã TV> hoặc đã gán → kênh riêng của phòng qua Worker bmbplayer; ?local=1 → BroadcastChannel (thử 1 máy)
 const ROOM = bc.ws ? bc.roomId : ROOM0;
@@ -470,6 +489,34 @@ if(needSetup){
   };
   $('setupBtn').onclick = apply;
   $('setupIn').addEventListener('keydown', e => { if(e.key === 'Enter') apply(); });
+  if(LITE) liteSetup();
+}
+/* ---------- BMBPlayer Lite: kích hoạt TV bằng mã phòng 8 số (gõ bằng điều khiển) hoặc điện thoại quét QR → kh.html ---------- */
+function liteSetup(){
+  $('liteKh').style.display = 'block';
+  $('pairT').textContent = 'Hoặc kích hoạt bằng điện thoại';
+  $('pairP').innerHTML = 'Quét mã QR này bằng điện thoại, rồi nhập <b>mã kích hoạt 8 số</b> của phòng. Mã của TV này:';
+  const inp = $('liteMa');
+  inp.addEventListener('input', () => { const v = inp.value.replace(/\D/g, '').slice(0, 8); const f = v.length > 4 ? v.slice(0, 4) + ' ' + v.slice(4) : v; if(inp.value !== f) inp.value = f; $('liteErr').textContent = ''; });
+  inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); liteGo(); } });
+  $('liteBtn').onclick = liteGo;
+  setTimeout(() => { try{ inp.focus(); }catch(e){} }, 400);
+}
+async function liteGo(){
+  const ma = $('liteMa').value.replace(/\D/g, '');
+  if(ma.length !== 8){ $('liteErr').textContent = 'Mã kích hoạt gồm 8 chữ số.'; return; }
+  $('liteBtn').disabled = true; $('liteErr').textContent = 'Đang kích hoạt…';
+  let dev = '', may = '';
+  try{ if(window.BMBNative && typeof BMBNative.devInfo === 'function'){ const d = JSON.parse(BMBNative.devInfo() || '{}') || {};
+    dev = d.aid || ''; may = [d.mf, d.md, d.an ? 'Android ' + d.an : '', d.av ? 'app ' + d.av : ''].filter(Boolean).join(' '); } }catch(e){}
+  if(!may){ const u = /\(([^)]+)\)/.exec(navigator.userAgent || ''); may = u ? u[1].slice(0, 80) : ''; }
+  try{
+    const r = await fetch(phongApi() + '/api/lite/kh', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify({ ma, dev, may }) });
+    let d = {}; try{ d = await r.json(); }catch(e){}
+    if(!r.ok || !d.tok){ $('liteErr').textContent = d.error || ('Lỗi ' + r.status); $('liteBtn').disabled = false; return; }
+    $('liteErr').textContent = '✓ Đã kích hoạt: ' + (d.bname ? d.bname + ' · ' : '') + (d.name || '') + ' — đang vào phòng…';
+    kdBye('gan'); setTimeout(() => location.replace(location.pathname + '?r=' + encodeURIComponent(d.tok) + '&lite=1'), 1500);
+  }catch(e){ $('liteErr').textContent = 'Chưa nối được máy chủ (mất mạng?). Thử lại.'; $('liteBtn').disabled = false; }
 }
 
 /* ---------- Gán phòng bằng mã 6 số: TV xin mã, nhân viên quét/nhập ở quay.html (tab TV & phòng), TV tự nhận mã phòng ---------- */
@@ -492,7 +539,7 @@ function startPairing(){
       if(r.s !== 200) throw new Error(r.d.error || ('Lỗi ' + r.s));
       code = r.d.code; key = r.d.key; exp = r.d.exp; err(''); if(!shown) shown = Date.now();
       $('pairCode').textContent = code.slice(0, 3) + ' ' + code.slice(3);
-      const img = document.createElement('img'); img.alt = 'QR gán phòng'; img.src = qrImg(BASE + 'quay.html#gan=' + code, 8);
+      const img = document.createElement('img'); img.alt = 'QR gán phòng'; img.src = qrImg(LITE ? BASE + 'kh.html#g=' + code : BASE + 'quay.html#gan=' + code, 8);   // Lite: điện thoại mở trang kích hoạt
       $('pairQr').replaceChildren(img);
       paintExp(); pollT = setTimeout(poll, 2500);
     }catch(e){
@@ -506,8 +553,8 @@ function startPairing(){
     try{
       const r = await post('/api/tv/pair/poll', { code, key });
       if(r.s === 200 && r.d.tok){
-        $('pairSub').textContent = 'Đã gán vào phòng ' + (r.d.name || r.d.id || '') + ' — đang vào phòng…';
-        kdBye('gan'); location.replace(location.pathname + '?r=' + encodeURIComponent(r.d.tok));
+        $('pairSub').textContent = (LITE ? 'Đã kích hoạt phòng ' : 'Đã gán vào phòng ') + (r.d.name || r.d.id || '') + ' — đang vào phòng…';
+        kdBye('gan'); location.replace(location.pathname + '?r=' + encodeURIComponent(r.d.tok) + (LITE ? '&lite=1' : ''));
         return;
       }
       if(r.s === 404 || r.s === 403) return fresh();
@@ -527,14 +574,16 @@ function tagPhong(el, side, name){
   el.textContent = name.slice(0, 8); el.style.display = 'block';
   el.style.fontSize = 'calc(' + side + ' * ' + k + ')'; el.style.borderWidth = '.07em';
 }
-let shownQr = '';
+let shownQr = '', shownTok = '';
 function paintGuestQr(tok, name){
   tok = tok || '';
   if(name){ tagPhong($('gqrTag'), 'var(--gqrS)', name); }
-  if(tok === shownQr) return;
-  shownQr = tok;
+  const key = tok + '|' + (liteRoom ? qnNow : '');
+  if(key === shownQr) return;
+  shownQr = key; shownTok = tok;
   if(!tok){ $('gqr').style.display = 'none'; document.body.classList.remove('hasqr'); return; }
-  $('gqrImg').src = qrImg(BASE + 'remote.html?r=' + encodeURIComponent(tok), 6, 'Q');   // mức Q: chừa chỗ cho tên phòng ở giữa
+  /* Lite: QR kèm chữ ký n (đổi 5 phút/lần) → điện thoại mới chỉ vào được khi vừa nhìn thấy QR trên TV */
+  $('gqrImg').src = qrImg(BASE + 'remote.html?r=' + encodeURIComponent(tok) + (liteRoom && qnNow ? '&n=' + encodeURIComponent(qnNow) : ''), 6, 'Q');   // mức Q: chừa chỗ cho tên phòng ở giữa
   $('gqr').style.display = 'block'; document.body.classList.add('hasqr');
 }
 const HINT0 = $('hint').textContent;
@@ -1676,6 +1725,7 @@ bc.onmessage = ev => {
   const m = ev.data || {};
   if(m.type === 'svc'){ svcSet(m.list); return; }                 // trạng thái yêu cầu gọi lễ tân của phòng
   if(m.type === 'lagq'){ lagSnap(m.k); return; }                  // nhân viên quầy báo lag → gửi ngay số đo lúc này
+  if(m.type === 'qn'){ if(m.qn){ qnNow = m.qn; if(roomOpen) paintGuestQr(m.qr || shownTok, roomName); } return; }   // Lite: chữ ký QR mới
   if(m.type !== 'cmd') return;
   if(!roomOpen) return;
   const c = m.payload || {};
@@ -1799,6 +1849,8 @@ if(bc.ws){
     if(m.lib) libSet(m.lib);                                 // thư viện video lưu sẵn của chi nhánh (công tắc + NAS + vé)
     ngheOn = m.nghe !== false; if(!ngheOn) mixStop(true);     // admin tắt Nghe nhạc giữa chừng: bỏ mọi mix, về karaoke
     { const was = seekOn; seekOn = m.seek !== false; nPeers = (m.remotes || 0) + (m.tablets || 0); if(was !== seekOn) setTimeout(push, 0); }
+    liteRoom = m.lite === 1 || m.lite === true; if(m.qn) qnNow = m.qn;
+    $('gqrL').textContent = liteRoom ? 'QUÉT MÃ ĐỂ CHỌN BÀI' : 'QUÉT CHỌN BÀI · GỌI LỄ TÂN';   // Lite: không gọi lễ tân qua app
     paintGuestQr(m.open ? m.qr : '', m.name);
     if(!m.open){ resetSession(); roomNote((roomName ? (/^ph[oò]ng\b/i.test(roomName) ? roomName : 'Phòng ' + roomName) + suffAbbr() : 'Phòng') + ' chưa mở — chờ nhân viên mở phòng'); paintRoomTag(); connTxt = ''; $('hint').textContent = HINT0; }
     else {
@@ -1809,11 +1861,13 @@ if(bc.ws){
          không cần TV gửi lại (trước đây mỗi lần một điện thoại 4G chập chờn là TV gửi lại cả hàng chờ cho mọi máy). */
       const sig = m.session + '|' + m.open;
       if(roomFresh || sig !== roomSig){ roomFresh = false; roomSig = sig; push(); }
-      $('hint').textContent = 'Quét mã QR ở góc trái màn hình bằng điện thoại để chọn bài và gọi lễ tân.';
+      $('hint').textContent = liteRoom ? 'Quét mã QR ở góc trái màn hình bằng điện thoại để chọn bài.' : 'Quét mã QR ở góc trái màn hình bằng điện thoại để chọn bài và gọi lễ tân.';
     }
     hgSet(m);
     paintReady();
   };
+  /* Lite: xin chữ ký QR mới 4 phút/lần (Worker đổi 5 phút/lần, nhận 15 phút) → QR trên TV luôn còn hạn */
+  setInterval(() => { if(liteRoom && roomOpen && bc.status === 'open'){ try{ bc.postMessage({ type: 'qn' }); }catch(e){} } }, 4 * 60000);
   bc.onstatus = s => {
     if(s === 'offline' || s === 'connecting'){ paintRoomTag('đang nối…'); connTxt = 'đang nối…'; roomFresh = true; }
     if(s === 'replaced') roomNote('Màn hình khác đã nhận phòng này');
