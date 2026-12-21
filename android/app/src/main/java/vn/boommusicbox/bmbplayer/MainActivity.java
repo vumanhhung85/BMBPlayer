@@ -104,6 +104,10 @@ public class MainActivity extends Activity {
     static final String K_ASK_OVERLAY = "askOverlay";    // số lần đã hỏi quyền tự mở
 
     private static final String HOST = "bmb.id.vn";
+    /** 12/2026: bản BMBPlayer Lite (gói vn.boommusicbox.bmbplayer.lite) — app dự phòng cài cạnh karaBox: chỉ chế độ TV, không Quầy,
+     *  không làm màn hình chính, không tự mở khi bật máy, không xin hiện đè; kênh cập nhật riêng. Bản thường: LITE = false, chạy y như cũ. */
+    static final boolean LITE = BuildConfig.LITE;
+    static final String APP = LITE ? "BMBPlayer Lite" : "BMBPlayer";
     private static final String URL_TV = "https://" + HOST + "/";
     private static final String URL_TABLET = "https://" + HOST + "/remote.html";
     private static final String URL_QUAY = "https://" + HOST + "/quay.html";      // 2.0: điện thoại / máy của quầy nhận đơn
@@ -141,8 +145,8 @@ public class MainActivity extends Activity {
     private volatile String compatJs = null;
 
     // ---- 2.4 Tự cập nhật: hỏi /api/app/ver (Worker bmbplayer), tải /app.apk (R2) rồi giao cho trình cài đặt Android ----
-    private static final String VER_URL = "https://" + HOST + "/api/app/ver";
-    private static final String APK_URL = "https://" + HOST + "/app.apk";
+    private static final String VER_URL = "https://" + HOST + (LITE ? "/api/app/ver?k=lite" : "/api/app/ver");
+    private static final String APK_URL = "https://" + HOST + (LITE ? "/lite.apk" : "/app.apk");
     private static final long UPD_FIRST_MS = 90_000L;
     private static final long UPD_EVERY_MS = 6 * 3600_000L;
     private boolean updBusy = false;
@@ -215,7 +219,10 @@ public class MainActivity extends Activity {
 
         mode = prefs.getString(K_MODE, "");
         boolean ask = false;
-        if (mode.isEmpty()) {
+        if (LITE) {                // Lite: chỉ chạy trên TV trong phòng, không hỏi chế độ
+            mode = "tv";
+            prefs.edit().putString(K_MODE, mode).apply();
+        } else if (mode.isEmpty()) {
             if (looksLikeTv()) {   // lần đầu: TV / box không cảm ứng → tự chọn TV (không ai cầm máy để hỏi)
                 mode = "tv";
                 prefs.edit().putString(K_MODE, mode).apply();
@@ -439,11 +446,11 @@ public class MainActivity extends Activity {
         applyUserAgent();
         loadHome();
         ui.postDelayed(this::checkWebViewVersion, 1500);
-        ui.postDelayed(this::maybeAskAutostart, 4000);
+        if (!LITE) ui.postDelayed(this::maybeAskAutostart, 4000);   // Lite: không giành TV khi bật máy
         ui.postDelayed(() -> trimDiskCache(false), 60_000);
     }
 
-    private String home() { return "quay".equals(mode) ? URL_QUAY : "tablet".equals(mode) ? URL_TABLET : "lon".equals(mode) ? URL_TABLET + "?lon=1" : URL_TV; }
+    private String home() { if (LITE) return URL_TV + "?lite=1"; return "quay".equals(mode) ? URL_QUAY : "tablet".equals(mode) ? URL_TABLET : "lon".equals(mode) ? URL_TABLET + "?lon=1" : URL_TV; }
 
     private void loadHome() {
         if (web == null) { if (!createWeb()) return; applyUserAgent(); }
@@ -510,7 +517,8 @@ public class MainActivity extends Activity {
         int i = ua.indexOf(" BMBPlayerApp/");
         if (i >= 0) ua = ua.substring(0, i);
         // 3.4: máy màn lớn vẫn là "máy tính bảng của phòng" với máy chủ và trang (gán phòng, vé tìm bài) → giữ "(tablet)", thêm " lon"
-        s.setUserAgentString(ua + " BMBPlayerApp/" + versionName() + ("lon".equals(mode) ? " (tablet) lon" : " (" + mode + ")"));
+        // Lite: giữ "BMBPlayerApp/<ver> (tv)" để trang và máy chủ nhận như app TV, thêm " BMBPlayerLite/<ver>" để trang vào màn kích hoạt Lite
+        s.setUserAgentString(ua + " BMBPlayerApp/" + versionName() + ("lon".equals(mode) ? " (tablet) lon" : " (" + mode + ")") + (LITE ? " BMBPlayerLite/" + versionName() : ""));
     }
 
     private void destroyWeb() {
@@ -841,7 +849,7 @@ public class MainActivity extends Activity {
             box.setGravity(Gravity.CENTER);
             box.setBackgroundColor(Color.rgb(16, 10, 34));
             box.setPadding(dp(24), dp(24), dp(24), dp(24));
-            box.addView(text("BMBPlayer", 28, Color.rgb(255, 210, 26), true));
+            box.addView(text(APP, 28, Color.rgb(255, 210, 26), true));
             TextView m = text("Đang chờ mạng…\nMáy sẽ tự mở lại khi có Internet.", 20, Color.WHITE, false);
             m.setPadding(0, dp(12), 0, dp(10));
             box.addView(m);
@@ -926,7 +934,7 @@ public class MainActivity extends Activity {
         backCount++;
         if (backCount >= 3) { backCount = 0; showMenu(); return; }
         if (backCount == 1 && !"tv".equals(mode) && web != null && web.canGoBack() && chooser == null) { web.goBack(); return; }
-        if (backCount == 2) Toast.makeText(this, "Bấm Quay lại thêm 1 lần để mở menu BMBPlayer", Toast.LENGTH_SHORT).show();
+        if (backCount == 2) Toast.makeText(this, "Bấm Quay lại thêm 1 lần để mở menu " + APP, Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -1043,6 +1051,7 @@ public class MainActivity extends Activity {
         if (openDialog != null && openDialog.isShowing()) return;
         final List<String> labels = new ArrayList<>();
         final List<Runnable> acts = new ArrayList<>();
+        if (LITE) { liteMenu(labels, acts); showMenuList(labels, acts); return; }
         labels.add("⟳  Tải lại trang"); acts.add(this::loadHome);
         labels.add("⬆  Kiểm tra bản cập nhật"); acts.add(() -> checkUpdate(true));
         labels.add("⇄  Đổi chế độ (đang: " + modeName(mode) + ")"); acts.add(this::showModeMenu);
@@ -1071,8 +1080,37 @@ public class MainActivity extends Activity {
         acts.add(() -> confirm("Xoá dữ liệu trang?", "Máy sẽ quên phòng đã gán, phải gán lại ở quầy (tab TV & phòng).", this::clearData));
         labels.add("✕  Thoát BMBPlayer"); acts.add(() -> { if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish(); });
 
+        showMenuList(labels, acts);
+    }
+
+    /** Lite: menu gọn cho nhân viên chi nhánh. Không có đổi chế độ, màn hình chính, tự mở khi bật máy (Lite không giành TV của karaBox). */
+    private void liteMenu(List<String> labels, List<Runnable> acts) {
+        labels.add("🔄  Lượt khách mới (đổi mã QR, khách cũ ra)");
+        acts.add(() -> confirm("Sang lượt khách mới?", "Mã QR trên TV đổi, điện thoại của khách trước bị ngắt, hàng chờ bài bị xoá. Dùng khi khách cũ đã về.", this::liteLuotMoi));
+        labels.add("⟳  Tải lại trang"); acts.add(this::loadHome);
+        labels.add("↩  Về karaBox / mở ứng dụng khác…"); acts.add(this::showApps);
+        labels.add("⬆  Kiểm tra bản cập nhật"); acts.add(() -> checkUpdate(true));
+        labels.add("📶  Cài đặt Wi-Fi"); acts.add(() -> openSettings(Settings.ACTION_WIFI_SETTINGS));
+        labels.add("⚙  Cài đặt Android"); acts.add(() -> openSettings(Settings.ACTION_SETTINGS));
+        labels.add("🧹  Dọn bộ nhớ đệm (giữ mã kích hoạt)"); acts.add(() -> trimDiskCache(true));
+        labels.add("🗑  Xoá kích hoạt (nhập lại mã 8 số)");
+        acts.add(() -> confirm("Xoá kích hoạt của TV này?", "TV sẽ quên phòng, phải nhập lại mã kích hoạt 8 số của phòng (trong file Excel chi nhánh được gửi).", this::clearData));
+        labels.add("✕  Thoát (trả TV về karaBox)"); acts.add(() -> { if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish(); });
+    }
+
+    private void liteLuotMoi() {
+        if (web == null) { toast("Trang chưa sẵn sàng."); return; }
+        web.evaluateJavascript("(function(){try{return String(window.bmbLuotMoi?bmbLuotMoi():0)}catch(e){return '0'}})()", v -> {
+            String r = v == null ? "" : v.replace("\"", "");
+            if ("1".equals(r)) toast("Đã sang lượt khách mới. Khách quét lại mã QR trên TV.");
+            else if ("-1".equals(r)) toast("TV đang mất kết nối máy chủ. Thử lại khi có mạng.");
+            else toast("TV chưa kích hoạt phòng nào (hoặc phòng không ở chế độ dự phòng).");
+        });
+    }
+
+    private void showMenuList(final List<String> labels, final List<Runnable> acts) {
         AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert);
-        b.setTitle("BMBPlayer " + versionName() + " · " + modeName(mode) + " · WebView " + webViewMajor() + (compat ? " (chế độ tương thích)" : ""));
+        b.setTitle(APP + " " + versionName() + " · " + modeName(mode) + " · WebView " + webViewMajor() + (compat ? " (chế độ tương thích)" : ""));
         b.setItems(labels.toArray(new String[0]), (d, which) -> acts.get(which).run());
         b.setNegativeButton("Đóng", null);
         openDialog = b.create();
@@ -1225,7 +1263,7 @@ public class MainActivity extends Activity {
     }
 
     private void maybeAskAutostart() {
-        if (Build.VERSION.SDK_INT < 29 || isFinishing()) return;
+        if (LITE || Build.VERSION.SDK_INT < 29 || isFinishing()) return;
         if (!"tv".equals(mode) && !"lon".equals(mode)) return;      // máy tính bảng / quầy không cần tự mở màn hình (quầy: dịch vụ nền tự bật); 3.4: màn lớn cố định thì cần
         if (!prefs.getBoolean(K_AUTOSTART, true) || Settings.canDrawOverlays(this) || isDefaultHome()) return;
         int asked = prefs.getInt(K_ASK_OVERLAY, 0);
@@ -1753,6 +1791,7 @@ public class MainActivity extends Activity {
         /** Trang quầy vừa đăng nhập: nhận khoá máy (dk) do Worker cấp, bật dịch vụ nền nhận đơn */
         @JavascriptInterface
         public void quayBat(String dk, String api, String branch, String user) {
+            if (LITE) return;                                  // Lite không có dịch vụ Quầy
             if (!"quay".equals(mode) || dk == null || !dk.startsWith("dk.") || dk.length() > 600) return;
             String a = api != null && api.startsWith("https://") ? api : QuayService.DEFAULT_API;
             boolean doi = !dk.equals(prefs.getString(QuayService.K_DK, ""));
@@ -1928,7 +1967,7 @@ public class MainActivity extends Activity {
             int vc = 0;
             String vn = "";
             try {
-                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(VER_URL + "?_=" + System.currentTimeMillis()).openConnection();
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(VER_URL + (VER_URL.indexOf('?') >= 0 ? "&_=" : "?_=") + System.currentTimeMillis()).openConnection();
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(15000);
                 c.setUseCaches(false);
@@ -1977,8 +2016,8 @@ public class MainActivity extends Activity {
     private void showUpdateDialog(final int vc, final String vn, final boolean manual) {
         if (openDialog != null && openDialog.isShowing()) { if (!manual) ui.postDelayed(() -> askUpdate(vc, vn, false), 5 * 60_000L); return; }
         openDialog = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Có bản BMBPlayer mới " + vn)
-                .setMessage("Đang dùng bản " + versionName() + ". Cập nhật mất khoảng 1 phút, sau đó BMBPlayer tự mở lại.\n\nBấm \"Cập nhật ngay\", rồi bấm \"Cài đặt\" trên hộp của Android.")
+                .setTitle("Có bản " + APP + " mới " + vn)
+                .setMessage("Đang dùng bản " + versionName() + ". Cập nhật mất khoảng 1 phút, " + (LITE ? "cài xong mở lại " + APP + " bằng biểu tượng (Lite không tự mở)." : "sau đó " + APP + " tự mở lại.") + "\n\nBấm \"Cập nhật ngay\", rồi bấm \"Cài đặt\" trên hộp của Android.")
                 .setPositiveButton("Cập nhật ngay", (d, w) -> startUpdate(vc))
                 .setNegativeButton("Để sau", (d, w) -> skipUpdate(vc))
                 .setOnDismissListener(d -> hideBars())
@@ -1996,7 +2035,7 @@ public class MainActivity extends Activity {
     private void startUpdate(int vc) {
         if (!canInstall()) {
             updWaitVc = vc;
-            toast("Bật \"Cho phép từ nguồn này\" cho BMBPlayer rồi bấm Quay lại — máy sẽ tự tải bản mới.");
+            toast("Bật \"Cho phép từ nguồn này\" cho " + APP + " rồi bấm Quay lại — máy sẽ tự tải bản mới.");
             try {
                 startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (Exception e) {
@@ -2010,7 +2049,7 @@ public class MainActivity extends Activity {
     private void downloadAndInstall(final int vc) {
         if (updBusy) return;
         updBusy = true;
-        toast("Đang tải BMBPlayer bản mới…");
+        toast("Đang tải " + APP + " bản mới…");
         new Thread(() -> {
             String err = null;
             android.content.pm.PackageInstaller.Session s = null;

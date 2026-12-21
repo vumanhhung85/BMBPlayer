@@ -1,5 +1,5 @@
 # Dựng APK BMBPlayer (vỏ WebView) — chỉ chạy trên nhánh android-apk, không đụng trang web ở main.
-# Kết quả: bản CHƯA KÝ đăng ở Release "apk-build"; bản ký (v1+v2) làm ngoài, khoá ký không để trong repo.
+# Kết quả: hai bản CHƯA KÝ (BMBPlayer, BMBPlayer Lite) đăng ở Release "apk-build"; bản ký (v1+v2) làm ngoài, khoá ký không để trong repo.
 name: Build APK
 on:
   push:
@@ -34,7 +34,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk BMBPlayer-unsigned.apk
+          # 12/2026: hai bản — BMBPlayer (full) và BMBPlayer Lite (lite, gói riêng, app dự phòng cạnh karaBox)
+          cp android/app/build/outputs/apk/full/release/app-full-release-unsigned.apk BMBPlayer-unsigned.apk
+          cp android/app/build/outputs/apk/lite/release/app-lite-release-unsigned.apk BMBPlayer-Lite-unsigned.apk
           gh release delete apk-build -y --cleanup-tag || true
-          gh release create apk-build BMBPlayer-unsigned.apk --target "${{ github.sha }}" --prerelease \
+          gh release create apk-build BMBPlayer-unsigned.apk BMBPlayer-Lite-unsigned.apk --target "${{ github.sha }}" --prerelease \
             --title "APK build (chưa ký) ${{ github.sha }}" --notes "Bản dựng tự động, chưa ký — không cài trực tiếp."

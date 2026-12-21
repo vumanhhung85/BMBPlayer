@@ -10,8 +10,32 @@ android {
         applicationId 'vn.boommusicbox.bmbplayer'
         minSdk 21          // Android 5.0 trở lên (cần WebView cập nhật được)
         targetSdk 34
-        versionCode 40
-        versionName '3.7.1'
+    }
+
+    buildFeatures { buildConfig true }
+
+    /* 12/2026: hai bản từ cùng một mã.
+       full = BMBPlayer (có Quầy, làm màn hình chính, tự mở khi bật máy) — giữ nguyên gói, số phiên bản riêng.
+       lite = BMBPlayer Lite: app DỰ PHÒNG cài cạnh karaBox ở chi nhánh, gói riêng nên cài song song không đè gì;
+              không làm màn hình chính, không tự mở khi bật máy, không Quầy — chỉ chạy khi nhân viên mở. Kênh cập nhật riêng (/lite.apk). */
+    flavorDimensions = ['kenh']
+    productFlavors {
+        full {
+            dimension 'kenh'
+            applicationId 'vn.boommusicbox.bmbplayer'
+            versionCode 40
+            versionName '3.7.1'
+            buildConfigField 'boolean', 'LITE', 'false'
+            resValue 'string', 'app_name', 'BMBPlayer'
+        }
+        lite {
+            dimension 'kenh'
+            applicationId 'vn.boommusicbox.bmbplayer.lite'
+            versionCode 1001
+            versionName '1.0'
+            buildConfigField 'boolean', 'LITE', 'true'
+            resValue 'string', 'app_name', 'BMBPlayer Lite'
+        }
     }
 
     buildTypes {

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BMBPlayer Lite: app dự phòng cài cạnh karaBox. Gỡ khỏi bản gộp những gì có thể "giành" TV:
+     màn hình chính (HomeAlias), tự mở khi bật máy (BootReceiver), hiện đè lên app khác, dịch vụ nền Quầy.
+     Lite chỉ chạy khi nhân viên tự mở, và tắt là trả TV lại cho karaBox. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+
+    <application>
+        <activity-alias android:name="vn.boommusicbox.bmbplayer.HomeAlias" tools:node="remove" />
+        <service android:name="vn.boommusicbox.bmbplayer.QuayService" tools:node="remove" />
+        <receiver android:name="vn.boommusicbox.bmbplayer.QuayActionReceiver" tools:node="remove" />
+        <receiver android:name="vn.boommusicbox.bmbplayer.BootReceiver" tools:node="remove" />
+    </application>
+</manifest>
