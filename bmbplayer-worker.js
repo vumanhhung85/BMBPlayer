@@ -2732,6 +2732,53 @@ async function canhBaoHetLuot(env, now = Date.now()) {
   if (dong.length) await env.DB.batch(dong);
   return { gui: guiDuoc };
 }
+/* Lối thoát tìm bài qua trang YouTube (12/2026): nhắn Telegram khi YouTube chặn (403/429) hoặc trả 200 mà không có video (3 lần liên tiếp trở lên).
+   Đọc /api/kho/web/status của hai kho. Mỗi loại lỗi 1 tin, nhắc lại sau 3 giờ nếu còn lỗi; hết lỗi thì nhắn "đã ổn". Đêm 23–07 không nhắn, dồn sáng.
+   Tắt chung với cảnh báo lỗi phát bằng TG_LOIPHAT="0". */
+async function canhBaoLoiThoatWeb(env, now = Date.now()) {
+  if (String(env.TG_LOIPHAT || '1') === '0') return { gui: 0 };
+  const cfg = await loiCfg(env), gioVn = new Date(now + VN_MS).getUTCHours();
+  if (gioVn >= cfg.yenLang[0] || gioVn < cfg.yenLang[1]) return { gui: 0, yen: true };
+  await loiBang(env);
+  const [token, chats] = await Promise.all([tgToken(env), knCbNguoiNhan(env)]);
+  if (!token || !chats.length) return { gui: 0 };
+  const { results: dong } = await env.DB.prepare(`SELECT khoa, luc FROM loi_canhbao WHERE khoa LIKE 'web:%'`).all();
+  const da = {}; (dong || []).forEach(r => { da[r.khoa] = +r.luc || 0; });
+  const gio = new Date(now + VN_MS).toISOString().slice(11, 16), ghi = [], tin = [];
+  for (const [k, nhan] of [['VI', 'Kho Việt'], ['EN', 'Kho quốc tế (EN)']]) {
+    const bind = env['KHO_' + k] && typeof env['KHO_' + k].fetch === 'function' ? env['KHO_' + k] : null;
+    const url = String(env['KHO_' + k + '_URL'] || '').replace(/\/+$/, ''), pass = String(env['KHO_' + k + '_PASS'] || '');
+    if ((!url && !bind) || !pass) continue;
+    let w;
+    try {
+      const init = { headers: { 'x-pass': pass, 'Origin': 'https://bmb.id.vn' }, signal: AbortSignal.timeout(8000) };
+      const r = bind ? await bind.fetch('https://kho.internal/api/kho/web/status', init) : await fetch(url + '/api/kho/web/status', init);
+      if (!r.ok) continue;
+      w = await r.json();
+    } catch (e) { continue; }                                                     // kho chưa có bản mới / chậm: bỏ qua lượt này
+    const loi = w.streak > 0 ? w.failKind : '';
+    const chan = loi === 'blocked' || w.pausedUntil > now, rong = loi === 'format' && w.streak >= 3;
+    for (const [kind, bad] of [['blocked', chan], ['format', rong]]) {
+      const khoa = 'web:' + k + ':' + kind, truoc = da[khoa] || 0;
+      if (bad) {
+        if (!truoc || now - truoc >= 3 * 3600000) {
+          tin.push(kind === 'blocked'
+            ? '🚫 <b>' + nhan + ': YouTube đang chặn đường tìm qua trang web</b> (mã ' + escHtml(w.last || '403/429') + ', ' + (w.streak || 1) + ' lần liên tiếp)'
+              + (w.pausedUntil > now ? '\nWorker tự nghỉ tới ' + new Date(w.pausedUntil + VN_MS).toISOString().slice(11, 16) + '.' : '')
+              + '\nKhách vẫn tìm bằng kho + API như cũ. Xem: kho.html → Mở rộng → Lối thoát YouTube. Nếu hay lặp lại nên chuyển sang APK đọc bằng mạng quán.'
+            : '⚠️ <b>' + nhan + ': đọc trang YouTube trả 200 nhưng không có video</b> (' + w.streak + ' lần liên tiếp)\nCó thể YouTube đã đổi giao diện, phần đọc cần sửa. Khách vẫn tìm bằng kho + API như cũ.');
+          ghi.push([khoa, now]);
+        }
+      } else if (truoc) { tin.push('✅ <b>' + nhan + ': lối thoát tìm qua trang YouTube đã ổn lại</b>'); ghi.push([khoa, 0]); }
+    }
+  }
+  if (!tin.length) return { gui: 0 };
+  let guiDuoc = 0;
+  const noi = '🔎 ' + tin.join('\n\n') + '\n🕐 ' + gio;
+  for (const c of chats) { const r = await tgGoi(token, 'sendMessage', { chat_id: c, text: noi, parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => null); if (r && r.ok) guiDuoc++; }
+  if (guiDuoc) await env.DB.batch(ghi.map(g => env.DB.prepare(`INSERT INTO loi_canhbao (khoa, luc, cho) VALUES (?, ?, '') ON CONFLICT(khoa) DO UPDATE SET luc = excluded.luc`).bind(g[0], g[1])));
+  return { gui: guiDuoc };
+}
 async function adminTimHut(env, body) {
   const [q, loi] = await knPhien(env, body);
   if (loi) return loi;
@@ -5040,7 +5087,7 @@ async function adminBaoCaoThu(env, body) {
 
 export default {
   async scheduled(event, env, ctx){      // Cron Trigger (wrangler.toml → [triggers]): báo cáo sáng 07:55 giờ Việt Nam
-    if(event.cron === '*/30 * * * *'){ ctx.waitUntil(canhBaoLoi(env).catch(e => console.error('canhBaoLoi', e))); ctx.waitUntil(canhBaoHetLuot(env).catch(e => console.error('canhBaoHetLuot', e))); }      // 12/2026: cảnh báo lỗi phát tăng bất thường
+    if(event.cron === '*/30 * * * *'){ ctx.waitUntil(canhBaoLoi(env).catch(e => console.error('canhBaoLoi', e))); ctx.waitUntil(canhBaoHetLuot(env).catch(e => console.error('canhBaoHetLuot', e))); ctx.waitUntil(canhBaoLoiThoatWeb(env).catch(e => console.error('canhBaoLoiThoatWeb', e))); }      // 12/2026: cảnh báo lỗi phát tăng bất thường
     else ctx.waitUntil(baoCaoSang(env).catch(e => console.error('baoCaoSang', e)));
   },
   async fetch(req, env, ctx){
