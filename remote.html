@@ -1212,7 +1212,8 @@ const VN_SYL = /^(ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnprstvx])?[aeiouy]{
 function looksVietnamese(raw){
   if(VN_MARK.test(raw)) return true;
   if(looksEnglish(raw)) return false;
-  const w = asc(raw).split(' ').filter(x => x && !QN.has(x) && !/^\d+$/.test(x)); if(!w.length) return true;
+  const w = asc(raw).split(' ').filter(x => x && !QN.has(x) && !/^\d+$/.test(x));
+  if(!w.length) return !/\p{L}/u.test(raw.replace(/[\u0000-\u024f\u1e00-\u1eff]/g, ''));      // chữ Thái/Khmer/Ả Rập…: asc() bỏ hết nên không còn chữ nào; có chữ lạ thì KHÔNG phải tiếng Việt (đi kho quốc tế)
   const vn = w.filter(x => VN_W.has(x) || (VN_SYL.test(x) && !EN_W.has(x)) || ixWord(x)).length;
   return vn * 2 >= w.length;
 }
