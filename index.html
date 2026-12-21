@@ -1850,6 +1850,7 @@ if(bc.ws){
     ngheOn = m.nghe !== false; if(!ngheOn) mixStop(true);     // admin tắt Nghe nhạc giữa chừng: bỏ mọi mix, về karaoke
     { const was = seekOn; seekOn = m.seek !== false; nPeers = (m.remotes || 0) + (m.tablets || 0); if(was !== seekOn) setTimeout(push, 0); }
     liteRoom = m.lite === 1 || m.lite === true; if(m.qn) qnNow = m.qn;
+    if(liteRoom) window.__bmbOpen = nPeers > 0 || m.tv === true;   /* Lite: phòng luôn mở → app chỉ hỏi cập nhật khi không có máy khách nối và TV không đang phát */
     $('gqrL').textContent = liteRoom ? 'QUÉT MÃ ĐỂ CHỌN BÀI' : 'QUÉT CHỌN BÀI · GỌI LỄ TÂN';   // Lite: không gọi lễ tân qua app
     paintGuestQr(m.open ? m.qr : '', m.name);
     if(!m.open){ resetSession(); roomNote((roomName ? (/^ph[oò]ng\b/i.test(roomName) ? roomName : 'Phòng ' + roomName) + suffAbbr() : 'Phòng') + ' chưa mở — chờ nhân viên mở phòng'); paintRoomTag(); connTxt = ''; $('hint').textContent = HINT0; }
@@ -1868,6 +1869,8 @@ if(bc.ws){
   };
   /* Lite: xin chữ ký QR mới 4 phút/lần (Worker đổi 5 phút/lần, nhận 15 phút) → QR trên TV luôn còn hạn */
   setInterval(() => { if(liteRoom && roomOpen && bc.status === 'open'){ try{ bc.postMessage({ type: 'qn' }); }catch(e){} } }, 4 * 60000);
+  /* Lite: menu ẩn của app BMBPlayer Lite → "Lượt khách mới" (đổi QR, điện thoại lượt trước ra). Trả 1 = đã gửi, 0 = không phải phòng dự phòng, -1 = đang mất kết nối */
+  window.bmbLuotMoi = () => { if(!liteRoom) return 0; if(bc.status !== 'open') return -1; try{ bc.postMessage({ type: 'luot' }); return 1; }catch(e){ return -1; } };
   bc.onstatus = s => {
     if(s === 'offline' || s === 'connecting'){ paintRoomTag('đang nối…'); connTxt = 'đang nối…'; roomFresh = true; }
     if(s === 'replaced') roomNote('Màn hình khác đã nhận phòng này');

@@ -971,12 +971,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <div class="cdg" id="cdg-apk">
       <div id="apkSec" style="display:none">
         <div class="scard">
-          <div class="schd"><b>📦 Phát hành APK BMBPlayer</b><span class="scope all">🌐 Toàn chuỗi</span><span class="tagx">admin cao nhất</span></div>
+          <div class="schd"><b>📦 Phát hành APK BMBPlayer / BMBPlayer Lite</b><span class="scope all">🌐 Toàn chuỗi</span><span class="tagx">admin cao nhất</span></div>
           <div class="hint" id="apkInfo">Đang tải…</div>
-          <div class="fld"><span>File APK ĐÃ KÝ (BMBPlayer.apk)</span><input type="file" id="apkFile" accept=".apk,application/vnd.android.package-archive"></div>
+          <div class="fld"><span>File APK ĐÃ KÝ (BMBPlayer.apk hoặc BMBPlayer-Lite.apk)</span><input type="file" id="apkFile" accept=".apk,application/vnd.android.package-archive"></div>
           <div class="hint" id="apkRead" style="display:none"></div>
           <button class="btn btn-y btn-sm" id="apkUp" disabled>Tải lên &amp; phát hành</button>
-          <details class="more"><summary>Lưu ý khi phát hành</summary>Số phiên bản được đọc thẳng từ file nên không gõ nhầm. Bản chưa ký hoặc không phải BMBPlayer sẽ bị chặn. Sau khi phát hành, TV / máy tính bảng / máy quầy đang chạy bản 2.4 trở lên sẽ tự báo có bản mới (TV và máy tính bảng chỉ hỏi khi phòng đang đóng).</details>
+          <details class="more"><summary>Lưu ý khi phát hành</summary>Số phiên bản và KÊNH được đọc thẳng từ file nên không gõ nhầm, không phát nhầm kênh: file gói vn.boommusicbox.bmbplayer.lite chỉ vào kênh BMBPlayer Lite (TV dự phòng ở chi nhánh), file gói vn.boommusicbox.bmbplayer chỉ vào kênh BMBPlayer. Bản chưa ký hoặc gói khác sẽ bị chặn. Sau khi phát hành, TV / máy tính bảng / máy quầy đang chạy bản 2.4 trở lên sẽ tự báo có bản mới (TV và máy tính bảng chỉ hỏi khi phòng đang đóng).</details>
         </div>
       </div>
     </div>
@@ -2938,6 +2938,7 @@ function vtTat(){
 
 /* --- Phát hành APK: đọc versionCode / versionName / package / chữ ký ngay trong file, không cần gõ tay --- */
 var APK = { file:null, info:null };
+var APK_GOI = { 'vn.boommusicbox.bmbplayer':'full', 'vn.boommusicbox.bmbplayer.lite':'lite' }, APK_TEN = { full:'BMBPlayer', lite:'BMBPlayer Lite' };
 function apkBase(){ return CFG.API.replace(/\/api\/?$/, ''); }
 async function apkInflate(raw){
   var s = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
@@ -3004,7 +3005,8 @@ async function apkDoc(file){
 function apkVe(){
   api0('GET').then(function(r){
     if(!r || !r.ok){ $('apkInfo').textContent = (r && r.msg) || 'Không hỏi được bản đang phát hành.'; return; }
-    $('apkInfo').innerHTML = (r.vc ? 'Đang phát hành: <b>BMBPlayer ' + esc(r.vn) + '</b> (versionCode ' + r.vc + ', ' + Math.round(r.kb/1024) + ' KB' + (r.luc ? ', ' + new Date(r.luc).toLocaleString('vi-VN') : '') + ')' : 'Chưa phát hành bản APK nào.')
+    var dong = function(ten, v){ return v && v.vc ? 'Đang phát hành: <b>' + ten + ' ' + esc(v.vn) + '</b> (versionCode ' + v.vc + ', ' + Math.round(v.kb/1024) + ' KB' + (v.luc ? ', ' + new Date(v.luc).toLocaleString('vi-VN') : '') + ')' : ten + ': chưa phát hành bản nào.'; };
+    $('apkInfo').innerHTML = dong('BMBPlayer', r) + '<br>' + dong('BMBPlayer Lite', r.lite)
       + (r.r2 ? '' : '<br><span style="color:var(--warn)">⚠ Worker chưa gắn R2 (bucket bmbplayer-files) — chưa tải lên được.</span>');
   }).catch(function(){ $('apkInfo').textContent = 'Không kết nối được máy chủ.'; });
 }
@@ -3018,9 +3020,10 @@ function apkChon(){
   box.style.display = ''; box.textContent = 'Đang đọc file…';
   apkDoc(f).then(function(i){
     var loi = '';
-    if(i.pk !== 'vn.boommusicbox.bmbplayer') loi = 'Đây là APK của gói "' + i.pk + '", không phải BMBPlayer.';
+    i.kenh = APK_GOI[i.pk] || '';
+    if(!i.kenh) loi = 'Đây là APK của gói "' + i.pk + '", không phải BMBPlayer hay BMBPlayer Lite.';
     else if(!i.signed) loi = 'APK CHƯA KÝ — máy sẽ không cài đè được. Hãy ký bằng sign_apk.py trước.';
-    box.innerHTML = 'Gói <b>' + esc(i.pk) + '</b> · phiên bản <b>' + esc(i.vn) + '</b> (versionCode ' + i.vc + ') · ' + (i.size/1048576).toFixed(1) + ' MB · ' + (i.signed ? 'đã ký ✓' : 'chưa ký ✗')
+    box.innerHTML = (i.kenh ? 'Kênh <b>' + APK_TEN[i.kenh] + '</b> · ' : '') + 'Gói <b>' + esc(i.pk) + '</b> · phiên bản <b>' + esc(i.vn) + '</b> (versionCode ' + i.vc + ') · ' + (i.size/1048576).toFixed(1) + ' MB · ' + (i.signed ? 'đã ký ✓' : 'chưa ký ✗')
       + (loi ? '<br><b style="color:var(--bad)">' + esc(loi) + '</b>' : '');
     if(!loi){ APK.file = f; APK.info = i; $('apkUp').disabled = false; }
   }).catch(function(e){ box.innerHTML = '<b style="color:var(--bad)">' + esc(e.message || 'Không đọc được file.') + '</b>'; });
@@ -3028,11 +3031,12 @@ function apkChon(){
 function apkLen(){
   if(!APK.file || !APK.info) return;
   var i = APK.info;
-  if(!confirm('Phát hành BMBPlayer ' + i.vn + ' (versionCode ' + i.vc + ') cho TOÀN BỘ chi nhánh?\n\nMáy đang chạy bản 2.4 trở lên sẽ tự báo có bản mới.')) return;
+  var ten = APK_TEN[i.kenh];
+  if(!confirm('Phát hành ' + ten + ' ' + i.vn + ' (versionCode ' + i.vc + ') cho TOÀN BỘ chi nhánh?\n\n' + (i.kenh === 'lite' ? 'Chỉ TV cài BMBPlayer Lite (dự phòng) nhận bản này; TV BMBPlayer bản đầy đủ không bị ảnh hưởng.' : 'Máy BMBPlayer đang chạy bản 2.4 trở lên sẽ tự báo có bản mới. TV BMBPlayer Lite không bị ảnh hưởng.'))) return;
   $('apkUp').disabled = true; toast('Đang tải lên ' + (i.size/1048576).toFixed(1) + ' MB…');
-  api0('PUT', '?vc=' + i.vc + '&vn=' + encodeURIComponent(i.vn) + '&pk=' + encodeURIComponent(i.pk), APK.file).then(function(r){
+  api0('PUT', '?vc=' + i.vc + '&vn=' + encodeURIComponent(i.vn) + '&pk=' + encodeURIComponent(i.pk) + '&k=' + i.kenh, APK.file).then(function(r){
     if(!r || !r.ok){ toast((r && r.msg) || 'Phát hành lỗi.'); $('apkUp').disabled = false; return; }
-    toast('Đã phát hành BMBPlayer ' + i.vn + '.'); $('apkFile').value = ''; APK.file = null; $('apkRead').style.display = 'none'; apkVe();
+    toast('Đã phát hành ' + ten + ' ' + i.vn + '.'); $('apkFile').value = ''; APK.file = null; $('apkRead').style.display = 'none'; apkVe();
   }).catch(function(){ toast('Mất kết nối khi tải lên — thử lại.'); $('apkUp').disabled = false; });
 }
 function seekVe(){
@@ -4244,12 +4248,16 @@ function liteXls(r){
   var ten = String(r.ten || r.cn), hang = [['Chi nhánh', 'Phòng', 'Mã kích hoạt', 'Trang kích hoạt bằng điện thoại', 'Đã kích hoạt']].concat(R.map(function(x){
     return [ten, x.ten, x.ma, r.link || '', x.khLuc ? 'Đã kích hoạt ' + ltLuc(x.khLuc) : 'Chưa']; }));
   var hd = [['BMBPlayer Lite — cách kích hoạt TV của phòng'], [''],
-    ['1. Cài app BMBPlayer Lite lên TV của phòng (không gỡ karaBox, karaBox vẫn là app chính).'],
+    ['1. Cài app BMBPlayer Lite lên TV của phòng (không gỡ karaBox, karaBox vẫn là app chính). File cài: https://bmb.id.vn/lite.apk (tải bằng trình duyệt trên TV, hoặc chép qua USB).'],
     ['2. Mở BMBPlayer Lite. Màn hình hiện ô nhập mã và một mã QR.'],
     ['3. Gõ mã kích hoạt 8 số của ĐÚNG phòng đó bằng phím số trên điều khiển, bấm OK.'],
     ['   Hoặc dùng điện thoại quét QR trên TV, nhập mã 8 số ở trang vừa mở.'],
     ['4. TV hiện tên chi nhánh và phòng là xong. Bấm Home để quay về karaBox.'],
     [''], ['Khi karaBox gặp sự cố: mở BMBPlayer Lite trên TV, khách quét QR ở góc trái màn hình là chọn bài hát ngay.'],
+    ['Menu nhân viên: bấm nút Quay lại 3 lần liên tiếp trên điều khiển.'],
+    ['   • Lượt khách mới: khi khách cũ về, bấm để đổi mã QR (điện thoại khách cũ bị ngắt). Máy cũng tự sang lượt mới khi phòng im lâu hoặc TV tắt.'],
+    ['   • Thoát (trả TV về karaBox): khi karaBox chạy lại bình thường.'],
+    ['BMBPlayer Lite không tự mở khi bật TV và không thay màn hình chính, nên không ảnh hưởng karaBox.'],
     ['Mỗi phòng một mã riêng. Giữ file này cẩn thận, không gửi cho khách.']];
   var tep = 'Ma-kich-hoat-BMBPlayer-Lite-' + ten.replace(/[^\wÀ-ỹ]+/g, '-').replace(/^-|-$/g, '');
   function csv(){

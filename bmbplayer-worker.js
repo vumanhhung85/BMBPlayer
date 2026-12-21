@@ -4250,6 +4250,13 @@ export class Room extends DurableObject {
       return;
     }
 
+    if(m.type === 'luot'){                               // Lite: nhân viên bấm "Lượt khách mới" ở menu ẩn của app trên TV
+      if(a.role !== 'tv' || now - (a.luotT || 0) < 10000) return;
+      a.luotT = now; try{ ws.serializeAttachment(a); }catch(e){}
+      await this.luotMoi('nv');
+      return;
+    }
+
     if(a.role === 'remote' || a.role === 'tablet'){
       if(!a.ok || data.length > MAX_MSG || m.type !== 'cmd') return;
       const c = await this.cfg(); if(!c.open) return;
@@ -5083,18 +5090,27 @@ async function monAnhDoc(env, h) {
      PUT /api/admin/apk?vc=&vn=&pk=   (header x-session)   tải lên + phát hành
      GET /api/app/ver                  {vc, vn, url}       công khai — APK hỏi để tự cập nhật
      GET /app.apk                      file APK mới nhất   công khai
+   12/2026 thêm kênh BMBPlayer Lite (gói riêng vn.boommusicbox.bmbplayer.lite, app dự phòng không quầy):
+     kênh do TÊN GÓI trong file quyết định (không chọn tay → không phát nhầm kênh); Lite giữ ở apk/BMBPlayer-lite.apk, khoá lite_vc/lite_vn/...
+     GET /api/app/ver?k=lite → {vc, vn, url:/lite.apk};  GET /lite.apk
    ============================================================ */
 const APK_KEY = 'apk/BMBPlayer.apk';
 const APK_MAX = 60 * 1024 * 1024;
 const APK_PKG = 'vn.boommusicbox.bmbplayer';
+const APK_KENH = {
+  full: { key: APK_KEY, pk: APK_PKG, tep: 'BMBPlayer.apk', pre: '', ten: 'BMBPlayer', duong: '/app.apk' },
+  lite: { key: 'apk/BMBPlayer-lite.apk', pk: 'vn.boommusicbox.bmbplayer.lite', tep: 'BMBPlayer-Lite.apk', pre: 'lite_', ten: 'BMBPlayer Lite', duong: '/lite.apk' }
+};
+const apkKenhCuaGoi = pk => Object.keys(APK_KENH).find(k => APK_KENH[k].pk === pk) || '';
 async function apkBang(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS order_app_phat_hanh (khoa TEXT PRIMARY KEY, gia_tri TEXT NOT NULL DEFAULT \'\')').run();
 }
-async function apkPhienBan(env) {
+async function apkPhienBan(env, kenh) {
+  const pre = (APK_KENH[kenh] || APK_KENH.full).pre;
   try {
     await apkBang(env);
-    const { results } = await env.DB.prepare(`SELECT khoa, gia_tri FROM order_app_phat_hanh WHERE khoa IN ('vc','vn','luc','kb')`).all();
-    const m = {}; for (const r of results) m[r.khoa] = r.gia_tri;
+    const { results } = await env.DB.prepare(`SELECT khoa, gia_tri FROM order_app_phat_hanh WHERE khoa IN (?,?,?,?)`).bind(pre + 'vc', pre + 'vn', pre + 'luc', pre + 'kb').all();
+    const m = {}; for (const r of results) m[r.khoa.slice(pre.length)] = r.gia_tri;
     return { vc: Number(m.vc) || 0, vn: m.vn || '', luc: Number(m.luc) || 0, kb: Number(m.kb) || 0 };
   } catch (e) { return { vc: 0, vn: '', luc: 0, kb: 0 }; }
 }
@@ -5108,23 +5124,26 @@ async function apkPhatHanh(req, env, u, ch) {
   const vc = Math.floor(Number(u.searchParams.get('vc')));
   const vn = s(u.searchParams.get('vn') || '', 20), pk = s(u.searchParams.get('pk') || '', 80);
   if (!(vc >= 1 && vc < 1e9) || !vn || !/^[0-9A-Za-z._-]+$/.test(vn)) return jres({ ok: false, error: 'ver', msg: 'Thiếu hoặc sai versionCode / versionName.' }, 400, ch);
-  if (pk !== APK_PKG) return jres({ ok: false, error: 'pkg', msg: 'Đây không phải APK BMBPlayer (' + APK_PKG + ').' }, 400, ch);
-  const cu = await apkPhienBan(env);
-  if (vc <= cu.vc) return jres({ ok: false, error: 'vc_thap', msg: 'versionCode ' + vc + ' không lớn hơn bản đang phát hành (' + cu.vc + '). Máy sẽ không cập nhật được.' }, 409, ch);
+  const kenh = apkKenhCuaGoi(pk), K = APK_KENH[kenh];
+  if (!K) return jres({ ok: false, error: 'pkg', msg: 'Đây không phải APK BMBPlayer hay BMBPlayer Lite (' + APK_PKG + ', ' + APK_KENH.lite.pk + ').' }, 400, ch);
+  const kHoi = s(u.searchParams.get('k') || '', 10);
+  if (kHoi && kHoi !== kenh) return jres({ ok: false, error: 'kenh', msg: 'File là ' + K.ten + ' nhưng đang phát hành vào kênh khác. Chọn lại file.' }, 400, ch);
+  const cu = await apkPhienBan(env, kenh);
+  if (vc <= cu.vc) return jres({ ok: false, error: 'vc_thap', msg: 'versionCode ' + vc + ' không lớn hơn bản ' + K.ten + ' đang phát hành (' + cu.vc + '). Máy sẽ không cập nhật được.' }, 409, ch);
   const len = Number(req.headers.get('content-length') || 0);
   if (!len || len > APK_MAX) return jres({ ok: false, error: 'size', msg: 'File rỗng hoặc quá lớn (tối đa 60 MB).' }, 413, ch);
   const buf = await req.arrayBuffer();
   const mag = new Uint8Array(buf.slice(0, 4));
   if (buf.byteLength !== len || mag[0] !== 0x50 || mag[1] !== 0x4B) return jres({ ok: false, error: 'khong_phai_apk', msg: 'File không phải APK (zip).' }, 400, ch);
-  await env.FILES.put(APK_KEY, buf, { httpMetadata: { contentType: 'application/vnd.android.package-archive', contentDisposition: 'attachment; filename="BMBPlayer.apk"' } });
+  await env.FILES.put(K.key, buf, { httpMetadata: { contentType: 'application/vnd.android.package-archive', contentDisposition: 'attachment; filename="' + K.tep + '"' } });
   await apkBang(env);
   const now = Date.now();
   await env.DB.batch([
     ...[['vc', String(vc)], ['vn', vn], ['luc', String(now)], ['kb', String(len)]].map(([k, v]) =>
-      env.DB.prepare('INSERT INTO order_app_phat_hanh (khoa, gia_tri) VALUES (?,?) ON CONFLICT(khoa) DO UPDATE SET gia_tri = excluded.gia_tri').bind(k, v)),
-    ghiNhatKy(env, 'APK_RELEASE', ss.u + ' phát hành BMBPlayer ' + vn + ' (' + vc + '), ' + Math.round(len / 1024) + ' KB')
+      env.DB.prepare('INSERT INTO order_app_phat_hanh (khoa, gia_tri) VALUES (?,?) ON CONFLICT(khoa) DO UPDATE SET gia_tri = excluded.gia_tri').bind(K.pre + k, v)),
+    ghiNhatKy(env, 'APK_RELEASE', ss.u + ' phát hành ' + K.ten + ' ' + vn + ' (' + vc + '), ' + Math.round(len / 1024) + ' KB')
   ]);
-  return jres({ ok: true, vc, vn }, 200, ch);
+  return jres({ ok: true, vc, vn, kenh }, 200, ch);
 }
 
 /* ---------- Báo cáo sáng (7h55 mỗi ngày, gửi Telegram cho admin) ----------
@@ -5475,13 +5494,15 @@ export default {
 
     /* Phát hành / tự cập nhật APK (xem khối "Phát hành APK" phía trên) */
     if(u.pathname === '/api/app/ver' && req.method === 'GET'){
-      const v = await apkPhienBan(env);
-      return jres({ vc: v.vc, vn: v.vn, url: u.origin + '/app.apk' }, 200, { 'Access-Control-Allow-Origin': '*' });
+      const kenh = u.searchParams.get('k') === 'lite' ? 'lite' : 'full';
+      const v = await apkPhienBan(env, kenh);
+      return jres({ vc: v.vc, vn: v.vn, url: u.origin + APK_KENH[kenh].duong }, 200, { 'Access-Control-Allow-Origin': '*' });
     }
-    if(u.pathname === '/app.apk' && req.method === 'GET'){
-      const o = env.FILES ? await env.FILES.get(APK_KEY) : null;
-      if(!o) return new Response('Chưa phát hành bản APK nào.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
-      return new Response(o.body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="BMBPlayer.apk"', 'content-length': String(o.size), 'cache-control': 'no-store' } });
+    if((u.pathname === '/app.apk' || u.pathname === '/lite.apk') && req.method === 'GET'){
+      const K = APK_KENH[u.pathname === '/lite.apk' ? 'lite' : 'full'];
+      const o = env.FILES ? await env.FILES.get(K.key) : null;
+      if(!o) return new Response('Chưa phát hành bản ' + K.ten + ' nào.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      return new Response(o.body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="' + K.tep + '"', 'content-length': String(o.size), 'cache-control': 'no-store' } });
     }
     if(u.pathname === '/api/admin/apk'){
       const ch0 = cors(req, env), org = req.headers.get('Origin');
@@ -5490,7 +5511,7 @@ export default {
       if(req.method === 'GET'){                                   // quay.html hỏi bản đang phát hành (cần phiên quầy)
         const ss = await getSession(env, { session: req.headers.get('x-session') || '' }).catch(() => null);
         if(!ss) return jres({ ok: false, error: 'unauthorized' }, 401, ch0);
-        return jres(Object.assign({ ok: true, r2: !!env.FILES }, await apkPhienBan(env)), 200, ch0);
+        return jres(Object.assign({ ok: true, r2: !!env.FILES }, await apkPhienBan(env, 'full'), { lite: await apkPhienBan(env, 'lite') }), 200, ch0);
       }
       if(req.method === 'PUT') return apkPhatHanh(req, env, u, ch0);
       return jres({ ok: false, error: 'method' }, 405, ch0);
