@@ -449,6 +449,16 @@
 <!-- ============ 3. MỞ RỘNG: bài tìm hụt, ca sĩ, kênh khám phá, dấu hiệu karaoke ============ -->
 <div class="panel kpanel" id="p-grow" role="tabpanel" hidden>
   <section>
+    <h2>Lối thoát YouTube (thử nghiệm) <span class="hint" id="webHint"></span>
+      <button class="ghost sp" id="reloadWeb" type="button" title="Làm mới số liệu"><svg class="i"><use href="#i-refresh"/></svg> Làm mới</button></h2>
+    <div class="hint">Khi kho + API không ra bài, Worker đọc trang tìm kiếm youtube.com để lấy mã video. “Bị chặn” = YouTube từ chối (429/403). “Trang đổi” = đọc được trang nhưng không thấy video nào (YouTube đổi giao diện).</div>
+    <div class="grid" id="webStats"></div>
+    <table id="webDays"></table>
+    <details style="margin-top:10px"><summary>Từ khoá đã thử + bài khách chọn</summary>
+      <table id="webLog"></table><table id="webCand" style="margin-top:10px"></table>
+    </details>
+  </section>
+  <section>
     <h2>Bài khách tìm mà kho chưa có <span class="hint" id="missHint"></span>
       <button class="ghost sp" id="reloadGrow" type="button" title="Tải lại"><svg class="i"><use href="#i-refresh"/></svg></button></h2>
     <div class="grid" id="growStats"></div>
@@ -487,15 +497,6 @@
     <div class="line"><button id="kwSave" type="button">Lưu dấu hiệu được nhận</button></div>
     <div class="samples" id="nearBox" style="max-height:260px; overflow:auto"></div>
   </details>
-  <section>
-    <h2>Lối thoát YouTube (thử nghiệm) <span class="hint" id="webHint"></span></h2>
-    <div class="hint">Khi kho + API không ra bài, Worker đọc trang tìm kiếm youtube.com để lấy mã video. “Bị chặn” = YouTube từ chối (429/403). “Trang đổi” = đọc được trang nhưng không thấy video nào (YouTube đổi giao diện).</div>
-    <div class="grid" id="webStats"></div>
-    <table id="webDays"></table>
-    <details style="margin-top:10px"><summary>Từ khoá đã thử + bài khách chọn</summary>
-      <table id="webLog"></table><table id="webCand" style="margin-top:10px"></table>
-    </details>
-  </section>
 </div>
 
 <!-- ============ 4. BÀI HOT ============ -->
@@ -1200,6 +1201,7 @@ async function loadWeb(){
   }catch(e){ fail('webStats', e); }
 }
 $('reloadGrow').onclick = () => { loadGrow(); loadWeb(); };
+$('reloadWeb').onclick = async () => { const b = $('reloadWeb'); b.disabled = true; try{ await loadWeb(); }finally{ b.disabled = false; } };
 $('kwSave').onclick = async e => {
   const words = [...document.querySelectorAll('#kwBox input:checked')].map(x => x.value);
   e.currentTarget.disabled = true;
