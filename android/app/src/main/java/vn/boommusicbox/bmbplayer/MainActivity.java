@@ -108,6 +108,14 @@ public class MainActivity extends Activity {
      *  không làm màn hình chính, không tự mở khi bật máy, không xin hiện đè; kênh cập nhật riêng. Bản thường: LITE = false, chạy y như cũ. */
     static final boolean LITE = BuildConfig.LITE;
     static final String APP = LITE ? "BMBPlayer Lite" : "BMBPlayer";
+    /* 12/2026 Đợt 3 — nâng TV từ Lite lên bản đầy đủ khi chi nhánh chuyển về CHÍNH:
+       Lite (trang báo liteChinh) hỏi lúc phòng đóng → tải /app.apk (gói thường, cùng khoá ký) → Android hỏi Cài đặt →
+       Lite mở BMBPlayer kèm mã TV (EX_GIAO) rồi tự quên phòng; BMBPlayer 3.8+ nạp trang ?r=<mã TV> (giữ phòng, không gán lại) và hỏi gỡ Lite. */
+    static final String FULL_PKG = "vn.boommusicbox.bmbplayer";
+    static final String LITE_PKG = "vn.boommusicbox.bmbplayer.lite";
+    static final int FULL_GIAO_VC = 41;                  // BMBPlayer 3.8 trở lên mới nhận phòng giao từ Lite
+    static final String EX_GIAO = "bmb_giao_r";
+    private static final java.util.regex.Pattern TOK_RE = java.util.regex.Pattern.compile("^[A-Za-z0-9_-]{1,40}\\.\\d{1,9}\\.[A-Za-z0-9_-]{22}$");
     private static final String URL_TV = "https://" + HOST + "/";
     private static final String URL_TABLET = "https://" + HOST + "/remote.html";
     private static final String URL_QUAY = "https://" + HOST + "/quay.html";      // 2.0: điện thoại / máy của quầy nhận đơn
@@ -147,6 +155,10 @@ public class MainActivity extends Activity {
     // ---- 2.4 Tự cập nhật: hỏi /api/app/ver (Worker bmbplayer), tải /app.apk (R2) rồi giao cho trình cài đặt Android ----
     private static final String VER_URL = "https://" + HOST + (LITE ? "/api/app/ver?k=lite" : "/api/app/ver");
     private static final String APK_URL = "https://" + HOST + (LITE ? "/lite.apk" : "/app.apk");
+    private static final String FULL_VER_URL = "https://" + HOST + "/api/app/ver", FULL_APK_URL = "https://" + HOST + "/app.apk";
+    private String giaoUrl = null;                              // bản đầy đủ: lần nạp trang kế tiếp dùng ?r=<mã TV Lite giao>
+    private String nangTok = null, nangCn = "";                 // Lite: chi nhánh đã về CHÍNH, mã TV để giao cho bản đầy đủ
+    private boolean nangHen = false, nangChoQuyen = false;
     private static final long UPD_FIRST_MS = 90_000L;
     private static final long UPD_EVERY_MS = 6 * 3600_000L;
     private boolean updBusy = false;
@@ -222,6 +234,8 @@ public class MainActivity extends Activity {
         if (LITE) {                // Lite: chỉ chạy trên TV trong phòng, không hỏi chế độ
             mode = "tv";
             prefs.edit().putString(K_MODE, mode).apply();
+        } else if (nhanGiao(getIntent())) {
+            // Lite vừa giao phòng: máy này là TV, nạp trang với mã TV đã giao
         } else if (mode.isEmpty()) {
             if (looksLikeTv()) {   // lần đầu: TV / box không cảm ứng → tự chọn TV (không ai cầm máy để hỏi)
                 mode = "tv";
@@ -244,6 +258,7 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         hideBars();
+        if (nhanGiao(intent)) { setIntent(intent); if (web != null) loadHome(); else start(); return; }
         if (web == null && !mode.isEmpty()) start();
         setIntent(intent);
         handleOpenIntent(intent);
@@ -271,6 +286,129 @@ public class MainActivity extends Activity {
         ui.postDelayed(watchdog, WD_PING_MS);
         // Vừa bật "cho phép cài ứng dụng" trong cài đặt rồi quay lại: tải bản mới luôn
         if (updWaitVc > 0 && canInstall()) { int vc = updWaitVc; updWaitVc = 0; downloadAndInstall(vc); }
+        if (LITE) {
+            if (nangChoQuyen && canInstall()) { nangChoQuyen = false; nangBatDau(); }
+            else if (prefs.getBoolean("nang_cai", false) && pkgVc(FULL_PKG) >= FULL_GIAO_VC) ui.postDelayed(this::giaoChoFull, 800);   // vừa cài xong bản đầy đủ
+        }
+    }
+
+    // ======================================================================
+    // 12/2026 Đợt 3: nâng TV từ BMBPlayer Lite lên BMBPlayer bản đầy đủ
+    // ======================================================================
+    private int pkgVc(String pkg) {
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(pkg, 0);
+            return Build.VERSION.SDK_INT >= 28 ? (int) pi.getLongVersionCode() : pi.versionCode;
+        } catch (Exception e) { return -1; }
+    }
+
+    /** Bản đầy đủ: Lite mở app kèm mã TV → chế độ TV, lần nạp trang kế tiếp là ?r=<mã> (trang tự nhớ mã như khi gán ở quầy). */
+    private boolean nhanGiao(Intent i) {
+        if (LITE || i == null) return false;
+        String t = i.getStringExtra(EX_GIAO);
+        if (t == null) return false;
+        i.removeExtra(EX_GIAO);
+        if (!TOK_RE.matcher(t).matches()) return false;
+        mode = "tv";
+        prefs.edit().putString(K_MODE, mode).apply();
+        giaoUrl = URL_TV + "?r=" + Uri.encode(t);
+        loadWhy = "giao";
+        return true;
+    }
+
+    /** Bản đầy đủ vừa nhận phòng từ Lite: hỏi gỡ Lite (còn Lite thì hai app có thể tranh nhau phòng). */
+    private void hoiGoLite() {
+        if (LITE || isFinishing() || pkgVc(LITE_PKG) < 0) return;
+        if (openDialog != null && openDialog.isShowing()) { ui.postDelayed(this::hoiGoLite, 60_000); return; }
+        confirm("Gỡ BMBPlayer Lite?", "TV này đã chuyển sang BMBPlayer bản đầy đủ và giữ nguyên phòng đã gán. BMBPlayer Lite không cần nữa, gỡ đi để không mở nhầm.", () -> {
+            try { startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + LITE_PKG)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (Exception e) { toast("Không mở được hộp gỡ app. Gỡ BMBPlayer Lite trong Cài đặt Android → Ứng dụng."); }
+        });
+    }
+
+    /** Lite: trang báo chi nhánh đã về CHÍNH. Chờ 15 giây cho chắc, rồi hỏi lúc phòng đóng. */
+    private void nangDat(String tok, String cn) {
+        nangTok = tok;
+        nangCn = cn == null ? "" : cn;
+        if (nangHen) return;
+        nangHen = true;
+        ui.postDelayed(this::nangXet, 15_000);
+    }
+
+    private void nangXet() {
+        if (nangTok == null || web == null || isFinishing()) { nangHen = false; return; }
+        if (System.currentTimeMillis() < prefs.getLong("nang_hoan", 0)) { ui.postDelayed(this::nangXet, 30 * 60_000L); return; }
+        web.evaluateJavascript("(function(){try{return String(window.__bmbLiteRoom===false)+','+String(window.__bmbOpen)}catch(e){return '?'}})()", v -> {
+            String r = v == null ? "" : v.replace("\"", "");
+            if (!r.startsWith("true")) { nangHen = false; nangTok = null; return; }                   // phòng lại là dự phòng: thôi
+            if (r.endsWith("true") || (openDialog != null && openDialog.isShowing())) { ui.postDelayed(this::nangXet, 5 * 60_000L); return; }   // phòng đang mở: chờ khách về
+            nangHen = false;
+            nangHoi(false);
+        });
+    }
+
+    private void nangHoi(boolean tay) {
+        if (nangTok == null) { if (tay) toast("Phòng này vẫn ở chế độ dự phòng."); return; }
+        if (openDialog != null && openDialog.isShowing()) return;
+        openDialog = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Chi nhánh đã chuyển sang BMBPlayer bản chính")
+                .setMessage((nangCn.isEmpty() ? "Chi nhánh" : nangCn) + " đã dùng BMBPlayer bản đầy đủ (có Quầy). Cài BMBPlayer cho TV này?\n\n"
+                        + "Phòng đang gán được giữ nguyên, không phải gán lại. Cài xong BMBPlayer làm màn hình chính và tự mở khi bật TV, BMBPlayer Lite sẽ được gỡ.")
+                .setPositiveButton("Cài BMBPlayer", (d, w) -> nangBatDau())
+                .setNegativeButton("Để sau", (d, w) -> prefs.edit().putLong("nang_hoan", System.currentTimeMillis() + 6 * 3600_000L).apply())
+                .setOnDismissListener(d -> hideBars())
+                .create();
+        openDialog.show();
+        final AlertDialog shown = openDialog;
+        ui.postDelayed(() -> { if (shown.isShowing()) { shown.dismiss(); prefs.edit().putLong("nang_hoan", System.currentTimeMillis() + 3600_000L).apply(); } }, 120_000);
+    }
+
+    private void nangBatDau() {
+        if (nangTok == null) return;
+        prefs.edit().putString("nang_tok", nangTok).apply();
+        if (pkgVc(FULL_PKG) >= FULL_GIAO_VC) { giaoChoFull(); return; }
+        if (!canInstall()) {
+            nangChoQuyen = true;
+            toast("Bật \"Cho phép từ nguồn này\" cho " + APP + " rồi bấm Quay lại, máy sẽ tự tải BMBPlayer.");
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (Exception e) { openSettings(Settings.ACTION_SECURITY_SETTINGS); }
+            return;
+        }
+        toast("Đang kiểm tra BMBPlayer trên máy chủ…");
+        new Thread(() -> {
+            int vc = 0;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(FULL_VER_URL + "?_=" + System.currentTimeMillis()).openConnection();
+                c.setConnectTimeout(15000); c.setReadTimeout(15000); c.setUseCaches(false);
+                if (c.getResponseCode() == 200) vc = new org.json.JSONObject(readAll(c.getInputStream())).optInt("vc", 0);
+                c.disconnect();
+            } catch (Exception ignored) {}
+            final int fvc = vc;
+            ui.post(() -> {
+                if (fvc < FULL_GIAO_VC) { toast(fvc == 0 ? "Chưa nối được máy chủ. Thử lại sau." : "Máy chủ chưa có BMBPlayer 3.8 trở lên. Báo kỹ thuật phát hành bản mới rồi thử lại."); return; }
+                prefs.edit().putBoolean("nang_cai", true).apply();
+                taiVaCai(FULL_APK_URL + "?v=" + fvc, FULL_PKG, "BMBPlayer", fvc);
+            });
+        }).start();
+    }
+
+    /** Lite: mở BMBPlayer bản đầy đủ kèm mã TV, rồi quên phòng (mở lại Lite sẽ ra màn kích hoạt, không tranh phòng với bản đầy đủ). */
+    private void giaoChoFull() {
+        String tok = nangTok != null ? nangTok : prefs.getString("nang_tok", null);
+        if (tok == null || !TOK_RE.matcher(tok).matches()) { prefs.edit().remove("nang_cai").apply(); return; }
+        try {
+            Intent i = new Intent(Intent.ACTION_MAIN).setClassName(FULL_PKG, FULL_PKG + ".MainActivity").putExtra(EX_GIAO, tok)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            startActivity(i);
+        } catch (Exception e) {
+            toast("Không mở được BMBPlayer: " + e.getMessage());
+            return;
+        }
+        prefs.edit().remove("nang_cai").remove("nang_tok").apply();
+        nangTok = null;
+        try { WebStorage.getInstance().deleteAllData(); } catch (Exception ignored) {}
+        try { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); } catch (Exception ignored) {}
+        if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish();
     }
 
     // Màn hình: TV luôn sáng; máy tính bảng (chạy pin) — 3.7:
@@ -455,7 +593,9 @@ public class MainActivity extends Activity {
     private void loadHome() {
         if (web == null) { if (!createWeb()) return; applyUserAgent(); }
         loadFailed = false;
-        web.loadUrl(home());
+        String u = giaoUrl != null ? giaoUrl : home();
+        if (giaoUrl != null) { giaoUrl = null; ui.postDelayed(this::hoiGoLite, 25_000); }
+        web.loadUrl(u);
     }
 
     private boolean createWeb() {
@@ -1085,6 +1225,7 @@ public class MainActivity extends Activity {
 
     /** Lite: menu gọn cho nhân viên chi nhánh. Không có đổi chế độ, màn hình chính, tự mở khi bật máy (Lite không giành TV của karaBox). */
     private void liteMenu(List<String> labels, List<Runnable> acts) {
+        if (nangTok != null) { labels.add("⬆  Cài BMBPlayer bản đầy đủ (chi nhánh đã lên Chính)"); acts.add(() -> nangHoi(true)); }
         labels.add("🔄  Lượt khách mới (đổi mã QR, khách cũ ra)");
         acts.add(() -> confirm("Sang lượt khách mới?", "Mã QR trên TV đổi, điện thoại của khách trước bị ngắt, hàng chờ bài bị xoá. Dùng khi khách cũ đã về.", this::liteLuotMoi));
         labels.add("⟳  Tải lại trang"); acts.add(this::loadHome);
@@ -1790,6 +1931,13 @@ public class MainActivity extends Activity {
 
         /** Trang quầy vừa đăng nhập: nhận khoá máy (dk) do Worker cấp, bật dịch vụ nền nhận đơn */
         @JavascriptInterface
+        public void liteChinh(String tok, String cn) {          // 12/2026 Đợt 3: trang Lite báo chi nhánh đã về CHÍNH
+            if (!LITE || tok == null || !TOK_RE.matcher(tok).matches()) return;
+            final String c = cn == null ? "" : (cn.length() > 60 ? cn.substring(0, 60) : cn);
+            ui.post(() -> nangDat(tok, c));
+        }
+
+        @JavascriptInterface
         public void quayBat(String dk, String api, String branch, String user) {
             if (LITE) return;                                  // Lite không có dịch vụ Quầy
             if (!"quay".equals(mode) || dk == null || !dk.startsWith("dk.") || dk.length() > 600) return;
@@ -2046,16 +2194,19 @@ public class MainActivity extends Activity {
         downloadAndInstall(vc);
     }
 
-    private void downloadAndInstall(final int vc) {
+    private void downloadAndInstall(final int vc) { taiVaCai(APK_URL + "?v=" + vc, getPackageName(), APP, vc); }
+
+    /** Tải APK rồi giao cho trình cài đặt Android. pkg = gói sẽ cài (Lite dùng để cài BMBPlayer bản đầy đủ, gói khác nhưng cùng khoá ký). */
+    private void taiVaCai(final String url, final String pkg, final String ten, final int vc) {
         if (updBusy) return;
         updBusy = true;
-        toast("Đang tải " + APP + " bản mới…");
+        toast("Đang tải " + ten + " bản mới…");
         new Thread(() -> {
             String err = null;
             android.content.pm.PackageInstaller.Session s = null;
             java.net.HttpURLConnection c = null;
             try {
-                c = (java.net.HttpURLConnection) new java.net.URL(APK_URL + "?v=" + vc).openConnection();
+                c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                 c.setConnectTimeout(20000);
                 c.setReadTimeout(60000);
                 c.setUseCaches(false);
@@ -2063,7 +2214,7 @@ public class MainActivity extends Activity {
                 long len = c.getContentLength();
                 android.content.pm.PackageInstaller pi = getPackageManager().getPackageInstaller();
                 android.content.pm.PackageInstaller.SessionParams p = new android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                p.setAppPackageName(getPackageName());
+                p.setAppPackageName(pkg);
                 if (len > 0) p.setSize(len);
                 int id = pi.createSession(p);
                 s = pi.openSession(id);

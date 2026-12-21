@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- 2.4 tự cập nhật: tải APK từ Worker bmbplayer rồi giao cho trình cài đặt Android -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 3.8 (12/2026): TV vừa nhận phòng từ BMBPlayer Lite thì hỏi gỡ Lite (nhân viên bấm xác nhận trên hộp của Android) -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- Không bắt buộc phần cứng nào: cài được trên TV box (không cảm ứng, không camera) lẫn máy tính bảng -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -30,6 +32,9 @@
 
     <!-- Android 11+: được thấy danh sách ứng dụng khác (menu "Mở ứng dụng khác…") -->
     <queries>
+        <!-- 12/2026: BMBPlayer và BMBPlayer Lite thấy nhau (Lite nâng lên bản đầy đủ, bản đầy đủ hỏi gỡ Lite) -->
+        <package android:name="vn.boommusicbox.bmbplayer" />
+        <package android:name="vn.boommusicbox.bmbplayer.lite" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
