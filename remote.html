@@ -1144,6 +1144,8 @@ async function search(force){
 
 /* Tìm qua Worker kho: ưu tiên kho tối đa, YouTube chỉ khi cần, không bao giờ để màn hình trống */
 let gateFor = '';
+/* Gõ chữ mới hoặc đổi mục thì bỏ kết quả YouTube / lối thoát đang hiện, quay về tìm trong kho ngay (trước đây kết quả cũ kẹt lại tới khi bấm Tìm hoặc Đóng) */
+function clearYtResults(){ const r = $('results'); if(r && r.firstChild) r.replaceChildren(); gateFor = ''; }
 async function searchViaKho(raw, term, force){
   if(!force && gateFor === raw) force = true;          // bấm Tìm lần nữa = vẫn muốn tìm YouTube
   const en = useEnFor(raw), ck = (en ? 'en|' : '') + term;
@@ -1763,6 +1765,7 @@ function modeBar(cur){            // cur: 'vi' | 'en' | 'nghe' — MỘT hàng b
 }
 function setMode(k){
   if(hotLang === k) return;
+  clearYtResults();                                                            // đổi mục Việt / Quốc tế / Nghe: bỏ kết quả YouTube cũ, tìm lại ngay trong kho
   hotLang = k; if(k !== 'nghe') lsSet('kho_hotlang', k);                       // Nghe nhạc chỉ nhớ trong lần mở này: mở lại luôn về karaoke
   if(k === 'en' && !IDX_EN) loadIndex(true);
   if(k === 'nghe'){ NG.grp = ''; ngLoad(false); }
@@ -2245,7 +2248,7 @@ function go(){
 }
 $('goBtn').onclick = go;
 $('q').addEventListener('keydown', e => { if(e.key === 'Enter') go(); });
-$('q').addEventListener('input', () => { updateDetect(); khoSoon(); clearTimeout(TH.timer); TH.timer = setTimeout(thSettle, 2200); });
+$('q').addEventListener('input', () => { clearYtResults(); updateDetect(); khoSoon(); clearTimeout(TH.timer); TH.timer = setTimeout(thSettle, 2200); });
 
 /* ---------- Tabs ---------- */
 let curTab = 'search';
