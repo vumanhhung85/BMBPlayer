@@ -4508,7 +4508,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.tab[data-p]'), function
     var o = JSON.parse(s);
     if(!o.user){ sessionStorage.removeItem('bmb_q'); return; }   /* phiên của bản cũ (trước hợp nhất) — bắt đăng nhập lại */
     S.tok=o.tok; S.user=o.user; S.hoTen=o.hoTen||''; S.branch=o.b||''; S.bname=o.n||'';
-    S.vaiTro=o.vt; S.quanLy=!!o.ql; S.suaMenu=!!o.sm; S.sieuAdmin=!!o.sa; S.chuHT=!!o.ht; S.nhomMo=o.nm||{}; S.branches=o.bs||[];
+    S.vaiTro=o.vt; S.quanLy=!!o.ql; S.suaMenu=!!o.sm; S.sieuAdmin=!!o.sa; S.chuHT=(o.ht===undefined ? o.vt==='admin' : !!o.ht); S.nhomMo=o.nm||{}; S.branches=o.bs||[];
     start();
   }catch(e){ sessionStorage.removeItem('bmb_q'); }
 })();
