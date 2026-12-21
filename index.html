@@ -123,11 +123,26 @@
   #setup summary{cursor:pointer; margin-bottom:8px}
   #setup .f{display:flex; gap:10px}
   #liteKh{margin-bottom:min(14px,1.8vh); padding-bottom:min(14px,1.8vh); border-bottom:1px dashed rgba(251,191,36,.45)}
-  #liteMa{flex:1 1 auto; font:800 min(4.4vw,7vh,54px)/1.1 ui-monospace,Consolas,monospace; letter-spacing:.14em; text-align:center; padding:6px 10px; border-radius:12px;
+  /* 21/12: màn kích hoạt Lite tràn dọc (ô nhập mã đẩy QR xuống quá mép). Xếp hai cột: trái nhập mã 8 số, phải QR + mã TV cho điện thoại;
+     bỏ logo và lời chúc trang trí, thu nhỏ đồng hồ, để cả khối vừa một màn 16:9. "#setup #liteMa" để thắng kiểu chung "#setup input / button". */
+  body.nodeco.litekh #idle .logo, body.nodeco.litekh #decoMsg, body.nodeco.litekh #hint{display:none}
+  body.nodeco.litekh #idle{gap:min(12px,1.4vh)}
+  body.nodeco.litekh #idle h1{font-size:min(3.4vw,5.4vh,46px)}
+  body.nodeco.litekh #clock{font-size:min(5vw,8vh,80px)}
+  body.nodeco.litekh #setup{max-width:min(96vw,1280px); width:min(96vw,1280px)}
+  #setup .liteRow{display:flex; gap:min(3vw,4vh,40px); align-items:center}
+  #setup .liteRow > #liteKh{flex:1 1 52%; margin:0; padding:0 min(3vw,4vh,40px) 0 0; border:0; border-right:1px dashed rgba(251,191,36,.45)}
+  #setup .liteRow > .pairWrap{flex:1 1 48%; gap:min(1.6vw,2.4vh,22px)}
+  body.nodeco #setup .liteRow #pairQr{width:min(22vh,15vw,230px); height:min(22vh,15vw,230px)}
+  body.nodeco #setup .liteRow #pairCode{font-size:min(3.8vw,7vh,60px); letter-spacing:.04em; white-space:nowrap}
+  body.nodeco #setup .liteRow #pairT{font-size:min(1.7vw,3vh,22px)}
+  body.nodeco #setup .liteRow #pairP{font-size:min(1.25vw,2.3vh,16px)}
+  #setup .liteRow .f{flex-direction:column; gap:min(10px,1.4vh)}
+  #setup #liteMa{flex:1 1 auto; font:800 min(4.4vw,7vh,54px)/1.1 ui-monospace,Consolas,monospace; letter-spacing:.14em; text-align:center; padding:6px 10px; border-radius:12px;
     border:2px solid rgba(251,191,36,.8); background:rgba(0,0,0,.35); color:#FFD21A; min-width:0}
-  #liteMa:focus{outline:none; border-color:#fff; box-shadow:0 0 0 4px rgba(251,191,36,.35)}
-  #liteBtn{flex:0 0 auto; font-family:inherit; font-weight:800; font-size:min(2.2vw,3.6vh,26px); padding:0 22px; border-radius:12px; border:0; background:#FFD21A; color:#3A0F5A; cursor:pointer}
-  #liteBtn:focus{outline:3px solid #fff}
+  #setup #liteMa:focus{outline:none; border-color:#fff; box-shadow:0 0 0 4px rgba(251,191,36,.35)}
+  #setup #liteBtn{flex:0 0 auto; font-family:inherit; font-weight:800; font-size:min(2.2vw,3.6vh,26px); padding:min(12px,1.6vh) 22px; border-radius:12px; border:0; background:#FFD21A; color:#3A0F5A; cursor:pointer}
+  #setup #liteBtn:focus{outline:3px solid #fff}
   #liteErr{margin-top:6px; color:#FFD21A; font-size:min(1.5vw,2.6vh,19px); min-height:1.2em}
 
   /* ===== QR khách ở góc trái (chỉ khi phòng đang mở; đổi mỗi lượt mở phòng) ===== */
@@ -494,6 +509,9 @@ if(needSetup){
 /* ---------- BMBPlayer Lite: kích hoạt TV bằng mã phòng 8 số (gõ bằng điều khiển) hoặc điện thoại quét QR → kh.html ---------- */
 function liteSetup(){
   $('liteKh').style.display = 'block';
+  document.body.classList.add('litekh');
+  { const kh = $('liteKh'), pw = document.querySelector('#setup .pairWrap');            // hai cột: mã 8 số | QR điện thoại
+    if(kh && pw && !kh.parentNode.classList.contains('liteRow')){ const row = document.createElement('div'); row.className = 'liteRow'; kh.parentNode.insertBefore(row, kh); row.appendChild(kh); row.appendChild(pw); } }
   $('pairT').textContent = 'Hoặc kích hoạt bằng điện thoại';
   $('pairP').innerHTML = 'Quét mã QR này bằng điện thoại, rồi nhập <b>mã kích hoạt 8 số</b> của phòng. Mã của TV này:';
   const inp = $('liteMa');
