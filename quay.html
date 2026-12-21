@@ -4309,7 +4309,7 @@ $('knBody').addEventListener('change', function(ev){
   var el = ev.target.closest('[data-lcd]'); if(!el) return;
   var cn = el.getAttribute('data-lcd'), v = el.value, ten = knTenCn(cn);
   var cau = v === 'du_phong' ? 'Chuyển ' + ten + ' sang DỰ PHÒNG (BMBPlayer Lite, không quầy, không gọi món)? TV đang bật BMBPlayer ở chi nhánh này chạy chế độ Lite ngay.'
-    : 'Chuyển ' + ten + ' về CHÍNH (có quầy)? Phòng phải được quầy mở mới hát; TV đang bật Lite sẽ báo "phòng chưa mở".';
+    : 'Chuyển ' + ten + ' về CHÍNH (có quầy)? Phòng phải được quầy mở mới hát; TV đang bật Lite sẽ báo "phòng chưa mở".\n\nTV cài BMBPlayer Lite 1.1 trở lên sẽ hỏi nhân viên cài BMBPlayer bản đầy đủ (lúc phòng đóng) và tự giữ phòng đã gán. Cần đã phát hành BMBPlayer 3.8 trở lên.';
   if(!confirm(cau)){ liteTqVe(LT.ds); return; }
   el.disabled = true;
   ltGoi('admin.liteCheDo', { cn: cn, cheDo: v }).then(function(x){ toast(ten + ': ' + (x.cheDo === 'du_phong' ? 'đã chuyển sang Dự phòng.' : 'đã về Chính.')); liteTq(); })

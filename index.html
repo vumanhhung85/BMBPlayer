@@ -1851,6 +1851,12 @@ if(bc.ws){
     { const was = seekOn; seekOn = m.seek !== false; nPeers = (m.remotes || 0) + (m.tablets || 0); if(was !== seekOn) setTimeout(push, 0); }
     liteRoom = m.lite === 1 || m.lite === true; if(m.qn) qnNow = m.qn;
     if(liteRoom) window.__bmbOpen = nPeers > 0 || m.tv === true;   /* Lite: phòng luôn mở → app chỉ hỏi cập nhật khi không có máy khách nối và TV không đang phát */
+    /* 12/2026 Đợt 3: TV chạy app BMBPlayer Lite mà chi nhánh đã chuyển về CHÍNH → báo app (APK Lite 1.1+) để app hỏi cài BMBPlayer bản đầy đủ
+       và giao lại phòng này (mã TV) cho bản đầy đủ, không phải gán lại. App tự chờ lúc phòng đóng mới hỏi. */
+    window.__bmbLiteRoom = liteRoom;
+    if(!liteRoom && /BMBPlayerLite/.test(navigator.userAgent || '') && bc.token){
+      try{ if(window.BMBNative && typeof BMBNative.liteChinh === 'function') BMBNative.liteChinh(bc.token, m.bname || ''); }catch(e){}
+    }
     $('gqrL').textContent = liteRoom ? 'QUÉT MÃ ĐỂ CHỌN BÀI' : 'QUÉT CHỌN BÀI · GỌI LỄ TÂN';   // Lite: không gọi lễ tân qua app
     paintGuestQr(m.open ? m.qr : '', m.name);
     if(!m.open){ resetSession(); roomNote((roomName ? (/^ph[oò]ng\b/i.test(roomName) ? roomName : 'Phòng ' + roomName) + suffAbbr() : 'Phòng') + ' chưa mở — chờ nhân viên mở phòng'); paintRoomTag(); connTxt = ''; $('hint').textContent = HINT0; }
