@@ -55,6 +55,7 @@
   body.hasSeek .list{padding-bottom:244px}
   .secHead{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0 3px; font-size:14px}
   .secAct{display:flex; gap:6px; flex:0 0 auto}
+  .secAct button.gateBtn{flex:1; padding:12px 14px; font-weight:800; font-size:15px; color:#2b1b00; background:linear-gradient(90deg,#ffd21f,#ffb300); border:0; border-radius:12px; box-shadow:0 2px 10px rgba(255,190,0,.35)}
   .hotTabs{display:inline-flex; background:#0e0e16; border:1px solid var(--line); border-radius:12px; padding:3px; gap:3px}
   .secAct .hotTabs button{background:transparent; color:var(--quiet, #9aa0b4); border:none; padding:6px 10px; border-radius:9px; font-weight:700}
   .secAct .hotTabs button.on{background:var(--accent); color:#fff}
@@ -1142,6 +1143,12 @@ async function search(force){
   }catch(e){ showApiError(e); }
 }
 
+/* Khớp yếu (12/2026): bài đầu bảng chỉ khớp được dưới 60% số chữ khách gõ (điểm matchScore chưa tới 1,2 mỗi chữ) → khách bấm Tìm là đi YouTube luôn, không hiện nút chờ */
+function weakMatch(gl, raw){
+  const toks = asc(raw).split(' ').filter(w => w && !QN.has(w)); if(!toks.length || !gl || !gl.length) return false;
+  let top = 0; gl.slice(0, 5).forEach(x => { const t = x.best || x; top = Math.max(top, matchScore(t, raw)); });
+  return top < toks.length * 1.2;
+}
 /* Tìm qua Worker kho: ưu tiên kho tối đa, YouTube chỉ khi cần, không bao giờ để màn hình trống */
 let gateFor = '';
 /* Gõ chữ mới hoặc đổi mục thì bỏ kết quả YouTube / lối thoát đang hiện, quay về tìm trong kho ngay (trước đây kết quả cũ kẹt lại tới khi bấm Tìm hoặc Đóng) */
@@ -1153,7 +1160,7 @@ async function searchViaKho(raw, term, force){
   if(!force){
     const n = lastKho.q === raw ? lastKho.n : await renderKho();
     logQuery(raw, n);
-    if(n > 0) return showGate(raw, n);
+    if(n > 0 && !(lastKho.q === raw && lastKho.weak)) return showGate(raw, n);      // khớp yếu: đi YouTube luôn
   }
   gateFor = '';
   msg(staffView() ? 'Đang tìm “' + term + '” trên YouTube…' : 'Đang tìm “' + term + '”…');
@@ -1231,10 +1238,9 @@ function ytBtn(label){
 function showGate(raw, n){
   gateFor = raw;
   const box = $('results'); box.replaceChildren();
-  if(quotaLeft() !== 0){
-    const act = el('div', 'secAct'); act.append(ytBtn(staffView() ? '🔎 Tìm thêm trên YouTube' : '🔎 Tìm thêm bài'));
-    box.append(act);
-  }
+  const act = el('div', 'secAct');       // luôn hiện (kể cả khi hết lượt API: còn lối thoát đọc trang YouTube)
+  act.append(btn(staffView() ? '🔎 Chưa thấy bài cần tìm? Tìm thêm trên YouTube' : '🔎 Chưa thấy bài cần tìm? Bấm đây để tìm thêm', 'gateBtn', () => search(true)));
+  box.append(act);
   $('khoSec').scrollIntoView({ behavior:'smooth', block:'start' });
 }
 function resultsHead(title){
@@ -1728,7 +1734,7 @@ async function renderKho(){
       let gl = loc.map(g => ({ best:{ id:g.id, title:g.title, channel:g.channel, tone:g.tone, views:g.views, picks:g.picks, en:!!g.en }, versions:g.versions, key:g.key, tone:g.tone, en:!!g.en }));
       gl = await enTail(raw, gl, (he || []).length, !!(hv && hv.length), engFirst, seq);
       if(seq !== khoSeq) return 0;
-      lastKho = { q:raw, n:gl.length, vi:(hv || []).length, en:gl.filter(x => x.en).length };
+      lastKho = { q:raw, n:gl.length, vi:(hv || []).length, en:gl.filter(x => x.en).length, weak:weakMatch(gl, raw) };
       await showGroups(box, gl, seq, ' · trên máy');
       return loc.length;
     }
@@ -1737,7 +1743,7 @@ async function renderKho(){
     if(seq !== khoSeq) return 0;
     const gv = d.groups || [], ge = (de.groups || []).map(x => Object.assign({}, x, { en:true, best:Object.assign({}, x.best, { en:true }) }));
     const g = (looksEnglish(raw) ? ge.concat(gv) : gv.concat(ge)).slice(0, 30);
-    lastKho = { q:raw, n:g.length, vi:gv.length, en:ge.length };
+    lastKho = { q:raw, n:g.length, vi:gv.length, en:ge.length, weak:weakMatch(g, raw) };
     if(!g.length){ box.replaceChildren(khoHead('Kho karaoke (0 bài)'), el('div', 'msg', !staffView() ? 'Kho chưa có bài khớp. Bấm Tìm để xem thêm bài gần giống.' : 'Kho chưa có bài khớp. Bấm Tìm để xem thêm bài gần giống.')); return 0; }
     await showGroups(box, g, seq, '');
     return g.length;
@@ -2054,7 +2060,8 @@ function fuzzyHits(ix, toks){
   }
   return out;
 }
-const QN = new Set(['karaoke', 'beat', 'tone', 'ton', 'nhac', 'song', 'bai', 'hat', 'lyric', 'lyrics', 'hd', 'mv']);
+const QN = new Set(['karaoke', 'beat', 'tone', 'ton', 'nhac', 'song', 'bai', 'hat', 'lyric', 'lyrics', 'hd', 'mv',
+  'ktv', '卡拉ok', '卡拉', '伴奏', 'カラオケ', '노래방']);   // 12/2026: chữ "karaoke" của tiếng Hoa/Nhật/Hàn cũng là chữ thừa, không bắt bài phải có
 /* 12/2026: dọn câu gõ trước khi tìm trên máy: Telex/VNI gõ dở, chữ dính liền, chữ "karaoke" gõ sai, chữ thừa (tên ca sĩ, beat chuẩn…), chữ viết tắt kiểu teen */
 const TEEN = { ko:'khong', k:'khong', hok:'khong', hk:'khong', kh:'khong', khg:'khong', kg:'khong', j:'gi', dc:'duoc', ny:'nguoi yeu', iu:'yeu', mk:'minh', mik:'minh', bik:'biet', z:'vay', ck:'chong', vk:'vo', ng:'nguoi', nta:'nguoi ta', ntn:'nhu the nao', bt:'binh thuong', lk:'lien khuc', tp:'thanh pho', ctrai:'co chang trai', cgai:'co gai', vs:'voi', ms:'moi', r:'roi', nhiu:'nhieu', bh:'bao gio', bjo:'bao gio', mn:'moi nguoi', ae:'anh em', ah:'anh', e:'em', a:'anh' };
 const TEEN_WEAK = new Set(['e', 'a', 'k', 'r', 'z', 'j', 'ng', 'ah']);       // chữ 1–2 ký tự cũng có thể là chữ thật trong tên bài ("E là không thể") → thử cả hai cách
