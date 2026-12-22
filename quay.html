@@ -4567,7 +4567,7 @@ function drawFeed(){
       + '<li><b>Không gọi món</b>, không nhắc giờ hát.</li>'
       + '<li>Khách cũ về: bấm <b>🔄 Lượt khách mới</b> ở phòng đó (hoặc menu app trên TV). Phòng im lâu hoặc TV tắt lâu thì tự sang lượt mới.</li>'
       + '<li>TV kích hoạt bằng <b>mã 8 số</b> của phòng (file Excel).</li></ul>'
-      + (S.vaiTro === 'admin' ? '<button class="btn btn-y btn-sm" data-act="tolite">Mở thẻ 🛟 BMBPlayer Lite (mã, TV, cài đặt)</button>' : '')
+      + (S.chuHT ? '<button class="btn btn-y btn-sm" data-act="tolite">Mở thẻ 🛟 BMBPlayer Lite (mã, TV, cài đặt)</button>' : '')
       + '</div>';
     box.scrollTop = top; return;
   }
