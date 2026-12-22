@@ -970,6 +970,11 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
     <!-- ===== Nhóm 5: Phát hành app (admin cao nhất) ===== -->
     <div class="cdg" id="cdg-apk">
       <div id="apkSec" style="display:none">
+        <div class="scard" id="nhomTinCard">
+          <div class="schd"><b>🔔 Mở cho admin BMB</b><span class="tagx">chủ hệ thống</span></div>
+          <div class="hint">Mặc định chỉ tài khoản hệ thống nhận tin và xem tab Kết nối. Khi BMB đã có người xử lý, bật để admin BMB nhận tin <b>rớt phòng</b> và xem phần theo dõi tivi (không có IP, nhà mạng, kho, thư viện, Nghe nhạc).</div>
+          <label class="chk"><input type="checkbox" id="nhomRotPhong"> Cho admin BMB nhận tin rớt phòng và xem Kết nối cơ bản</label>
+        </div>
         <div class="scard">
           <div class="schd"><b>📦 Phát hành APK BMBPlayer / BMBPlayer Lite</b><span class="scope all">🌐 Toàn chuỗi</span><span class="tagx">admin cao nhất</span></div>
           <div class="hint" id="apkInfo">Đang tải…</div>
@@ -1167,7 +1172,7 @@ var CFG = {
 };
 
 var $ = function(id){ return document.getElementById(id); };
-var S = { tok:'', user:'', hoTen:'', branch:'', bname:'', vaiTro:'', quanLy:false, suaMenu:false, sieuAdmin:false, branches:[],
+var S = { tok:'', user:'', hoTen:'', branch:'', bname:'', vaiTro:'', quanLy:false, suaMenu:false, sieuAdmin:false, chuHT:false, nhomMo:{}, branches:[],
           rooms:[], orders:[], fed:false, sel:'', fl:'all', qr:[], ips:[], accounts:[], lastCount:0, audio:null, tm:null, chanOrdId:null, mkUser:'' };
 var VT_TEN = {admin:'Admin', manager:'Quản lý', quay:'Quầy'};
 
@@ -1646,7 +1651,7 @@ function showLoginMsg(txt, kind){
 }
 function luuPhien(){
   sessionStorage.setItem('bmb_q', JSON.stringify({tok:S.tok, user:S.user, hoTen:S.hoTen, b:S.branch, n:S.bname,
-    vt:S.vaiTro, ql:S.quanLy, sm:S.suaMenu, sa:S.sieuAdmin, bs:S.branches}));
+    vt:S.vaiTro, ql:S.quanLy, sm:S.suaMenu, sa:S.sieuAdmin, ht:S.chuHT, nm:S.nhomMo, bs:S.branches}));
 }
 function login(){
   var u = $('lgU').value.trim().toLowerCase(), p = $('lgP').value;
@@ -1657,7 +1662,7 @@ function login(){
     $('lgBtn').disabled = false;
     if(!r || !r.ok){ showLoginMsg((r && r.msg) || 'Sai tài khoản hoặc mật khẩu.'); return; }
     S.tok = r.session; S.user = r.username; S.hoTen = r.hoTen || '';
-    S.vaiTro = r.vaiTro; S.quanLy = !!r.quanLy; S.suaMenu = !!r.suaMenu; S.sieuAdmin = !!r.sieuAdmin; S.branches = r.branches || [];
+    S.vaiTro = r.vaiTro; S.quanLy = !!r.quanLy; S.suaMenu = !!r.suaMenu; S.sieuAdmin = !!r.sieuAdmin; S.chuHT = !!r.chuHT; S.nhomMo = r.nhomMo || {}; S.branches = r.branches || [];
     S.branch = r.branchId || ''; S.bname = r.branchName || '';
     if(S.vaiTro === 'admin'){
       var cu = localStorage.getItem('bmb_q_cn');
@@ -1683,9 +1688,9 @@ function hienTheoQuyen(){
   $('tabCaiDatApp').style.display = S.quanLy ? '' : 'none';   /* Cài đặt: quản lý + admin (vân tay); mục Phát hành APK chỉ admin cao nhất */
   $('apkSec').style.display = S.sieuAdmin ? '' : 'none';
   $('seekSec').style.display = S.vaiTro === 'admin' ? '' : 'none';
-  $('ngheSec').style.display = S.vaiTro === 'admin' ? '' : 'none';
+  $('ngheSec').style.display = S.chuHT ? '' : 'none';
   $('decoSec').style.display = S.vaiTro === 'admin' ? '' : 'none';
-  $('libSec').style.display = S.vaiTro === 'admin' ? '' : 'none';
+  $('libSec').style.display = S.chuHT ? '' : 'none';
   $('phongAdmin').style.display  = S.vaiTro==='admin' ? '' : 'none';   /* phòng cố định — chỉ admin thêm/xoá */
   $('btnThuHoiMtb').style.display = S.quanLy ? '' : 'none';
   $('btnNhatKy').style.display = S.quanLy ? '' : 'none';
@@ -1693,7 +1698,7 @@ function hienTheoQuyen(){
   $('kpSec').style.display = S.quanLy ? '' : 'none';
   $('btnToCdCn').parentNode.style.display = S.quanLy ? '' : 'none';   /* nhân viên quầy không vào được Cài đặt */
   $('selCN').style.display       = S.vaiTro==='admin' ? '' : 'none';
-  $('tabKetNoi').style.display   = S.vaiTro==='admin' ? '' : 'none';   /* 🔌 Kết nối: chỉ admin */
+  $('tabKetNoi').style.display   = (S.chuHT || (S.vaiTro==='admin' && S.nhomMo.rotphong)) ? '' : 'none';   /* 🔌 Kết nối: chỉ admin */
 }
 function veChonChiNhanh(){
   if(S.vaiTro !== 'admin') return;
@@ -3003,6 +3008,11 @@ async function apkDoc(file){
   return info;
 }
 function apkVe(){
+  api('admin.nhomTinGet', {}).then(function(r){
+    var c = $('nhomRotPhong'); if(!c || !r || !r.ok) return;
+    c.checked = !!(r.cfg && r.cfg.rotphong);
+    c.onchange = function(){ api('admin.nhomTinSet', {rotphong: c.checked ? 1 : 0}).then(function(x){ if(!x || !x.ok){ c.checked = !c.checked; alert((x && x.msg) || 'Không lưu được.'); } }); };
+  }).catch(function(){});
   api0('GET').then(function(r){
     if(!r || !r.ok){ $('apkInfo').textContent = (r && r.msg) || 'Không hỏi được bản đang phát hành.'; return; }
     var dong = function(ten, v){ return v && v.vc ? 'Đang phát hành: <b>' + ten + ' ' + esc(v.vn) + '</b> (versionCode ' + v.vc + ', ' + Math.round(v.kb/1024) + ' KB' + (v.luc ? ', ' + new Date(v.luc).toLocaleString('vi-VN') : '') + ')' : ten + ': chưa phát hành bản nào.'; };
@@ -3278,7 +3288,7 @@ function bdau(t){ return String(t || '').toLowerCase().normalize('NFD').replace(
 function cdChip(id, on, tOn, tOff){ var c = $(id); if(!c) return; c.textContent = on ? tOn : tOff; c.className = 'schip' + (on ? ' on' : ''); }
 function cdChipSel(id, sel, on){ var o = sel.options[sel.selectedIndex]; if(!o) return; cdChip(id, on === undefined ? true : on, o.text.split(' (')[0].trim(), o.text.split(' (')[0].trim()); }
 function cdNhom(){
-  var ad = S.vaiTro === 'admin', ok = { me: true, cn: !!S.quanLy, tv: ad, lib: ad, apk: !!S.sieuAdmin }, first = '', n = 0;
+  var ad = S.vaiTro === 'admin', ok = { me: true, cn: !!S.quanLy, tv: ad, lib: ad && S.chuHT, apk: !!S.sieuAdmin }, first = '', n = 0;
   Array.prototype.forEach.call($('cdNav').children, function(b){
     var g = b.getAttribute('data-g'); b.style.display = ok[g] ? '' : 'none';
     if(ok[g]){ n++; if(!first) first = g; }
@@ -3328,7 +3338,7 @@ $('kpXoa').addEventListener('click', function(){
   if(!confirm('Về mã mặc định 2024? Mã riêng của chi nhánh sẽ không còn dùng nữa.')) return;
   api('quay.kpin', {xoa:1}).then(function(r){ if(!r || !r.ok) return alert((r&&r.msg)||'Chưa bỏ được.'); toast('Đã về mã mặc định 2024.'); kpVe(); });
 });
-function cdMo(){ cdNhom(); hgSwDraw(); hgDsVe(); vtVe(); kpVe(); if(S.vaiTro === 'admin'){ seekVe(); ngheVe(); decoVe(); scoreVe(); libVe(); } if(S.sieuAdmin) apkVe();
+function cdMo(){ cdNhom(); hgSwDraw(); hgDsVe(); vtVe(); kpVe(); if(S.vaiTro === 'admin'){ seekVe(); decoVe(); scoreVe(); if(S.chuHT){ ngheVe(); libVe(); } } if(S.sieuAdmin) apkVe();
   var tg = tgDuocNhan(); $('tgSecCd').style.display = tg ? '' : 'none'; if(tg) tgTai($('tgHostCd')); else clearInterval(TG.timer); }
 $('lgVt').addEventListener('click', vtDangNhap);
 $('vtBat').addEventListener('click', vtBat);
@@ -4656,7 +4666,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.tab[data-p]'), function
     var o = JSON.parse(s);
     if(!o.user){ sessionStorage.removeItem('bmb_q'); return; }   /* phiên của bản cũ (trước hợp nhất) — bắt đăng nhập lại */
     S.tok=o.tok; S.user=o.user; S.hoTen=o.hoTen||''; S.branch=o.b||''; S.bname=o.n||'';
-    S.vaiTro=o.vt; S.quanLy=!!o.ql; S.suaMenu=!!o.sm; S.sieuAdmin=!!o.sa; S.branches=o.bs||[];
+    S.vaiTro=o.vt; S.quanLy=!!o.ql; S.suaMenu=!!o.sm; S.sieuAdmin=!!o.sa; S.chuHT=(o.ht===undefined ? o.vt==='admin' : !!o.ht); S.nhomMo=o.nm||{}; S.branches=o.bs||[];
     start();
   }catch(e){ sessionStorage.removeItem('bmb_q'); }
 })();

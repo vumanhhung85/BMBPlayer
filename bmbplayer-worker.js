@@ -267,7 +267,7 @@ async function getSession(env, body) {
   const p = await verifyToken(env, body.session);
   if (!p) return null;
   const tk = await env.DB.prepare(
-    'SELECT username, vai_tro, chi_nhanh_id, hoat_dong, mat_khau_hash, order_sua_menu FROM tai_khoan WHERE username = ?'
+    'SELECT username, vai_tro, chi_nhanh_id, hoat_dong, mat_khau_hash, order_sua_menu, sieu_admin FROM tai_khoan WHERE username = ?'
   ).bind(p.u).first();
   if (!tk || !tk.hoat_dong || !VAI_TRO_ORDER.includes(tk.vai_tro)) return null;
   if (!timingSafeEqual(await vanTay(env, tk.mat_khau_hash), p.vt)) return null;
@@ -279,7 +279,59 @@ async function getSession(env, body) {
     if (b && !(await env.DB.prepare('SELECT 1 FROM chi_nhanh WHERE id = ?').bind(b).first())) b = '';
   }
   const quanLy = tk.vai_tro === 'admin' || tk.vai_tro === 'manager';
-  return { u: tk.username, r: tk.vai_tro, b, quanLy, suaMenu: quanLy || tk.order_sua_menu === 1, vt: p.vt };
+  return { u: tk.username, r: tk.vai_tro, b, quanLy, suaMenu: quanLy || tk.order_sua_menu === 1, vt: p.vt, cap: tk.vai_tro === 'admin' ? (Number(tk.sieu_admin) || 0) : 0 };
+}
+
+/* ---------- Chủ hệ thống (sieu_admin = 2, 21/12/2026) ----------
+   Tài khoản do người làm kỹ thuật giữ, chỉ đặt bằng D1, ẩn khỏi admin của BMB. Phần hệ thống (Kết nối, kho, Nghe nhạc, thư viện/NAS, phát hành APK)
+   và tin Telegram hệ thống chỉ dành cho cấp này. NGỦ cho tới khi D1 có ít nhất 1 tài khoản admin hoạt động có sieu_admin = 2:
+   chưa có thì mọi thứ chạy như cũ (admin thấy hết, tin gửi mọi admin, APK = sieu_admin 1). */
+let chtCo = { v: false, at: 0 };
+async function coChuHT(env) {
+  if (Date.now() - chtCo.at < 60000) return chtCo.v;
+  const r = await env.DB.prepare(`SELECT 1 FROM tai_khoan WHERE vai_tro = 'admin' AND hoat_dong = 1 AND sieu_admin >= 2 LIMIT 1`).first().catch(() => null);
+  chtCo = { v: !!r, at: Date.now() };
+  return chtCo.v;
+}
+const laChuHTCap = async (env, cap) => (await coChuHT(env)) ? cap >= 2 : cap >= 1;
+// Nhóm tin/chức năng admin BMB có thể được MỞ sau này (chỉ chủ hệ thống bật). Mặc định tắt. Lưu kn_cfg khoá 'admin_bmb'.
+const NHOM_ADMIN_BMB = ['rotphong'];
+async function adminBmbCfg(env) {
+  const r = await env.DB.prepare(`SELECT gia_tri FROM kn_cfg WHERE khoa = 'admin_bmb'`).first().catch(() => null);
+  let j = {}; try { j = JSON.parse((r && r.gia_tri) || '{}'); } catch (e) {}
+  const o = {}; for (const k of NHOM_ADMIN_BMB) o[k] = j[k] === 1 || j[k] === true ? 1 : 0;
+  return o;
+}
+// action → nhóm. 'he' = chỉ chủ hệ thống; nhóm khác = chủ hệ thống, hoặc admin BMB khi chủ hệ thống đã bật nhóm đó.
+const ACTION_HE_THONG = {
+  'admin.knTongQuan': 'rotphong', 'admin.knNhatKy': 'rotphong', 'admin.knChanDoan': 'rotphong', 'admin.knMay': 'rotphong', 'admin.knXuHuong': 'rotphong',
+  'admin.knIp': 'he', 'admin.knIpLs': 'he', 'admin.knCl': 'he', 'admin.knNguon': 'he', 'admin.knCanhBao': 'he', 'admin.knCanhBaoLuu': 'he', 'admin.knCanhBaoThu': 'he',
+  'admin.knLoiXem': 'he', 'admin.knTgMa': 'he', 'admin.baoCaoThu': 'he', 'admin.baiChon': 'he', 'admin.timHut': 'he',
+  'admin.ngheGet': 'he', 'admin.ngheSet': 'he', 'admin.libGet': 'he', 'admin.libSet': 'he', 'admin.nasTt': 'he',
+  'admin.nhomTinGet': 'he', 'admin.nhomTinSet': 'he'
+};
+/** null = cho qua; ngược lại là Response lỗi. Chỉ chặn khi phiên là admin (quyền admin vẫn do từng hàm kiểm). */
+async function chanHeThong(env, body, nhom) {
+  const ss = await getSession(env, body).catch(() => null);
+  if (!ss || ss.r !== 'admin') return null;
+  if (!(await coChuHT(env)) || ss.cap >= 2) return null;
+  if (nhom !== 'he' && (await adminBmbCfg(env))[nhom]) return null;
+  return fail('forbidden', 403, 'Mục này chỉ dành cho tài khoản hệ thống.');
+}
+async function nhomTinGet(env, body) {
+  const ss = await getSession(env, body);
+  if (!ss) return failSession();
+  return ok({ cfg: await adminBmbCfg(env), cap: ss.cap });
+}
+async function nhomTinSet(env, body) {
+  const ss = await getSession(env, body);
+  if (!ss) return failSession();
+  if (ss.cap < 2) return fail('forbidden', 403, 'Chỉ tài khoản hệ thống.');
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS kn_cfg (khoa TEXT PRIMARY KEY, gia_tri TEXT NOT NULL DEFAULT '')`).run();
+  const cu = await adminBmbCfg(env), moi = {};
+  for (const k of NHOM_ADMIN_BMB) moi[k] = body[k] === undefined ? cu[k] : (body[k] ? 1 : 0);
+  await env.DB.prepare(`INSERT INTO kn_cfg (khoa, gia_tri) VALUES ('admin_bmb', ?) ON CONFLICT(khoa) DO UPDATE SET gia_tri = excluded.gia_tri`).bind(JSON.stringify(moi)).run();
+  return ok({ cfg: moi });
 }
 /** Gói chung: kiểm phiên + chi nhánh + quyền. Trả [phiên, null] hoặc [null, Response lỗi]. */
 async function canPhien(env, body, yeuCau = '') {
@@ -384,7 +436,9 @@ async function handleApi(request, env, ctx) {
     const action = typeof body.action === 'string' ? body.action.slice(0, 40) : '';
     let res;
     try {
-      switch (action) {
+      const nhomHT = ACTION_HE_THONG[action];
+      const chanHT = nhomHT ? await chanHeThong(env, body, nhomHT) : null;
+      if (chanHT) res = chanHT; else switch (action) {
         case 'menu.get':                 res = await menuGet(env, body); break;
         case 'don.tao':                  res = await donTao(env, body, ctx); break;   // khách / máy tính bảng: mã kênh phòng (body.r, body.role)
         case 'don.trangThai':            res = await donTrangThai(env, body); break;
@@ -451,6 +505,8 @@ async function handleApi(request, env, ctx) {
         case 'admin.ngheGet':            res = await adminNgheGet(env, body); break;
         case 'admin.ngheSet':            res = await adminNgheSet(env, body); break;
         case 'admin.libGet':             res = await adminLibGet(env, body); break;
+        case 'admin.nhomTinGet':         res = await nhomTinGet(env, body); break;
+        case 'admin.nhomTinSet':         res = await nhomTinSet(env, body); break;
         case 'admin.libSet':             res = await adminLibSet(env, body); break;
         case 'admin.nasTt':              res = await adminNasTt(env, body); break;
         case 'admin.phongThem':          res = await adminPhongThem(env, body); break;
@@ -690,7 +746,9 @@ async function authDangNhap(env, body, ip) {
     session: token, tok: token,
     username, hoTen: tk.ho_ten || '', vaiTro: tk.vai_tro,
     quanLy, suaMenu: quanLy || tk.order_sua_menu === 1,
-    sieuAdmin: tk.vai_tro === 'admin' && Number(tk.sieu_admin) === 1,   // chỉ admin cao nhất mới thấy mục Phát hành APK
+    sieuAdmin: tk.vai_tro === 'admin' && await laChuHTCap(env, Number(tk.sieu_admin) || 0),   // chỉ chủ hệ thống mới thấy mục Phát hành APK và phần hệ thống
+    chuHT: tk.vai_tro === 'admin' && (!(await coChuHT(env)) || Number(tk.sieu_admin) >= 2),   // thấy phần hệ thống (Kết nối, Nghe nhạc, thư viện/NAS)
+    nhomMo: tk.vai_tro === 'admin' ? await adminBmbCfg(env) : {},
     branchId: tk.chi_nhanh_id || '', branchName: tk.ten_cn || '',
     branches, expiresAt: exp * 1000
   });
@@ -2864,9 +2922,18 @@ async function knCbDoc(env, ep = false) {
   knCbCacheLuc = Date.now();
   return knCbCache;
 }
-async function knCbNguoiNhan(env) {
+async function knCbChatChuHT(env) {
+  const { results } = await env.DB.prepare(`SELECT tg_chat_id FROM tai_khoan WHERE vai_tro = 'admin' AND hoat_dong = 1 AND sieu_admin >= 2 AND tg_chat_id <> ''`).all();
+  return new Set((results || []).map(r => String(r.tg_chat_id).trim()).filter(Boolean));
+}
+async function knCbNguoiNhan(env, nhom = 'he') {
+  // Chủ hệ thống (sieu_admin >= 2) nhận mọi tin hệ thống. Admin BMB chỉ nhận khi chủ hệ thống đã bật nhóm đó (mặc định tắt).
+  // Chưa có chủ hệ thống trong D1 → như cũ (mọi admin).
+  const co = await coChuHT(env);
+  const mo = co && nhom !== 'he' && (await adminBmbCfg(env))[nhom];
+  const loc = !co || mo ? '' : ' AND sieu_admin >= 2';
   const { results } = await env.DB.prepare(
-    `SELECT DISTINCT tg_chat_id FROM tai_khoan WHERE vai_tro = 'admin' AND hoat_dong = 1 AND tg_chat_id <> '' AND tg_tam_dung = 0`).all();
+    `SELECT DISTINCT tg_chat_id FROM tai_khoan WHERE vai_tro = 'admin' AND hoat_dong = 1 AND tg_chat_id <> '' AND tg_tam_dung = 0` + loc).all();
   return [...new Set((results || []).map(r => String(r.tg_chat_id).trim()).filter(Boolean))];
 }
 async function knCanhBao(env, cn, t) {
@@ -2880,16 +2947,19 @@ async function knCanhBao(env, cn, t) {
   const cl = await env.DB.prepare(`INSERT INTO kn_canhbao (cn, luc, so) VALUES (?,?,?) ON CONFLICT(cn) DO UPDATE SET luc = excluded.luc, so = excluded.so WHERE luc < ?`)
     .bind(cn, now, m.n, now - cfg.imLang * 60000).run();
   if (!cl.meta || !cl.meta.changes) return;                 // vừa cảnh báo chi nhánh này rồi → im lặng
-  const [token, chats, tenCn] = await Promise.all([tgToken(env), knCbNguoiNhan(env), knTenCn(env)]);
+  const [token, chats, tenCn, chatsHT] = await Promise.all([tgToken(env), knCbNguoiNhan(env, 'rotphong'), knTenCn(env), knCbChatChuHT(env)]);
   if (!token || !chats.length) return;
   const ips = String(m.ip || '').split(',').filter(Boolean), isps = String(m.isp || '').split(',').filter(Boolean);
   const gio = new Date(now + VN_MS).toISOString().slice(11, 16);
   const text = ['🚨 <b>Rớt đồng loạt — ' + escHtml(tenCn[cn] || cn) + '</b>',
     '<b>' + m.n + ' TV</b> mất kết nối trong ' + cfg.cuaSo + ' giây: ' + escHtml(String(m.ph || '').split(',').sort((a, b) => SAP_PHONG.compare(a, b)).join(', ')),
-    (ips.length ? 'IP: ' + escHtml(ips.slice(0, 3).join(', ')) + (isps.length ? ' · ' + escHtml(isps.slice(0, 2).join(', ')) : '') : ''),
+    '{IP}',
     '→ Nhiều phòng cùng lúc thường là <b>router / đường mạng của chi nhánh</b>, không phải từng TV.',
     '🕐 ' + gio + ' · xem chi tiết: Quầy → 🔌 Kết nối → Rớt đồng loạt'].filter(Boolean).join('\n');
-  await Promise.all(chats.map(c => tgGoi(token, 'sendMessage', { chat_id: c, text, parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => {})));
+  // Chi tiết kỹ thuật (IP, nhà mạng) chỉ gửi chủ hệ thống; admin BMB (khi được mở nhóm này) nhận bản không có dòng đó
+  const dongIp = ips.length ? 'IP: ' + escHtml(ips.slice(0, 3).join(', ')) + (isps.length ? ' · ' + escHtml(isps.slice(0, 2).join(', ')) : '') : '';
+  const textDay = text.replace('{IP}\n', dongIp ? dongIp + '\n' : ''), textGon = text.replace('{IP}\n', '');
+  await Promise.all(chats.map(c => tgGoi(token, 'sendMessage', { chat_id: c, text: chatsHT.has(c) || !chatsHT.size ? textDay : textGon, parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => {})));
 }
 async function adminKnCanhBao(env, body) {
   const [q, loi] = await knPhien(env, body);
@@ -5118,8 +5188,8 @@ async function apkPhatHanh(req, env, u, ch) {
   const ss = await getSession(env, { session: req.headers.get('x-session') || '' }).catch(() => null);
   if (!ss) return jres({ ok: false, error: 'unauthorized', msg: 'Phiên đã hết, đăng nhập lại.' }, 401, ch);
   const tk = await env.DB.prepare('SELECT sieu_admin FROM tai_khoan WHERE username = ?').bind(ss.u).first();
-  if (ss.r !== 'admin' || !tk || Number(tk.sieu_admin) !== 1)
-    return jres({ ok: false, error: 'forbidden', msg: 'Chỉ admin cao nhất mới phát hành được APK.' }, 403, ch);
+  if (ss.r !== 'admin' || !tk || !(await laChuHTCap(env, Number(tk.sieu_admin) || 0)))
+    return jres({ ok: false, error: 'forbidden', msg: 'Chỉ tài khoản hệ thống mới phát hành được APK.' }, 403, ch);
   if (!env.FILES) return jres({ ok: false, error: 'no_r2', msg: 'Worker chưa gắn R2 (binding FILES). Xem wrangler.toml.' }, 501, ch);
   const vc = Math.floor(Number(u.searchParams.get('vc')));
   const vn = s(u.searchParams.get('vn') || '', 20), pk = s(u.searchParams.get('pk') || '', 80);
