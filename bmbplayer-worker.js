@@ -295,7 +295,7 @@ async function coChuHT(env) {
 }
 const laChuHTCap = async (env, cap) => (await coChuHT(env)) ? cap >= 2 : cap >= 1;
 // Nhóm tin/chức năng admin BMB có thể được MỞ sau này (chỉ chủ hệ thống bật). Mặc định tắt. Lưu kn_cfg khoá 'admin_bmb'.
-const NHOM_ADMIN_BMB = ['rotphong'];
+const NHOM_ADMIN_BMB = ['rotphong', 'lite', 'baihat'];   // 22/12/2026: thêm công tắc mở thẻ BMBPlayer Lite và Bài hát / Tìm hụt cho admin BMB (mặc định tắt)
 async function adminBmbCfg(env) {
   const r = await env.DB.prepare(`SELECT gia_tri FROM kn_cfg WHERE khoa = 'admin_bmb'`).first().catch(() => null);
   let j = {}; try { j = JSON.parse((r && r.gia_tri) || '{}'); } catch (e) {}
@@ -306,7 +306,9 @@ async function adminBmbCfg(env) {
 const ACTION_HE_THONG = {
   'admin.knTongQuan': 'rotphong', 'admin.knNhatKy': 'rotphong', 'admin.knChanDoan': 'rotphong', 'admin.knMay': 'rotphong', 'admin.knXuHuong': 'rotphong',
   'admin.knIp': 'he', 'admin.knIpLs': 'he', 'admin.knCl': 'he', 'admin.knNguon': 'he', 'admin.knCanhBao': 'he', 'admin.knCanhBaoLuu': 'he', 'admin.knCanhBaoThu': 'he',
-  'admin.knLoiXem': 'he', 'admin.knTgMa': 'he', 'admin.baoCaoThu': 'he', 'admin.baiChon': 'he', 'admin.timHut': 'he',
+  'admin.knLoiXem': 'he', 'admin.knTgMa': 'he', 'admin.baoCaoThu': 'he', 'admin.baiChon': 'baihat', 'admin.timHut': 'baihat',
+  // BMBPlayer Lite: admin BMB (khi bật công tắc) xem phòng/mã, tạo mã cho phòng mới, lượt mới, gỡ TV; đổi chế độ chi nhánh, ngưỡng lượt khách, đổi mã = chỉ chủ hệ thống
+  'admin.lite': 'lite', 'admin.liteCn': 'lite', 'admin.liteMa': 'lite', 'admin.liteLuot': 'lite', 'admin.liteGoTv': 'lite', 'admin.liteCheDo': 'he', 'admin.liteCfg': 'he',
   'admin.ngheGet': 'he', 'admin.ngheSet': 'he', 'admin.libGet': 'he', 'admin.libSet': 'he', 'admin.nasTt': 'he',
   'admin.nhomTinGet': 'he', 'admin.nhomTinSet': 'he'
 };
@@ -436,7 +438,7 @@ async function handleApi(request, env, ctx) {
     const action = typeof body.action === 'string' ? body.action.slice(0, 40) : '';
     let res;
     try {
-      const nhomHT = ACTION_HE_THONG[action];
+      const nhomHT = action === 'admin.liteMa' && body.doi ? 'he' : ACTION_HE_THONG[action];   // đổi mã 1 phòng: chỉ chủ hệ thống; tạo mã cho phòng chưa có: theo công tắc Lite
       const chanHT = nhomHT ? await chanHeThong(env, body, nhomHT) : null;
       if (chanHT) res = chanHT; else switch (action) {
         case 'menu.get':                 res = await menuGet(env, body); break;
