@@ -303,6 +303,12 @@
   #pair .pScan.show{display:inline-block}
   #pair .pBack{border:1px solid var(--line); border-radius:14px; padding:12px 20px; font:inherit; font-weight:700; font-size:15px; color:var(--ink); background:#20202e; display:none}
   #pair .pBack.show{display:inline-block}
+  #pair .pLite{display:none; flex-direction:column}
+  #pair.lite .pLite{display:flex}
+  #pair.lite .pBox:not(.pLite){display:none}
+  #pair .pLite input{width:100%; box-sizing:border-box; font:inherit; font-size:40px; font-weight:900; letter-spacing:6px; text-align:center; color:#FFD21A; background:#0d0b16; border:2px solid #3b2f63; border-radius:14px; padding:8px 10px; margin:6px 0 10px; font-variant-numeric:tabular-nums}
+  #pair .pLite .pGo{width:100%; border:none; border-radius:14px; padding:14px; font:inherit; font-weight:800; font-size:18px; color:#fff; background:linear-gradient(135deg,#16a34a,#22c55e); margin-bottom:10px}
+  #pair .pLite .pGo:disabled{opacity:.55}
   #pair .pNote{color:var(--quiet); font-size:12.5px; max-width:560px; line-height:1.5}
   #uiBtn{background:none; border:1px solid var(--line); color:var(--ink); border-radius:10px; padding:3px 9px; font-size:13px; font-weight:800}
   body.wide #uiBtn{order:4}
@@ -641,6 +647,19 @@
       <div class="pErr" id="pairErr"></div>
     </div>
   </div>
+  <div class="pBox pLite" id="pairLite">
+    <div class="pInfo">
+      <div class="pL">MÃ KÍCH HOẠT CỦA PHÒNG (8 SỐ)</div>
+      <input id="pairMa" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="•••• ••••">
+      <button class="pGo" id="pairGo">Kích hoạt</button>
+      <ol>
+        <li>Nhập mã 8 số của phòng đặt máy này (dòng của phòng trong file Excel chi nhánh, giống mã của TV).</li>
+        <li>TV của phòng vẫn chạy bình thường, không phải kích hoạt lại.</li>
+        <li>Đổi phòng về sau: bấm ô <b>PHÒNG</b> phía trên rồi quét QR trên TV phòng mới.</li>
+      </ol>
+      <div class="pErr" id="pairLiteErr"></div>
+    </div>
+  </div>
   <button class="pScan" id="pairScan">📷 Quét QR trên TV để vào phòng</button>
   <button class="pBack" id="pairBack">← Quay lại phòng đang dùng</button>
   <div class="pNote" id="pairNote"></div>
@@ -785,6 +804,7 @@ let guestTok = '', noTicket = false;                                   // vé kh
 const $ = id => document.getElementById(id);
 /* Máy tính bảng của quán: app BMBPlayer chế độ máy tính bảng, hoặc trình duyệt từng được gán / mở với ?tb=1 */
 const IS_TB_DEV = /BMBPlayerApp\/\S+ \(tablet\)/.test(navigator.userAgent) || params.get('tb') === '1' || (() => { try{ return localStorage.getItem('bmb_tablet') === '1'; }catch(e){ return false; } })();
+const LITE_APP = /BMBPlayerLite\//.test(navigator.userAgent);   // 22/12/2026: máy tính bảng cài BMBPlayer Lite (chi nhánh dự phòng): gán bằng mã 8 số của phòng, không cần quầy
 /* Giao diện MÁY CHỌN BÀI MÀN LỚN (~22", ngang, cảm ứng) — mở bằng remote2.html (nhớ trên máy) hoặc ?lon=1, tắt bằng ?lon=0.
    Toàn bộ giao diện riêng nằm ở lon.css + lon.js; chỉ nạp khi bật nên điện thoại / máy tính bảng không bị ảnh hưởng.
    Tự bật (12/2026): app BMBPlayer chế độ "Máy chọn bài màn lớn" (UA "(tablet) lon"), hoặc máy tính bảng của quán có màn ngang ≥1600×850 điểm
@@ -2814,7 +2834,7 @@ function saveTablet(d){
 function assignTablet(){
   openQrScanner({
     title: bc.tablet ? 'Đổi phòng cho máy tính bảng' : 'Vào phòng',
-    hint: 'Mở phòng trước, rồi quét mã QR đang hiện ở góc trái màn hình TV của phòng đặt máy này.',
+    hint: LITE_APP ? 'Quét mã QR đang hiện ở góc trái màn hình TV của phòng mới (TV phải đang mở BMBPlayer Lite).' : 'Mở phòng trước, rồi quét mã QR đang hiện ở góc trái màn hình TV của phòng đặt máy này.',
     manualPlaceholder: 'hoặc dán liên kết QR của phòng',
     onResult: async raw => {
       const r = tokFromQr(raw);
@@ -2825,7 +2845,7 @@ function assignTablet(){
       if(!res.ok || !d.tok){
         if(d.need === 'pair'){                         // máy chuyển sang chi nhánh khác / bị thu hồi: hiện mã 6 số để quầy chi nhánh này gán
           try{ localStorage.removeItem(DV_KEY); }catch(e){}
-          setTimeout(() => showPair('Máy chưa được phép vào phòng này (máy của chi nhánh khác, hoặc đã bị thu hồi). Nhờ nhân viên quầy chi nhánh này quét mã bên trên để gán.'), 0);
+          setTimeout(() => showPair(LITE_APP ? 'Máy chưa được phép vào phòng này (máy của chi nhánh khác, hoặc đã bị thu hồi). Nhập mã 8 số của phòng để kích hoạt lại.' : 'Máy chưa được phép vào phòng này (máy của chi nhánh khác, hoặc đã bị thu hồi). Nhờ nhân viên quầy chi nhánh này quét mã bên trên để gán.'), 0);
           return true;
         }
         return d.error || ('Lỗi ' + res.status);
@@ -2845,6 +2865,7 @@ function showPair(why){
   $('pairScan').classList.toggle('show', hasDv);
   $('pairBack').classList.toggle('show', !!(bc.tablet && bc.status !== 'rotated' && lsGet(TB_KEY)));   // vẫn còn phòng cũ: cho quay lại
   $('pairH').textContent = hasDv ? 'Máy tính bảng chưa vào phòng' : 'Máy tính bảng chưa gán phòng';
+  if(LITE_APP){ $('pair').classList.add('lite'); if(!hasDv) $('pairH').textContent = 'Kích hoạt máy chọn bài BMBPlayer Lite'; setTimeout(() => { try{ $('pairMa').focus(); }catch(e){} }, 300); return; }   // Lite: không xin mã 6 số cho quầy
   if(pairing) return; pairing = true;
   const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
   let code = '', key = '', exp = 0, t = null, shown = 0;
@@ -2884,10 +2905,29 @@ function showPair(why){
   }
   fresh();
 }
+async function liteTbKh(){
+  const ma = String($('pairMa').value || '').replace(/\D/g, ''), err = x => { $('pairLiteErr').textContent = x || ''; };
+  if(ma.length !== 8){ err('Mã kích hoạt gồm 8 chữ số.'); return; }
+  $('pairGo').disabled = true; err('Đang kích hoạt…');
+  let dev = '', may = '';
+  try{ if(window.BMBNative && typeof BMBNative.devInfo === 'function'){ const d = JSON.parse(BMBNative.devInfo() || '{}') || {};
+    dev = d.aid || ''; may = [d.mf, d.md, d.an ? 'Android ' + d.an : '', d.av ? 'app ' + d.av : ''].filter(Boolean).join(' '); } }catch(e){}
+  try{
+    const r = await fetch(phongApi() + '/api/lite/kh', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify({ ma, dev, may, loai:'tb' }) });
+    let d = {}; try{ d = await r.json(); }catch(e){}
+    if(!r.ok || !d.tok){ err(d.error || ('Lỗi ' + r.status)); $('pairGo').disabled = false; return; }
+    const bad = saveTablet(d); if(bad){ err(bad); $('pairGo').disabled = false; return; }
+    err('✓ Đã kích hoạt: ' + (d.bname ? d.bname + ' · ' : '') + (d.name || '') + ' — đang vào phòng…');
+    setTimeout(() => location.replace(location.pathname), 800);
+  }catch(e){ err('Chưa nối được máy chủ (mất mạng?). Thử lại.'); $('pairGo').disabled = false; }
+}
+$('pairGo').onclick = liteTbKh;
+$('pairMa').addEventListener('keydown', e => { if(e.key === 'Enter') liteTbKh(); });
 $('pairScan').onclick = assignTablet;
 $('pairBack').onclick = () => $('pair').classList.remove('show');
 $('roomTag').onclick = () => {
   if(GUEST && !bc.tablet){ snack('Bạn đang ở phòng ' + (roomName || '') + '. Đổi phòng: quét mã QR ở góc trái TV của phòng đó.', true); return; }
+  if(bc.tablet && LITE_APP){ assignTablet(); return; }   // Lite: bấm ô PHÒNG là quét QR đổi phòng luôn, không hỏi
   if(bc.tablet){ if(confirm('Đổi phòng cho máy tính bảng này?\n\nOK: quét QR trên TV (cùng chi nhánh). Máy chuyển sang chi nhánh khác: cứ quét, máy sẽ hiện mã để quầy chi nhánh mới gán.')) assignTablet(); return; }
   if(IS_TB_DEV || confirm('Gán máy này làm máy tính bảng chọn bài của một phòng? Cần nhân viên quầy quét mã để cho phép.')){ try{ localStorage.setItem('bmb_tablet', '1'); }catch(e){} showPair(); }
 };

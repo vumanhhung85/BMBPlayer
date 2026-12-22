@@ -3452,8 +3452,17 @@ async function liteKichHoat(env, ip, body, cach){
     if(g.length !== 6) return [400, { error: 'Nhập mã 6 số đang hiện trên TV.' }];
     const pk = await callR(regStub(env), '/tvpair/peek', { code: g, ip });
     if(pk.status !== 200) return [pk.status, { error: pk.data.error || 'Mã trên TV không đúng.' }];
-    if(pk.data.kind === 'tb') return [400, { error: 'Mã này của máy tính bảng. BMBPlayer Lite: máy tính bảng chỉ cần quét QR khách trên TV.' }];
+    if(pk.data.kind === 'tb') return [400, { error: 'Mã này của máy tính bảng. Máy tính bảng: cài BMBPlayer Lite rồi nhập mã 8 số của phòng ngay trên máy.' }];
     tvIp = pk.data.ip || '';
+  }
+  /* 22/12/2026 Lite 1.2: máy tính bảng cài Lite nhập CÙNG mã 8 số của phòng → chỉ gán máy tính bảng (TV của phòng không bị đẩy ra), kèm quyền thiết bị
+     của chi nhánh để về sau bấm ô PHÒNG → quét QR trên TV phòng khác là đổi phòng (/api/tablet/claim), không phải nhập mã lại. Mỗi phòng 1 máy tính bảng. */
+  if(cach === 'tv' && body.loai === 'tb'){
+    const { gen: gb } = await call(roomStub(env, row.phong_id), '/rotate', { id: row.phong_id, kind: 'tb' });
+    const tokB = await mkToken(env, row.phong_id, 'tb', gb), dv = await mkDev(env, row.cn);
+    if(ip) await mangHoc(env, row.cn, ip);
+    await env.DB.prepare('INSERT INTO nhat_ky (luc, loai, noi_dung) VALUES (?,?,?)').bind(Date.now(), 'LITE_KH', 'máy tính bảng @' + row.cn + ': ' + row.ten_phong).run().catch(() => {});
+    return [200, { ok: true, id: row.phong_id, name: row.ten_phong, bname: row.ten_cn, tok: tokB, dv }];
   }
   const { gen } = await call(roomStub(env, row.phong_id), '/rotate', { id: row.phong_id, kind: 'tv' });   // TV cũ đang giữ phòng (nếu có) ra màn kích hoạt
   const tok = await mkToken(env, row.phong_id, 'tv', gen);
