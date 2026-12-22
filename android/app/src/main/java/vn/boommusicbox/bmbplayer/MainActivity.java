@@ -284,6 +284,8 @@ public class MainActivity extends Activity {
         lastPong = now;
         ui.removeCallbacks(watchdog);
         ui.postDelayed(watchdog, WD_PING_MS);
+        // Lite 1.2: mở lại Lite sau karaBox (app còn chạy nền, trang không nạp lại) mà karaBox để tiếng 0 → kéo về mức trang đặt gần nhất
+        if (LITE && lastSetVol > 0) { liteVolFix(); ui.removeCallbacks(liteVolRun); ui.postDelayed(liteVolRun, 1500); }
         // Vừa bật "cho phép cài ứng dụng" trong cài đặt rồi quay lại: tải bản mới luôn
         if (updWaitVc > 0 && canInstall()) { int vc = updWaitVc; updWaitVc = 0; downloadAndInstall(vc); }
         if (LITE) {
@@ -1997,6 +1999,17 @@ public class MainActivity extends Activity {
                     : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
             startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (Exception e) { openSettings(Settings.ACTION_SETTINGS); }
+    }
+
+    private final Runnable liteVolRun = this::liteVolFix;
+    /** Lite 1.2: chỉ khi tiếng đang 0 (bị app khác kéo tắt); khách tự vặn nhỏ mà chưa về 0 thì giữ nguyên */
+    private void liteVolFix() {
+        if (!inFront) return;
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (am == null) return;
+        // karaBox có thể bật "tắt tiếng" (mute) thay vì kéo về 0: gỡ mute trước
+        try { if (Build.VERSION.SDK_INT >= 23 && am.isStreamMute(AudioManager.STREAM_MUSIC)) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignored) {}
+        try { if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) restoreVol(this); } catch (Exception ignored) {}
     }
 
     private final Runnable volPush = () -> {
