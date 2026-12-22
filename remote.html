@@ -1270,7 +1270,7 @@ function showGate(raw, n){
   gateFor = raw;
   const box = $('results'); box.replaceChildren();
   const act = el('div', 'secAct');       // luôn hiện (kể cả khi hết lượt API: còn lối thoát đọc trang YouTube)
-  act.append(btn('🔎 Chưa thấy bài cần tìm? Bấm để tìm thêm', 'gateBtn', () => search(true)));
+  act.append(ngGoBtn('Chưa thấy bài cần tìm? Bấm vào đây để tìm thêm', () => search(true)));     // cùng kiểu nút tìm nhạc nghe (anh Hưng 23/12/2026)
   box.append(act);
   $('khoSec').scrollIntoView({ behavior:'smooth', block:'start' });
 }
