@@ -1256,7 +1256,7 @@ function render(){
   queue.forEach((it,i)=>{
     const c = document.createElement('div'); c.className = 'qchip' + (i===cur ? ' cur' : '');
     const n = document.createElement('span'); n.className='n'; n.textContent = i+1;
-    const t = document.createElement('span'); t.className='t'; t.textContent = (it.mix ? '🎧 ' : '') + it.title;
+    const t = document.createElement('span'); t.className='t'; t.textContent = (it.mix || it.ng ? '🎧 ' : '') + it.title;
     c.append(n,t); strip.append(c);
   });
 }
@@ -1320,6 +1320,7 @@ function guard(id, stage){
 function addSong(it, prio){
   if(!/^[\w-]{11}$/.test(it.id || '')) return;
   const item = { id:it.id, title:String(it.title||'Bài không tên').slice(0,200) };
+  if(it.ng){ item.ng = 1; if(+it.dur > 0) item.dur = Math.round(+it.dur); }      // 22/12/2026: bài nghe nhạc trong hàng chờ chung: không chấm điểm, cho tua
   if(cur < 0){ queue.push(item); cur = queue.length - 1; load(); return; }    // không đang hát → phát ngay, không cần bấm gì
   /* Ưu tiên: ngay sau bài đang phát. Bài thường: ngay sau bài karaoke chờ cuối cùng (giữ thứ tự chọn); chưa có bài karaoke nào chờ
      thì đứng TRƯỚC các mix đang chờ (mix dài 1–4 giờ không chặn bài khách vừa chọn). Mix chọn sau đó vẫn là bài ưu tiên (mixCmd). */
@@ -1468,7 +1469,7 @@ function curT(){ try{ return ready && (cur >= 0 || listen) ? Math.max(0, +P().ge
 function curDur(){ try{ return ready && (cur >= 0 || listen) ? Math.max(0, +P().getDuration() || 0) : 0; }catch(e){ return 0; } }
 function fmtT(s){ s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
 function seekCmd(c){
-  if(scoring || (!seekOn && !listen) || !ready || (!listen && (cur < 0 || !queue[cur]))) return;   // Nghe nhạc luôn cho tua (mix dài); karaoke tua khi admin bật
+  if(scoring || !canSeek() || !ready || (!listen && (cur < 0 || !queue[cur]))) return;   // Nghe nhạc luôn cho tua (mix dài); karaoke tua khi admin bật
   const d = curDur();
   let t = typeof c.t === 'number' && isFinite(c.t) ? c.t : curT() + (+c.by || 0);
   t = Math.max(0, d > 1 ? Math.min(t, d - 1) : t);
@@ -1479,7 +1480,7 @@ function seekCmd(c){
   setTimeout(pushPos, 250);
 }
 function pushPos(){
-  if((!seekOn && !listen) || !nPeers || !ready || (cur < 0 && !listen)) return;
+  if(!canSeek() || !nPeers || !ready || (cur < 0 && !listen)) return;
   let playing = false; try{ playing = P().getPlayerState() === 1; }catch(e){}
   if(!playing) return;                     // dừng/đổi bài đã có tin 'state' kèm giây; remote tự chạy đồng hồ giữa hai lần báo
   bc.postMessage({ type:'pos', payload:{ cur, t: curT(), dur: curDur(), playing } });
@@ -1493,8 +1494,10 @@ setInterval(pushPos, 10000);              // 10 giây chỉ để chỉnh lệch
 const scoreMode = () => { const q = params.get('score'); return (q === 'on' || q === 'mute' || q === 'off') ? q : (window.__scoreMode || 'off'); };
 const SC_MS = 8200, SC_COUNT = 2400, SC_WEAK = (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory || 4) <= 1;
 let scoreCtx = null, scoreMaster = null, scoreParts = [], scoreRaf = 0, scoreTimers = [];
+const ngNow = () => cur >= 0 && !!queue[cur] && !!queue[cur].ng;          // bài đang phát là bài nghe nhạc (không phải karaoke)
+const canSeek = () => seekOn || listen || ngNow();                         // thanh tua: admin bật, hoặc đang nghe mix / bài nghe nhạc (bài dài)
 function scoreEligible(){
-  if(scoring || scoreMode() === 'off' || !roomOpen || cur < 0 || !queue[cur]) return false;
+  if(scoring || scoreMode() === 'off' || !roomOpen || cur < 0 || !queue[cur] || queue[cur].ng) return false;
   const d = curDur(); return d >= 60 && playedMs >= d * 600;
 }
 function scoreMsg(sc){
@@ -1730,10 +1733,10 @@ function push(){
     playing: ready && P().getPlayerState()===1,
     muted: userMuted, scoring, src: (src === 'r2' || src === 'nas') ? src : 'yt',
     volume: vol,
-    seek: seekOn || listen, t: curT(), dur: curDur(),
+    seek: canSeek(), t: curT(), dur: curDur(),
     listen: listen && mix ? { mid: mix.mid, title: mix.title, kind: mix.kind, nx: mix.nx, more: mixQ.length } : null,
     nowTitle: cur>=0 ? (queue[cur].mix ? '🎧 ' : '') + queue[cur].title : null,
-    cur, queue: queue.map(q=>({ id:q.id, title:q.title, mix: q.mix ? 1 : 0, mid: q.mix ? q.mix.mid : 0 }))
+    cur, queue: queue.map(q=>({ id:q.id, title:q.title, mix: q.mix ? 1 : 0, mid: q.mix ? q.mix.mid : 0, ng: q.ng ? 1 : 0 }))
   }});
 }
 /* 11/2026: lệnh Qua bài / Hát lại tới trễ (mạng chậm, máy chủ giữ lệnh chờ TV) mà TV đã sang bài khác → bỏ, không qua nhầm bài khách đang hát */

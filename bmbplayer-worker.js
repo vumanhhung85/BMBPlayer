@@ -1223,6 +1223,15 @@ async function adminScoreSet(env, body) {
    Dùng ngheBat(cfg, cn) ở mọi chỗ cần biết một phòng/chi nhánh có Nghe nhạc không; ngheCoBat(cfg) = có ít nhất một nơi bật (báo cáo sáng).
    'nghe_groups' (thứ tự nhóm) và 'nghe_sync' (lần đồng bộ cuối) do ngheDongBo ghi. Bảng nghe_chon: lượt chọn theo ngày/chi nhánh/mix (xếp "chọn nhiều lên đầu"). */
 const NGHE_NEXT_OK = ['mix', 'karaoke'], NGHE_NHOM_MAC_DINH = ['Nonstop', 'Remix TikTok', 'Chill'];
+/* 22/12/2026 — Nghe nhạc GỘP vào ô tìm bài karaoke (anh Hưng chốt): remote đoán khách muốn nghe theo từ khoá, tìm YouTube qua lối thoát kho (?nghe=1, không gắn "karaoke"),
+   bài nghe là bài THƯỜNG trong hàng chờ (cờ ng, giữ đúng thứ tự khách chọn, TV không chấm điểm, cho tua); mix Kho nghe khớp từ khoá ghép cuối kết quả (chọn nhiều lên trên).
+   Cài đặt (quầy → Cài đặt → Nghe nhạc, chỉ admin), order_meta: 'nghe_tu' (từ chắc chắn là nghe), 'nghe_mo' (từ hai nghĩa: hiện karaoke trước + nút nghe),
+   'nghe_kara' (có từ này thì luôn là karaoke), 'nghe_cam' (từ cấm: bài nghe có tên chứa từ này bị ẩn), 'nghe_du' (Kho nghe khớp từ N mix trở lên thì khỏi ra lối thoát; 0 = luôn ra),
+   'nghe_tab' ('1' = vẫn hiện tab 🎧 Nghe nhạc riêng; mặc định '0' = ẩn). Danh sách lưu dạng chữ, cách nhau bằng dấu phẩy hoặc xuống dòng. */
+const NGHE_TU_MAC_DINH = 'nonstop, tiktok, chill, lofi, vinahouse, edm, mashup, nhạc không lời, playlist', NGHE_MO_MAC_DINH = 'remix',
+  NGHE_KARA_MAC_DINH = 'karaoke, beat, tone, song ca, nhạc sống', NGHE_CAM_MAC_DINH = '18+, sex, nhạc ke';
+const ngheDs = (t, max) => String(t || '').split(/[,\n;]+/).map(x => x.replace(/\s+/g, ' ').trim().slice(0, 40)).filter(Boolean).slice(0, max || 100);
+const ngheDsTxt = v => ngheDs(v, 100).join(', ');
 const NGHE_SYNC_MS = 60000;
 let ngheSan = false, ngheCfgC = { v: null, at: 0 }, ngheListC = { v: null, at: 0 };
 const ngheSync = { at: 0, ver: '', err: '', okAt: 0, n: 0, busy: null, wroteAt: 0 };
@@ -1242,11 +1251,15 @@ async function ngheBang(env) {
 /** Cài đặt Nghe nhạc (đệm 20 giây mỗi isolate; chưa có bảng = mặc định BẬT, tự phát mix kế, R2 TẮT) */
 async function ngheCfg(env) {
   if (ngheCfgC.v && Date.now() - ngheCfgC.at < 20000) return ngheCfgC.v;
-  const v = { on: true, next: 'mix', groups: NGHE_NHOM_MAC_DINH.slice(), r2: false, cn: {} };
+  const v = { on: true, next: 'mix', groups: NGHE_NHOM_MAC_DINH.slice(), r2: false, cn: {},
+    tu: NGHE_TU_MAC_DINH, mo: NGHE_MO_MAC_DINH, kara: NGHE_KARA_MAC_DINH, cam: NGHE_CAM_MAC_DINH, du: 0, tab: false };
   try {
-    const { results } = await env.DB.prepare(`SELECT k, v FROM order_meta WHERE k IN ('nghe_on', 'nghe_next', 'nghe_groups', 'nghe_r2', 'nghe_cn')`).all();
+    const { results } = await env.DB.prepare(`SELECT k, v FROM order_meta WHERE k IN ('nghe_on', 'nghe_next', 'nghe_groups', 'nghe_r2', 'nghe_cn', 'nghe_tu', 'nghe_mo', 'nghe_kara', 'nghe_cam', 'nghe_du', 'nghe_tab')`).all();
     for (const r of results || []) {
       if (r.k === 'nghe_on') v.on = r.v !== '0';
+      else if (r.k === 'nghe_tu' || r.k === 'nghe_mo' || r.k === 'nghe_kara' || r.k === 'nghe_cam') v[r.k.slice(5)] = String(r.v || '');
+      else if (r.k === 'nghe_du') v.du = Math.max(0, Math.min(50, +r.v | 0));
+      else if (r.k === 'nghe_tab') v.tab = r.v === '1';
       else if (r.k === 'nghe_cn') { try { const o = JSON.parse(r.v); if (o && typeof o === 'object' && !Array.isArray(o)) for (const k of Object.keys(o)) v.cn[k] = !!+o[k]; } catch (e) { /* hỏng → theo mặc định */ } }
       else if (r.k === 'nghe_r2') v.r2 = r.v === '1';
       else if (r.k === 'nghe_next' && NGHE_NEXT_OK.includes(r.v)) v.next = r.v;
@@ -1359,10 +1372,12 @@ async function ngheKhachList(env, body) {
   const [kk, loi] = await kenhKhach(env, body);
   if (loi) return loi;
   const cfg0 = await ngheCfg(env);
-  if (!ngheBat(cfg0, kk.branch)) return ok({ on: false, next: cfg0.next, groups: [], items: [] });
+  if (!ngheBat(cfg0, kk.branch)) return ok({ on: false, tim: false, next: cfg0.next, groups: [], items: [] });
   const items = (await ngheTatCa(env)).filter(ngheHienDuoc), cfg = await ngheCfg(env);
   const co = new Set(items.map(m => m.grp));
-  return ok({ on: items.length > 0, next: cfg.next, groups: ngheNhom(cfg, items).filter(g => co.has(g)),
+  /* tim = có tìm nhạc nghe trong ô tìm bài (bật Nghe nhạc ở chi nhánh là có, kể cả Kho nghe chưa có mix); on = có tab 🎧 riêng (admin bật 'nghe_tab' và có mix) */
+  return ok({ on: items.length > 0 && cfg.tab, tim: true, tu: ngheDs(cfg.tu), mo: ngheDs(cfg.mo), kara: ngheDs(cfg.kara), cam: ngheDs(cfg.cam), du: cfg.du,
+    next: cfg.next, groups: ngheNhom(cfg, items).filter(g => co.has(g)),
     items: items.map(m => ({ id: m.id, g: m.grp, k: m.kind, y: m.kind === 'video' ? m.yt : '', t: m.title, a: m.author, th: m.thumb, d: m.dur, n: m.n, p: m.pin })) });
 }
 /** Room gọi khi điện thoại gửi lệnh 'mix': kiểm tra bật/tắt + mix còn dùng được, ghi lượt chọn, dựng lệnh phát cho TV (kèm các mix kế tiếp cùng nhóm để TV tự nối) */
@@ -1379,6 +1394,14 @@ async function ngheLenh(env, mid, cn, ctx) {
   try { ctx.waitUntil(pr); } catch (e) { /* không có ctx */ }
   ngheBaoKho(env, '/api/nghe/pick', { kind: m.kind, yt: m.yt }, ctx);
   return { mid: m.id, kind: m.kind, yt: m.yt, title: m.title.slice(0, 120), dur: m.dur | 0, nx: cfg.next, r2: r2 && m.kind === 'video', list };
+}
+/** 22/12/2026: khách chọn mix Kho nghe (video) như bài thường trong ô tìm (lệnh 'add' kèm mid): ghi lượt chọn + báo Kho nghe. Mã video phải đúng mix đó. */
+async function ngheChonGhi(env, mid, yt, cn, ctx) {
+  const all = await ngheTatCa(env), m = all.find(x => x.id === mid);
+  if (!m || m.kind !== 'video' || m.yt !== yt || !ngheHienDuoc(m)) return;
+  await env.DB.prepare(`INSERT INTO nghe_chon (ngay, cn, mid, n) VALUES (?,?,?,1) ON CONFLICT(ngay, cn, mid) DO UPDATE SET n = n + 1`).bind(ngayKinhDoanh(), String(cn || '').slice(0, 40), mid).run();
+  ngheListC.at = 0;
+  ngheBaoKho(env, '/api/nghe/pick', { kind: m.kind, yt: m.yt }, ctx);
 }
 /** TV báo: mix phát lỗi (mã YouTube 100/101/150) hoặc độ dài thật của mix. Lỗi: ẩn ngay ở bản sao + báo Kho nghe (kho giữ cờ tới khi admin bấm ↺). */
 async function ngheTvBao(env, m, ctx) {
@@ -1425,6 +1448,7 @@ async function adminNgheGet(env, body) {
   }
   let sync = null; try { sync = JSON.parse(((await env.DB.prepare(`SELECT v FROM order_meta WHERE k = 'nghe_sync'`).first()) || {}).v || 'null'); } catch (e) { sync = null; }
   return ok({ on: cfg.on, cn: cfg.cn, next: cfg.next, r2: cfg.r2, lib: !!env.LIB, kho: Object.assign(tt, { last: sync }), groups: ngheNhom(cfg, mixes),
+    tu: cfg.tu, mo: cfg.mo, kara: cfg.kara, cam: cfg.cam, du: cfg.du, tab: cfg.tab,
     mixes: mixes.map(m => ({ id: m.id, grp: m.grp, kind: m.kind, yt: m.yt, title: m.title, author: m.author, thumb: m.thumb,
       dur: m.dur, bad: !!m.bad, why: m.bad_why, pin: !!m.pin, n: m.n, file: co ? (m.kind === 'video' && co.has(m.yt)) : null })) });
 }
@@ -1454,10 +1478,16 @@ async function adminNgheSet(env, body) {
     st.push(ngheMeta(env, 'nghe_next', body.next));
   }
   if (body.r2 !== undefined) st.push(ngheMeta(env, 'nghe_r2', body.r2 === true || body.r2 === 1 || body.r2 === '1' ? '1' : '0'));
+  for (const k of ['tu', 'mo', 'kara', 'cam']) if (body[k] !== undefined) {               // danh sách từ khoá: chữ, cách nhau dấu phẩy / xuống dòng
+    if (typeof body[k] !== 'string' || body[k].length > 4000) return fail('bad_' + k, 400, 'Danh sách quá dài.');
+    st.push(ngheMeta(env, 'nghe_' + k, ngheDsTxt(body[k])));
+  }
+  if (body.du !== undefined) st.push(ngheMeta(env, 'nghe_du', String(Math.max(0, Math.min(50, +body.du | 0)))));
+  if (body.tab !== undefined) st.push(ngheMeta(env, 'nghe_tab', bat(body.tab) ? '1' : '0'));
   if (st.length) await env.DB.batch(st);
   ngheXoaDem();
   const cfg = await ngheCfg(env);
-  return ok({ on: cfg.on, cn: cfg.cn, next: cfg.next, r2: cfg.r2 });
+  return ok({ on: cfg.on, cn: cfg.cn, next: cfg.next, r2: cfg.r2, tu: cfg.tu, mo: cfg.mo, kara: cfg.kara, cam: cfg.cam, du: cfg.du, tab: cfg.tab });
 }
 /* ---------- Nhắc giờ hát (từ 10/2026) ----------
    Khách dặn trước "hát 2 tiếng": quầy chọn số phút ngay lúc mở phòng (hoặc khách tự đặt ở remote.html). Phòng KHÔNG tự đóng — TV chỉ nhắc, khách hát tiếp thì đồng hồ đếm tăng "+n phút".
@@ -4378,7 +4408,12 @@ export class Room extends DurableObject {
         if(!/^[\w-]{11}$/.test(p.id || '')) return;
         out.id = p.id; out.title = String(p.title || 'Bài không tên').slice(0, 200);
         if(p.prio === true) out.prio = true;
-        if(p.pl !== true && this.env.DB){                              // pl:true = "Thêm tất cả" cả playlist: không phải khách chọn từng bài → không đếm
+        if(p.ng === true){                                              // 22/12/2026: bài NGHE NHẠC (không phải karaoke): TV không chấm điểm, cho tua; không đếm "Bài hay chọn"
+          out.ng = 1;
+          const d = Math.round(+p.dur || 0); if(d > 0 && d <= 86400) out.dur = d;
+          const mid = +p.mid | 0;
+          if(mid > 0 && this.env.DB){ const pr = ngheChonGhi(this.env, mid, out.id, c.branch || '', this.ctx).catch(err => console.error('ngheChonGhi', err)); try{ this.ctx.waitUntil(pr); }catch(e){} }
+        }else if(p.pl !== true && this.env.DB){                              // pl:true = "Thêm tất cả" cả playlist: không phải khách chọn từng bài → không đếm
           const pr = baiChonGhi(this.env, c.branch || '', out.id, out.title).catch(err => console.error('baiChonGhi', err));
           try{ this.ctx.waitUntil(pr); }catch(e){}
         }

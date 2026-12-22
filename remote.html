@@ -61,6 +61,8 @@
   .secAct .hotTabs button.on{background:var(--accent); color:#fff}
   .tag.en{background:#0b2a33; color:#a5f3fc}
   .tag.kp{background:#3b0a2e; color:#f9a8d4}
+  .tag.ng{background:#3b1d5c; color:#e9d5ff} .tag.ngd{background:#1e293b; color:#cbd5e1}
+  .ngGate{display:flex; flex-direction:column; gap:8px; margin:8px 0 4px} .ngGate .gateBtn{width:100%}
   .hint{color:var(--quiet); font-size:12px; padding:0 0 6px; line-height:1.5}
   .row{display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--line)}
   .row img{width:80px; height:45px; object-fit:cover; border-radius:7px; background:#20202e; flex:0 0 auto}
@@ -360,6 +362,7 @@
   .secAct .hotTabs button{ color:var(--quiet) }
   .secAct .hotTabs button.on{ background:var(--grape); color:#fff }
   .tag.en{ background:#E1F1FA; color:#0B5A7A } .tag.kp{ background:#FCE4F1; color:#A31A6A }
+  .tag.ng{ background:#F1E6FB; color:#6B21A8 } .tag.ngd{ background:#EEF0F4; color:#334155 }
   .row{ border-bottom:1px solid var(--line) }
   .row img{ background:#E9DDF5 }
   .row button{ background:var(--grape) }
@@ -999,7 +1002,7 @@ function rowEl(it, actions){
   const meta = el('div', 'meta'); meta.append(el('div', 'name', it.title), el('div', 'sub', it.channel || ''));
   row.__it = it; row.append(img, meta); actions.forEach(a => row.append(a)); return row;
 }
-function addToQueue(it, fresh, prio){ const cid = send('add', Object.assign({ id:it.id, title:it.title }, prio ? { prio:true } : {})); if(LISTEN) setTimeout(() => snack('🎤 Đã thêm vào hàng chờ (đang nghe mix). Muốn hát liền: bấm «Hát karaoke» ở thanh trên.'), 300); return cid; }
+function addToQueue(it, fresh, prio){ const cid = send('add', Object.assign({ id:it.id, title:it.title }, prio ? { prio:true } : {}, it.ng ? Object.assign({ ng:true }, it.dur > 0 ? { dur:it.dur } : {}, it.mid > 0 ? { mid:it.mid } : {}) : {})); if(LISTEN) setTimeout(() => snack('🎤 Đã thêm vào hàng chờ (đang nghe mix). Muốn hát liền: bấm «Hát karaoke» ở thanh trên.'), 300); return cid; }
 /* Báo nhận rõ ràng: nút đổi màu ngay, rồi chờ TV xác nhận (bài xuất hiện trong hàng chờ của TV) */
 let snackTimer = null;
 function snack(text, warn){
@@ -1056,7 +1059,7 @@ const lastAdd = {};                                                   // mã bà
 function pickWhere(prio){ return prio ? 'Hát ngay tiếp theo' : 'Xếp cuối hàng chờ'; }   // dòng giải thích dưới 2 nút (khách mới hay bấm ƯU TIÊN vì tưởng "xịn hơn")
 function addSong(it, row, prio){
   const now = Date.now(); if(now - (lastAdd[it.id] || 0) < 700) return; lastAdd[it.id] = now;
-  const cid = addToQueue(it, true, prio); reportPick(it.id); thPicked(); expectOnTv(it, cid);
+  const cid = addToQueue(it, true, prio); if(!it.ng) reportPick(it.id); thPicked(); expectOnTv(it, cid);      // bài nghe nhạc: không báo kho karaoke (không đưa vào kho)
   try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){}
   INQ.add(it.id); paintInQ();                                         // ĐÃ CHỌN hiện ngay; TV báo hàng chờ thì vẽ lại theo TV
   if(row){ row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 900); }
@@ -1150,6 +1153,7 @@ const cache = new Map();
 const kwTerm = raw => /karaoke|노래방|カラオケ/i.test(raw) ? raw : /[\uac00-\ud7af]/.test(raw) ? raw + ' 노래방' : /[\u3040-\u30ff]/.test(raw) ? raw + ' カラオケ' : 'karaoke ' + raw;   // luôn tìm karaoke (chữ Hàn → 노래방, chữ Nhật → カラオケ)
 async function search(force){
   const raw = $('q').value.trim(); if(!raw) return;
+  if(hasKho() && ngIntent(raw) === 'nghe') return searchNghe(raw, force);     // 22/12/2026: khách muốn nghe nhạc → tìm không gắn "karaoke"
   const term = kwTerm(raw);
   if(hasKho()) return searchViaKho(raw, term, force);
   if(!hasCfg()) return needConfig();
@@ -1394,7 +1398,8 @@ function tonesOf(v){
   return (v._t = r);
 }
 const fmtViews = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.', ',') + ' Tr' : n >= 1e3 ? Math.round(n / 1e3) + ' N' : String(n || 0);
-const kItem = v => ({ id:v.id, title:String(v.title || ''), channel:String(v.channel || ''), thumb:'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg' });
+const kItem = v => Object.assign({ id:v.id, title:String(v.title || ''), channel:String(v.channel || ''), thumb:'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg' },
+  v.ng ? { ng:1, dur:Math.max(0, Math.round(+v.duration || 0)), mid:+v.mid || 0 } : {});
 /* Bài đã bị gỡ khỏi YouTube: ảnh bìa trả về ảnh xám 120×90 (hoặc lỗi tải) → gom lại, nhờ kho kiểm (1 đơn vị/≤50 bài) và xoá ngay */
 const deadIds = new Set(), suspect = new Set();
 let checkTimer = null;
@@ -1514,6 +1519,13 @@ function khoRow(v, opts){
   img.onload = () => { if(img.naturalWidth === 120 && img.naturalHeight === 90) suspectDead(it.id); };   // mqdefault thật là 320×180
   img.onerror = () => suspectDead(it.id);
   const meta = el('div', 'meta'), sub = el('div', 'sub');
+  if(v.ng){                                                           // 22/12/2026: bài NGHE NHẠC trong cùng danh sách: nhãn 🎧 + thời lượng (chọn / ưu tiên y như bài karaoke)
+    sub.append(el('span', 'tag ng', '🎧 NGHE')); const d = ngDur(v.duration); if(d) sub.append(el('span', 'tag ngd', '⏱ ' + d));
+    if(v.n >= 3) sub.append(el('span', 'tag hot', '🔥 ' + v.n + ' lượt chọn'));
+    sub.append(document.createTextNode((v.views ? fmtViews(v.views) + ' lượt xem · ' : '') + it.channel));
+    meta.append(el('div', 'name', it.title), sub); row.append(img, meta);
+    const w0 = el('div', 'card'); w0.append(row); return w0;
+  }
   if(opts.rank) sub.append(el('span', 'tag hot', '🔥 ' + opts.rank));
   const sno = opts.key ? songNo(opts.key, en) : 0; if(sno) sub.append(el('span', 'tag no', '#' + sno));
   if(en){ const kp = KPOP_RE.test(asc(it.title)); sub.append(el('span', kp ? 'tag kp' : 'tag en', kp ? 'K-POP' : 'EN')); }
@@ -1714,6 +1726,8 @@ async function renderKho(){
   if(raw !== gateFor && gateFor){ gateFor = ''; if($('results').querySelector('.notice')) $('results').replaceChildren(); }
   if(raw){ feedReset(); modePlace(null); }
   if(p.vid || p.list){ box.replaceChildren(); lyrKick('', seq); return 0; }
+  const ni = raw.length >= 2 ? ngIntent(raw) : '';
+  if(ni === 'nghe'){ lyrKick('', seq); lastKho = { q:raw, n:0 }; return ngPreview(box, raw); }
   lyrKick(raw, seq);                                              // 12/2026: tìm thêm theo LỜI BÀI HÁT (mục riêng dưới kết quả theo tên)
   try{
     if(!raw){
@@ -1756,6 +1770,7 @@ async function renderKho(){
       if(seq !== khoSeq) return 0;
       lastKho = { q:raw, n:gl.length, vi:(hv || []).length, en:gl.filter(x => x.en).length, weak:weakMatch(gl, raw) };
       await showGroups(box, gl, seq, ' · trên máy');
+      if(ni === 'mo' && seq === khoSeq) ngMoBtn(box, raw);          // "remix": bản karaoke trước, nút nghe nhạc ở dưới
       return loc.length;
     }
     const q = '/api/kho/search?q=' + encodeURIComponent(raw) + '&limit=30';
@@ -1764,8 +1779,9 @@ async function renderKho(){
     const gv = d.groups || [], ge = (de.groups || []).map(x => Object.assign({}, x, { en:true, best:Object.assign({}, x.best, { en:true }) }));
     const g = (looksEnglish(raw) ? ge.concat(gv) : gv.concat(ge)).slice(0, 30);
     lastKho = { q:raw, n:g.length, vi:gv.length, en:ge.length, weak:weakMatch(g, raw) };
-    if(!g.length){ box.replaceChildren(khoHead('Kho karaoke (0 bài)'), el('div', 'msg', !staffView() ? 'Kho chưa có bài khớp. Bấm Tìm để xem thêm bài gần giống.' : 'Kho chưa có bài khớp. Bấm Tìm để xem thêm bài gần giống.')); return 0; }
+    if(!g.length){ box.replaceChildren(khoHead('Kho karaoke (0 bài)'), el('div', 'msg', !staffView() ? 'Kho chưa có bài khớp. Bấm Tìm để xem thêm bài gần giống.' : 'Kho chưa có bài khớp. Bấm Tìm để xem thêm bài gần giống.')); if(ni === 'mo') ngMoBtn(box, raw); return 0; }
     await showGroups(box, g, seq, '');
+    if(ni === 'mo' && seq === khoSeq) ngMoBtn(box, raw);
     return g.length;
   }catch(e){
     if(seq !== khoSeq) return 0;
@@ -1814,7 +1830,8 @@ function hotHead(en, n){
 /* ---------- 🎧 Nghe nhạc ----------
    Danh sách do admin duyệt (Worker: nghe.list), xếp ghim → được chọn nhiều → mới. Chạm một lần = TV phát cả mix, các mix kế cùng nhóm tự nối.
    Ô tìm ở chế độ này chỉ LỌC trong danh sách (không tìm YouTube). Trạng thái đang nghe lấy từ tin 'state' của TV (s.listen) nên mọi điện thoại/máy tính bảng thấy giống nhau. */
-const NG = { on:false, loaded:false, items:[], groups:[], grp:'', next:'mix', at:0, busy:null, want:null, wt:0 };
+const NG = { on:false, loaded:false, items:[], groups:[], grp:'', next:'mix', at:0, busy:null, want:null, wt:0,
+  tim:false, tu:[], mo:[], kara:[], cam:[], du:0 };            // 22/12/2026: tim = tìm nhạc nghe trong ô tìm bài; tu/mo/kara/cam/du = cài đặt ở quầy (Worker gửi kèm nghe.list)
 let LISTEN = null, lastState = null;
 const NG_COL = ['#ec4899', '#8b5cf6', '#06b6d4', '#f59e0b', '#10b981', '#ef4444', '#3b82f6', '#84cc16'];
 const NG_ICO = ['🔥', '🎶', '🌙', '💃', '🎻', '🎸', '⚡', '🌴'];
@@ -1830,7 +1847,10 @@ function ngLoad(force){
   if(!force && NG.loaded && Date.now() - NG.at < 60000) return Promise.resolve();
   NG.busy = odApi('nghe.list', odAuth()).then(r => {
     const was = NG.on;
-    if(r && r.ok){ NG.on = !!r.on; NG.items = r.items || []; NG.groups = r.groups || []; NG.next = r.next || 'mix'; NG.loaded = true; NG.at = Date.now(); }
+    if(r && r.ok){ NG.on = !!r.on; NG.items = r.items || []; NG.groups = r.groups || []; NG.next = r.next || 'mix'; NG.loaded = true; NG.at = Date.now();
+      NG.tim = !!r.tim && Array.isArray(r.tu);                     // Worker cũ chưa gửi tu → giữ cách cũ (chỉ karaoke)
+      const L = a => (Array.isArray(a) ? a : []).map(x => asc(String(x))).filter(Boolean);
+      NG.tu = L(r.tu); NG.mo = L(r.mo); NG.kara = L(r.kara); NG.cam = (Array.isArray(r.cam) ? r.cam : []).map(x => ngWd(String(x)).trim()).filter(Boolean); NG.du = Math.max(0, +r.du | 0); }
     else if(r && (r.error === 'het_luot' || r.error === 'phong_dong')) { /* phòng chưa mở: giữ nguyên */ }
     if(NG.grp && !NG.groups.includes(NG.grp)) NG.grp = '';
     if(!NG.on && hotLang === 'nghe'){ hotLang = lsGet('kho_hotlang') === 'en' && enOk ? 'en' : 'vi'; ngUi(); }
@@ -1894,6 +1914,95 @@ function ngPlay(x){
 const ngInQ = mid => ((lastState && lastState.queue) || []).some((q, i) => q.mix && q.mid === mid && i > (lastState.cur | 0));
 const ngSeen = mid => !!(LISTEN && LISTEN.mid === mid) || ((lastState && lastState.queue) || []).some(q => q.mix && q.mid === mid);
 const ngKaraWait = () => { const s = lastState || {}, q = s.queue || []; let n = 0; for(let i = (s.cur | 0) + 1; i < q.length; i++) if(!q[i].mix) n++; return n; };
+/* ---------- 🎧 Nghe nhạc GỘP vào ô tìm bài (22/12/2026, anh Hưng chốt) ----------
+   Khách gõ từ có trong danh sách "nghe" (nonstop, tiktok, chill…) → tìm YouTube qua lối thoát kho (?nghe=1, không gắn chữ "karaoke"),
+   kết quả hiện như bài karaoke (chạm → CHỌN / ƯU TIÊN, vào hàng chờ chung đúng thứ tự chọn), nhãn 🎧 + thời lượng.
+   Mix Kho nghe khớp từ khoá ghép CUỐI danh sách (chọn nhiều lên trên). Kho nghe khớp từ NG.du mix trở lên (quầy đặt, 0 = tắt) thì khỏi ra lối thoát,
+   khách bấm "Tìm thêm" mới ra. Từ hai nghĩa (remix): kết quả karaoke trước, nút nghe nhạc ở dưới. Có từ "karaoke/beat/tone…" thì luôn là karaoke. */
+const NG_STOP = new Set(['nhac', 'nghe', 'hot', 'moi', 'hay', 'nhat', 'bai', 'list', 'playlist', 'mix', 'tuyen', 'tap', 'cuc', 'la', 'tong', 'hop', 'top', 'video', 'nhung', 'cac', 'va', 'de']);
+function ngHas(h, list){ return list.some(w => w && h.includes(' ' + w + ' ')); }
+function ngIntent(raw){
+  if(!NG.tim || !raw || parseYT(raw).vid || parseYT(raw).list) return '';
+  const h = ' ' + asc(raw) + ' ';
+  if(ngHas(h, NG.kara)) return '';
+  if(ngHas(h, NG.tu)) return 'nghe';
+  if(ngHas(h, NG.mo)) return 'mo';
+  return '';
+}
+const ngWd = t => ' ' + nd(t).replace(/[^\p{L}\p{N}+]+/gu, ' ').trim() + ' ';            // tách từ, giữ dấu + (18+)
+const ngBan = t => { const h = ngWd(t); return NG.cam.some(w => h.includes(' ' + w + ' ')); };   // từ cấm (khớp nguyên từ, không dấu cũng khớp): tên bài hoặc kênh có từ này thì ẩn
+/* Mix Kho nghe khớp câu gõ: bỏ từ chung chung (nhạc, nghe, hot…), mọi từ còn lại phải có trong tên/kênh/nhóm; không khớp hết thì lấy mix khớp một phần */
+function ngMatch(raw){
+  const toks = asc(raw).split(' ').filter(w => w && !NG_STOP.has(w));
+  const ok = NG.items.filter(x => !ngBan(x.t + ' ' + (x.a || '')));
+  const hay = x => ' ' + asc(x.t + ' ' + (x.a || '') + ' ' + (x.g || '')) + ' ';
+  let l = toks.length ? ok.filter(x => { const h = hay(x); return toks.every(t => h.includes(t)); }) : ok.slice();
+  if(!l.length && toks.length > 1) l = ok.filter(x => { const h = hay(x); return toks.some(t => h.includes(t)); });
+  return l.sort((a, b) => (b.n | 0) - (a.n | 0) || (b.p | 0) - (a.p | 0)).slice(0, 12);     // chọn nhiều lên trên (anh chốt), rồi mix được ghim
+}
+const ngRowV = x => ({ id:x.y, title:x.t, channel:x.a || '', duration:x.d, ng:1, mid:x.id, n:x.n });
+function ngAppendKho(box, l, title){
+  if(!l.length) return 0;
+  box.append(el('div', 'secHead', title || '🎧 Quán gợi ý'));
+  l.forEach(x => box.append(x.k === 'video' && x.y ? khoRow(ngRowV(x), {}) : ngCard(x)));      // mix dạng playlist: thẻ cũ (TV phát cả playlist)
+  return l.length;
+}
+function ngKaraBtn(box, raw){
+  const a = el('div', 'secAct ngGate');
+  a.append(btn('🎤 Tìm bản karaoke «' + raw + '»', 'ghost', () => searchKara(raw)));
+  box.append(a);
+}
+async function searchKara(raw){                       // khách muốn hát karaoke dù câu gõ giống nghe nhạc: tìm như cũ (gắn "karaoke")
+  const term = kwTerm(raw);
+  if(hasKho()) return searchViaKho(raw, term, true);
+}
+/* Đang gõ (chưa bấm Tìm): mix Kho nghe khớp + nút tìm nhạc trên YouTube */
+function ngPreview(box, raw){
+  modePlace(null);
+  const l = ngMatch(raw), f = document.createDocumentFragment();
+  const head = el('div', 'secHead'); head.append(el('b', null, '🎧 Nghe nhạc «' + raw + '»')); f.append(head);
+  const a = el('div', 'secAct ngGate'); a.append(btn('🔎 Bấm Tìm để tìm nhạc «' + raw + '» trên YouTube', 'gateBtn', () => searchNghe(raw, true))); f.append(a);
+  box.replaceChildren(f);
+  ngAppendKho(box, l, l.length ? '🎧 Quán gợi ý (' + l.length + ')' : '');
+  ngKaraBtn(box, raw);
+  return l.length;
+}
+function ngMoBtn(box, raw){                           // từ hai nghĩa: dưới kết quả karaoke
+  if(!box || box.querySelector('.ngMo')) return;
+  const a = el('div', 'secAct ngGate ngMo'); a.append(btn('🎧 Muốn nghe nhạc «' + raw + '»? Bấm để tìm', 'gateBtn', () => searchNghe(raw, true)));
+  box.append(a);
+}
+const NG_MSG = {
+  pace:    '🎧 Phòng mình tìm nhạc nhiều quá trong giờ này. Bạn chọn trong gợi ý của quán, hoặc đợi ít phút rồi tìm lại nhé.',
+  limit:   '🎧 Hôm nay tìm nhạc trên YouTube đã hết lượt. Bạn chọn trong gợi ý của quán nhé.',
+  blocked: '🎧 Tạm thời chưa tìm được nhạc trên YouTube. Bạn chọn trong gợi ý của quán nhé.',
+  error:   '🎧 Tạm thời chưa tìm được nhạc trên YouTube. Bạn chọn trong gợi ý của quán nhé.',
+  none:    '🎧 Chưa tìm thấy bản nhạc phù hợp, bạn thử gõ khác đi một chút nhé.'
+};
+async function searchNghe(raw, force){
+  gateFor = '';
+  const box = $('results'), kho = ngMatch(raw), ck = 'ng|' + raw;           // không ghi "tìm hụt" của kho karaoke: câu nghe nhạc không phải bài kho thiếu
+  const draw = (items, why) => {
+    box.replaceChildren(resultsHead('🎧 Nghe nhạc: “' + raw + '”'));
+    const ok = (items || []).filter(v => v && /^[\w-]{11}$/.test(v.id || '') && !ngBan((v.title || '') + ' ' + (v.channel || '')));
+    ok.forEach(v => box.append(khoRow(Object.assign({}, v, { ng:1 }), {})));
+    if(!ok.length && why !== 'kho') box.append(el('div', 'hint', NG_MSG[why] || NG_MSG.none));
+    if(why === 'kho'){ const a = el('div', 'secAct ngGate'); a.append(btn('🔎 Chưa ưng? Tìm thêm nhạc trên YouTube', 'gateBtn', () => searchNghe(raw, true))); box.append(a); }
+    ngAppendKho(box, kho);
+    ngKaraBtn(box, raw);
+    $('khoSec').scrollIntoView({ behavior:'smooth', block:'start' });
+  };
+  if(cache.has(ck)) return draw(cache.get(ck), '');
+  if(!force && NG.du > 0 && kho.length >= NG.du) return draw([], 'kho');      // Kho nghe đã đủ mix khớp → khỏi ra lối thoát (anh làm giàu kho nghe dần)
+  msg('🎧 Đang tìm nhạc “' + raw + '”…');
+  let d;
+  try{ d = await kapi('/api/kho/ytweb?nghe=1&q=' + encodeURIComponent(raw)); }
+  catch(e){ return draw([], 'error'); }
+  if($('q').value.trim() !== raw) return;                                     // khách đã gõ câu khác
+  const items = (d && d.nghe && Array.isArray(d.items)) ? d.items : [];      // kho chưa có chế độ nghe (d.nghe trống) → không lấy bài karaoke lọc theo kiểu cũ
+  if(items.length) cache.set(ck, items);
+  draw(items, items.length ? '' : (d && d.reason) || 'none');
+}
 function ngPaint(){                 // gọi mỗi lần TV báo trạng thái: thanh «đang nghe» + đánh dấu thẻ đang phát + xác nhận TV đã nhận lệnh
   const st = $('ngStrip'), on = !!LISTEN;
   if((st.style.display === 'flex') !== on){ st.style.display = on ? 'flex' : 'none'; stickTop(); }
@@ -2718,7 +2827,7 @@ function queueRow(it, i, cur, n){
   const meta = el('div', 'meta'), sub = el('div', 'sub');
   if(isCur){ const eq = el('span', 'eq'); eq.innerHTML = '<i></i><i></i><i></i>'; sub.append(eq, 'ĐANG HÁT'); }
   else sub.textContent = played ? 'Đã hát' : n === 1 ? 'Hát kế tiếp' : 'Chờ';
-  meta.append(el('div', 'name', it.title), sub); row.append(meta);
+  meta.append(el('div', 'name', (it.ng ? '🎧 ' : '') + it.title), sub); row.append(meta);
   if(played) return row;
   row.onclick = () => queueAsk(it, i, cur);
   if(!isCur){
@@ -2810,7 +2919,7 @@ if(GUEST){
     window.__bmbOpen = !!m.open;   /* APK 2.4: chỉ hỏi cập nhật khi phòng đóng */
     if(typeof m.kp === 'string'){ try{ if(window.BMBNative && typeof BMBNative.setKioskPin === 'function') BMBNative.setKioskPin(m.kp); }catch(e){} }   /* APK 3.4: mã PIN menu nhân viên (đã băm) */
     hgRoom(m);
-    if(m.open){ if(m.nghe === false){ if(NG.on){ NG.on = false; if(hotLang === 'nghe'){ hotLang = lsGet('kho_hotlang') === 'en' && enOk ? 'en' : 'vi'; ngUi(); } renderKho(); } } else ngLoad(false); }
+    if(m.open){ if(m.nghe === false){ NG.tim = false; if(NG.on){ NG.on = false; if(hotLang === 'nghe'){ hotLang = lsGet('kho_hotlang') === 'en' && enOk ? 'en' : 'vi'; ngUi(); } renderKho(); } } else ngLoad(false); }
     /* 11/2026: chỉ xin TV gửi trạng thái (hello) khi máy này vừa vào phòng (m.you = trả lời 'sync' của chính máy) hoặc TV vừa từ vắng trở lại;
        không xin lại mỗi khi máy khác nối / rớt (tránh cả phòng gửi qua lại hàng chờ khi một điện thoại 4G chập chờn) */
     if(m.open){

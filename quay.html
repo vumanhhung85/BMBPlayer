@@ -626,6 +626,13 @@ svg.sic{width:1.1em;height:1.1em;stroke:currentColor;fill:none;stroke-width:2;st
 .nggc.ro{padding:3px 12px}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
 #ngheNext{background:#fff;border:1px solid #CDB8E3;border-radius:10px;padding:9px 12px;font:inherit;font-size:13.5px;color:var(--txt);max-width:100%;margin:2px 0 12px}
+.ngtim{border:1px solid #CDB8E3;border-radius:12px;padding:12px;margin:4px 0 14px;background:#FBF8FE}
+.ngtim h4{margin:0 0 6px;font-size:14.5px}
+.ngtim label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
+.ngtim label small{font-weight:400;color:var(--muted,#6b6480)}
+.ngtim textarea{width:100%;box-sizing:border-box;min-height:54px;border:1px solid #CDB8E3;border-radius:10px;padding:8px 10px;font:inherit;font-size:13.5px;resize:vertical;background:#fff;color:var(--txt)}
+.ngtim input[type=number]{width:90px;border:1px solid #CDB8E3;border-radius:10px;padding:7px 10px;font:inherit;font-size:13.5px;background:#fff;color:var(--txt)}
+.ngtim .actions{margin-top:12px}
 .nggrp{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
 .nggc{display:inline-flex;align-items:center;gap:2px;background:var(--tint);border:1px solid #CDB8E3;border-radius:999px;padding:3px 4px 3px 12px;font-size:13px;font-weight:700;color:var(--grape)}
 .nggc b{font-weight:800;margin-right:4px} .nggc small{color:var(--txt-dim);margin-right:4px}
@@ -940,6 +947,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
               <option value="karaoke">Quay lại hàng chờ karaoke</option>
             </select></div>
             <div class="ngopt"><button class="btn btn-ghost btn-sm" id="ngheR2Btn" disabled>…</button><small id="ngheR2Info"></small></div>
+          </div>
+
+          <div class="ngtim" id="ngheTim">
+            <h4>🔎 Tìm nhạc nghe ngay trong ô tìm bài</h4>
+            <div class="hint">Khách gõ từ trong danh sách "nghe nhạc" (ví dụ nonstop, chill) thì app tìm nhạc trên YouTube không gắn chữ karaoke. Bài nghe hiện như bài karaoke, khách chọn hoặc ưu tiên, vào hàng chờ đúng thứ tự chọn. Mix của 🎧 Kho nghe khớp từ khoá hiện cuối danh sách, mix chọn nhiều lên trên. Cách nhau bằng dấu phẩy. Dùng chung toàn chuỗi; chi nhánh tắt Nghe nhạc ở trên thì khách chỉ tìm karaoke.</div>
+            <label for="ngheTu">Từ chắc chắn là nghe nhạc</label><textarea id="ngheTu" disabled></textarea>
+            <label for="ngheMo">Từ hai nghĩa <small>(hiện bản karaoke trước, nút nghe nhạc ở dưới)</small></label><textarea id="ngheMo" disabled></textarea>
+            <label for="ngheKara">Có từ này thì luôn là karaoke</label><textarea id="ngheKara" disabled></textarea>
+            <label for="ngheCam">Từ cấm <small>(bài nghe có tên hoặc kênh chứa từ này bị ẩn, không dấu cũng khớp)</small></label><textarea id="ngheCam" disabled></textarea>
+            <label for="ngheDu">Kho nghe khớp từ bao nhiêu mix thì khỏi tìm YouTube <small>(0 = luôn tìm YouTube; khách vẫn bấm "Tìm thêm" được)</small></label><input type="number" id="ngheDu" min="0" max="50" step="1" disabled>
+            <div class="ngopt" style="margin-top:12px"><button class="btn btn-ghost btn-sm" id="ngheTabBtn" disabled>…</button><small>Tab 🎧 Nghe nhạc riêng ở trang khách (cách cũ). Mặc định ẩn: nghe nhạc đã gộp vào ô tìm bài.</small></div>
+            <div class="actions wrap"><button class="btn btn-y btn-sm" id="ngheTimLuu" disabled>Lưu cài đặt tìm nhạc</button><span class="hint" id="ngheTimMsg"></span></div>
           </div>
 
           <div class="ngkho" id="ngheKho">
@@ -3126,6 +3145,7 @@ function ngheVe2(){
   var r = NGHE; if(!r) return;
   r.cn = r.cn || {}; ngheCnVe();
   $('ngheNext').value = r.next; $('ngheNext').disabled = false;
+  ngheTimVe(r);
   var rb = $('ngheR2Btn'); rb.disabled = !r.lib; rb.dataset.on = r.r2 ? '1' : '0'; rb.textContent = 'Phát bản lưu R2: ' + (r.r2 ? 'BẬT' : 'TẮT');
   var nf = r.mixes.filter(function(m){ return m.file; }).length;
   $('ngheR2Info').innerHTML = !r.lib ? 'Worker chưa gắn thư viện R2 (binding LIB) nên chưa dùng được.'
@@ -3159,6 +3179,26 @@ function ngheVe2(){
   $('ngheList').innerHTML = h || '<div class="hint">Chưa có mix nào. Mở 🎧 Kho nghe để thêm nguồn và duyệt mix.</div>';
 }
 function ngheLoi(r){ alert((r && r.msg) || 'Không thực hiện được.'); ngheVe(); }
+/* 22/12/2026: tìm nhạc nghe trong ô tìm bài (từ khoá, từ cấm, ngưỡng Kho nghe, tab riêng) */
+function ngheTimVe(r){
+  if(r.tu === undefined){ $('ngheTim').style.display = 'none'; return; }       // Worker cũ chưa có phần này
+  $('ngheTim').style.display = '';
+  ['Tu', 'Mo', 'Kara', 'Cam'].forEach(function(k){ var t = $('nghe' + k); t.value = r[k.toLowerCase()] || ''; t.disabled = false; });
+  $('ngheDu').value = r.du | 0; $('ngheDu').disabled = false; $('ngheTimLuu').disabled = false;
+  var b = $('ngheTabBtn'); b.disabled = false; b.dataset.on = r.tab ? '1' : '0'; b.textContent = 'Tab riêng: ' + (r.tab ? 'ĐANG HIỆN' : 'ĐANG ẨN');
+}
+$('ngheTimLuu').onclick = function(){
+  var b = $('ngheTimLuu'); b.disabled = true; $('ngheTimMsg').textContent = '';
+  api('admin.ngheSet', { tu:$('ngheTu').value, mo:$('ngheMo').value, kara:$('ngheKara').value, cam:$('ngheCam').value, du:+$('ngheDu').value || 0 }).then(function(r){
+    b.disabled = false; if(!r || !r.ok) return ngheLoi(r);
+    NGHE.tu = r.tu; NGHE.mo = r.mo; NGHE.kara = r.kara; NGHE.cam = r.cam; NGHE.du = r.du; NGHE.tab = r.tab; ngheTimVe(NGHE);
+    $('ngheTimMsg').textContent = '✓ Đã lưu. Điện thoại khách nhận ở lần mở danh sách kế tiếp (khoảng 1 phút).';
+  }).catch(function(){ b.disabled = false; alert('Không kết nối được máy chủ.'); });
+};
+$('ngheTabBtn').onclick = function(){
+  var b = $('ngheTabBtn'), want = b.dataset.on !== '1'; b.disabled = true;
+  api('admin.ngheSet', { tab:want }).then(function(r){ b.disabled = false; if(!r || !r.ok) return ngheLoi(r); NGHE.tab = r.tab; ngheTimVe(NGHE); }).catch(function(){ b.disabled = false; alert('Không kết nối được máy chủ.'); });
+};
 /* bật/tắt theo chi nhánh: NGHE.cn = {<mã>: true|false}; chi nhánh không có dòng = theo NGHE.on (mặc định) */
 var NGF = { f:'', sel:{} };
 function ngheCnOn(id){ var r = NGHE; return Object.prototype.hasOwnProperty.call(r.cn || {}, id) ? !!r.cn[id] : !!r.on; }
