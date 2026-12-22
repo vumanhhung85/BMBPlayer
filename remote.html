@@ -63,6 +63,13 @@
   .tag.kp{background:#3b0a2e; color:#f9a8d4}
   .tag.ng{background:#3b1d5c; color:#e9d5ff} .tag.ngd{background:#1e293b; color:#cbd5e1}
   .ngGate{display:flex; flex-direction:column; gap:8px; margin:8px 0 4px} .ngGate .gateBtn{width:100%}
+  /* 22/12/2026 anh Hưng chọn kiểu 1: nút "Bấm vào đây để tìm nhạc…" viền sáng tím hồng vàng chạy vòng, kính lúp xoay (thấp gọn) */
+  .secAct button.ngGo{position:relative; overflow:hidden; isolation:isolate; flex:1; width:100%; padding:2.5px; border:0; border-radius:14px; background:transparent; box-shadow:0 4px 14px -6px rgba(107,33,168,.45)}
+  .secAct button.ngGo::before{content:""; position:absolute; inset:-150%; z-index:-1; background:conic-gradient(from 0deg,#6B21A8,#EC4899,#FFD21A,#6B21A8 40%,#E9D5FF 70%,#6B21A8); animation:ngQuay 2.6s linear infinite}
+  .ngGo .ngIn{display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:6px 12px; border-radius:11.5px; background:#fff; color:#4C1D95; font-weight:800; font-size:14.5px; line-height:1.3; text-align:left}
+  .ngGo .ngLup{display:inline-flex; flex:none; animation:ngQuay 2s linear infinite}
+  @keyframes ngQuay{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){ .secAct button.ngGo::before, .ngGo .ngLup{animation:none} }
   .hint{color:var(--quiet); font-size:12px; padding:0 0 6px; line-height:1.5}
   .row{display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--line)}
   .row img{width:80px; height:45px; object-fit:cover; border-radius:7px; background:#20202e; flex:0 0 auto}
@@ -1269,7 +1276,7 @@ function showGate(raw, n){
 }
 function resultsHead(title){
   const head = el('div', 'secHead'); head.append(el('b', null, title));
-  const act = el('span', 'secAct'); act.append(btn('Đóng', 'ghost', () => { $('results').replaceChildren(); gateFor = ''; })); head.append(act);
+  const act = el('span', 'secAct'); act.append(btn('Đóng', 'ghost', () => { $('results').replaceChildren(); gateFor = ''; if(!$('khoSec').firstChild) renderKho(); })); head.append(act);
   return head;
 }
 function renderYT(d, term, fromCache, en){
@@ -1940,6 +1947,14 @@ function ngMatch(raw){
   if(!l.length && toks.length > 1) l = ok.filter(x => { const h = hay(x); return toks.some(t => h.includes(t)); });
   return l.sort((a, b) => (b.n | 0) - (a.n | 0) || (b.p | 0) - (a.p | 0)).slice(0, 12);     // chọn nhiều lên trên (anh chốt), rồi mix được ghim
 }
+function ngGoBtn(label, fn){                          // nút kiểu 1 (anh chọn): viền sáng chạy vòng + kính lúp xoay
+  const b = el('button', 'ngGo'); b.type = 'button'; b.onclick = fn; b.setAttribute('aria-label', label);
+  const i = el('span', 'ngIn'), l = el('span', 'ngLup');
+  l.setAttribute('aria-hidden', 'true');
+  l.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6B21A8" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>';
+  i.append(l, el('span', null, label)); b.append(i);
+  return b;
+}
 const ngRowV = x => ({ id:x.y, title:x.t, channel:x.a || '', duration:x.d, ng:1, mid:x.id, n:x.n });
 function ngAppendKho(box, l, title){
   if(!l.length) return 0;
@@ -1961,7 +1976,7 @@ function ngPreview(box, raw){
   modePlace(null);
   const l = ngMatch(raw), f = document.createDocumentFragment();
   const head = el('div', 'secHead'); head.append(el('b', null, '🎧 Nghe nhạc «' + raw + '»')); f.append(head);
-  const a = el('div', 'secAct ngGate'); a.append(btn('🔎 Bấm Tìm để tìm nhạc «' + raw + '» trên YouTube', 'gateBtn', () => searchNghe(raw, true))); f.append(a);
+  const a = el('div', 'secAct ngGate'); a.append(ngGoBtn('Bấm vào đây để tìm nhạc «' + raw + '» trên YouTube', () => searchNghe(raw, true))); f.append(a);
   box.replaceChildren(f);
   ngAppendKho(box, l, l.length ? '🎧 Quán gợi ý (' + l.length + ')' : '');
   ngKaraBtn(box, raw);
@@ -1969,7 +1984,7 @@ function ngPreview(box, raw){
 }
 function ngMoBtn(box, raw){                           // từ hai nghĩa: dưới kết quả karaoke
   if(!box || box.querySelector('.ngMo')) return;
-  const a = el('div', 'secAct ngGate ngMo'); a.append(btn('🎧 Muốn nghe nhạc «' + raw + '»? Bấm để tìm', 'gateBtn', () => searchNghe(raw, true)));
+  const a = el('div', 'secAct ngGate ngMo'); a.append(ngGoBtn('Muốn nghe nhạc «' + raw + '»? Bấm vào đây để tìm', () => searchNghe(raw, true)));
   box.append(a);
 }
 const NG_MSG = {
@@ -1987,10 +2002,11 @@ async function searchNghe(raw, force){
     const ok = (items || []).filter(v => v && /^[\w-]{11}$/.test(v.id || '') && !ngBan((v.title || '') + ' ' + (v.channel || '')));
     ok.forEach(v => box.append(khoRow(Object.assign({}, v, { ng:1 }), {})));
     if(!ok.length && why !== 'kho') box.append(el('div', 'hint', NG_MSG[why] || NG_MSG.none));
-    if(why === 'kho'){ const a = el('div', 'secAct ngGate'); a.append(btn('🔎 Chưa ưng? Tìm thêm nhạc trên YouTube', 'gateBtn', () => searchNghe(raw, true))); box.append(a); }
+    if(why === 'kho'){ const a = el('div', 'secAct ngGate'); a.append(ngGoBtn('Chưa ưng? Bấm vào đây để tìm thêm nhạc trên YouTube', () => searchNghe(raw, true))); box.append(a); }
     ngAppendKho(box, kho);
     ngKaraBtn(box, raw);
-    $('khoSec').scrollIntoView({ behavior:'smooth', block:'start' });
+    $('khoSec').replaceChildren(); modePlace(null);                         // bỏ khung gợi ý lúc gõ (đã có trong kết quả), khỏi lặp
+    box.scrollIntoView({ behavior:'smooth', block:'start' });                // dừng ở đầu kết quả YouTube (anh Hưng 22/12: trước đây cuộn xuống Quán gợi ý)
   };
   if(cache.has(ck)) return draw(cache.get(ck), '');
   if(!force && NG.du > 0 && kho.length >= NG.du) return draw([], 'kho');      // Kho nghe đã đủ mix khớp → khỏi ra lối thoát (anh làm giàu kho nghe dần)
