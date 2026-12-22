@@ -231,9 +231,10 @@ public class MainActivity extends Activity {
 
         mode = prefs.getString(K_MODE, "");
         boolean ask = false;
-        if (LITE) {                // Lite: TV trong phòng; 1.2: máy cảm ứng màn ≥ 7 inch → máy chọn bài (gán bằng mã 8 số của phòng). Không hỏi; sai thì đổi trong menu.
+        if (LITE) {                // Lite: TV / box (không cảm ứng) → tự chọn TV như bản đầy đủ; 1.2.1: máy cảm ứng → hỏi một lần TV hay máy chọn bài (không tự đoán)
             mode = liteMode();
-            prefs.edit().putString(K_MODE, mode).apply();
+            if (mode.isEmpty()) ask = true;
+            else prefs.edit().putString(K_MODE, mode).apply();
         } else if (nhanGiao(getIntent())) {
             // Lite vừa giao phòng: máy này là TV, nạp trang với mã TV đã giao
         } else if (mode.isEmpty()) {
@@ -536,6 +537,7 @@ public class MainActivity extends Activity {
     }
 
     private void showChooser() {
+        if (LITE) { showLiteChooser(); return; }
         final boolean tv = looksLikeTv();
         final String suggest = guessMode();                    // nút được gợi ý (sáng sẵn): không tự chọn thay người dùng
         ScrollView sv = new ScrollView(this);
@@ -570,9 +572,36 @@ public class MainActivity extends Activity {
         chooserLeft = -1;                                      // không đếm ngược, không tự chọn
     }
 
+    /** Lite 1.2.1: máy cảm ứng hỏi một lần: TV phát bài hay máy chọn bài. Đổi lại: menu nhân viên → Đổi chế độ. */
+    private void showLiteChooser() {
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setBackgroundColor(Color.rgb(16, 10, 34));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(24), dp(24), dp(24), dp(24));
+        sv.addView(box, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView t = text("BMBPlayer Lite", 30, Color.rgb(255, 210, 26), true);
+        TextView s = text("Máy này dùng để làm gì?", 20, Color.WHITE, false);
+        s.setPadding(0, dp(6), 0, dp(18));
+        Button bTab = bigButton("🎤  Máy chọn bài (máy tính bảng trong phòng)\n(khách chọn bài, điều khiển TV)");
+        Button bTv = bigButton("📺  TV trong phòng\n(phát bài, hiện mã QR cho khách)");
+        TextView note = text("Cả hai đều nhập mã kích hoạt 8 số của phòng (file Excel chi nhánh). Chọn nhầm: bấm QUAY LẠI 3 lần liên tiếp, chọn \"Đổi chế độ\".", 13, Color.rgb(140, 130, 170), false);
+        note.setPadding(0, dp(18), 0, 0);
+        box.addView(t); box.addView(s); box.addView(bTab); box.addView(bTv); box.addView(note);
+        bTab.setOnClickListener(v -> chooseMode("tablet"));
+        bTv.setOnClickListener(v -> chooseMode("tv"));
+        chooser = sv;
+        root.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        bTab.requestFocus();
+        chooserLeft = -1;
+    }
+
     private void chooseMode(String m) {
         mode = m;
         prefs.edit().putString(K_MODE, m).apply();
+        if (LITE) prefs.edit().putString(K_LITE_MODE, m).apply();
         applyScreenPolicy();
         if (chooser != null) { root.removeView(chooser); chooser = null; }
         start();
@@ -596,7 +625,7 @@ public class MainActivity extends Activity {
         String m = prefs.getString(K_LITE_MODE, "");
         if ("tv".equals(m) || "tablet".equals(m)) return m;
         if (looksLikeTv()) return "tv";
-        return getResources().getConfiguration().smallestScreenWidthDp >= 480 ? "tablet" : "tv";
+        return "";                                             // máy cảm ứng (điện thoại, máy tính bảng, giả lập…): hỏi nhân viên
     }
     private String home() { if (LITE) return "tablet".equals(mode) ? URL_TABLET : URL_TV + "?lite=1"; return "quay".equals(mode) ? URL_QUAY : "tablet".equals(mode) ? URL_TABLET : "lon".equals(mode) ? URL_TABLET + "?lon=1" : URL_TV; }
 
