@@ -231,8 +231,8 @@ public class MainActivity extends Activity {
 
         mode = prefs.getString(K_MODE, "");
         boolean ask = false;
-        if (LITE) {                // Lite: chỉ chạy trên TV trong phòng, không hỏi chế độ
-            mode = "tv";
+        if (LITE) {                // Lite: TV trong phòng; 1.2: máy cảm ứng màn ≥ 7 inch → máy chọn bài (gán bằng mã 8 số của phòng). Không hỏi; sai thì đổi trong menu.
+            mode = liteMode();
             prefs.edit().putString(K_MODE, mode).apply();
         } else if (nhanGiao(getIntent())) {
             // Lite vừa giao phòng: máy này là TV, nạp trang với mã TV đã giao
@@ -285,7 +285,7 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(watchdog);
         ui.postDelayed(watchdog, WD_PING_MS);
         // Lite 1.2: mở lại Lite sau karaBox (app còn chạy nền, trang không nạp lại) mà karaBox để tiếng 0 → kéo về mức trang đặt gần nhất
-        if (LITE && lastSetVol > 0) { liteVolFix(); ui.removeCallbacks(liteVolRun); ui.postDelayed(liteVolRun, 1500); }
+        if (LITE && "tv".equals(mode) && lastSetVol > 0) { liteVolFix(); ui.removeCallbacks(liteVolRun); ui.postDelayed(liteVolRun, 1500); }
         // Vừa bật "cho phép cài ứng dụng" trong cài đặt rồi quay lại: tải bản mới luôn
         if (updWaitVc > 0 && canInstall()) { int vc = updWaitVc; updWaitVc = 0; downloadAndInstall(vc); }
         if (LITE) {
@@ -590,7 +590,15 @@ public class MainActivity extends Activity {
         ui.postDelayed(() -> trimDiskCache(false), 60_000);
     }
 
-    private String home() { if (LITE) return URL_TV + "?lite=1"; return "quay".equals(mode) ? URL_QUAY : "tablet".equals(mode) ? URL_TABLET : "lon".equals(mode) ? URL_TABLET + "?lon=1" : URL_TV; }
+    /** Lite 1.2: chế độ đã chọn tay trong menu (K_LITE_MODE) thắng; chưa chọn thì tự đoán (không dùng K_MODE vì Lite 1.1 luôn ghi "tv") */
+    private static final String K_LITE_MODE = "lite_mode";
+    private String liteMode() {
+        String m = prefs.getString(K_LITE_MODE, "");
+        if ("tv".equals(m) || "tablet".equals(m)) return m;
+        if (looksLikeTv()) return "tv";
+        return getResources().getConfiguration().smallestScreenWidthDp >= 480 ? "tablet" : "tv";
+    }
+    private String home() { if (LITE) return "tablet".equals(mode) ? URL_TABLET : URL_TV + "?lite=1"; return "quay".equals(mode) ? URL_QUAY : "tablet".equals(mode) ? URL_TABLET : "lon".equals(mode) ? URL_TABLET + "?lon=1" : URL_TV; }
 
     private void loadHome() {
         if (web == null) { if (!createWeb()) return; applyUserAgent(); }
@@ -1228,8 +1236,11 @@ public class MainActivity extends Activity {
     /** Lite: menu gọn cho nhân viên chi nhánh. Không có đổi chế độ, màn hình chính, tự mở khi bật máy (Lite không giành TV của karaBox). */
     private void liteMenu(List<String> labels, List<Runnable> acts) {
         if (nangTok != null) { labels.add("⬆  Cài BMBPlayer bản đầy đủ (chi nhánh đã lên Chính)"); acts.add(() -> nangHoi(true)); }
-        labels.add("🔄  Lượt khách mới (đổi mã QR, khách cũ ra)");
-        acts.add(() -> confirm("Sang lượt khách mới?", "Mã QR trên TV đổi, điện thoại của khách trước bị ngắt, hàng chờ bài bị xoá. Dùng khi khách cũ đã về.", this::liteLuotMoi));
+        final boolean tb = "tablet".equals(mode);
+        if (!tb) {
+            labels.add("🔄  Lượt khách mới (đổi mã QR, khách cũ ra)");
+            acts.add(() -> confirm("Sang lượt khách mới?", "Mã QR trên TV đổi, điện thoại của khách trước bị ngắt, hàng chờ bài bị xoá. Dùng khi khách cũ đã về.", this::liteLuotMoi));
+        }
         labels.add("⟳  Tải lại trang"); acts.add(this::loadHome);
         labels.add("↩  Về karaBox / mở ứng dụng khác…"); acts.add(this::showApps);
         labels.add("⬆  Kiểm tra bản cập nhật"); acts.add(() -> checkUpdate(true));
@@ -1237,8 +1248,14 @@ public class MainActivity extends Activity {
         labels.add("⚙  Cài đặt Android"); acts.add(() -> openSettings(Settings.ACTION_SETTINGS));
         labels.add("🧹  Dọn bộ nhớ đệm (giữ mã kích hoạt)"); acts.add(() -> trimDiskCache(true));
         labels.add("🗑  Xoá kích hoạt (nhập lại mã 8 số)");
-        acts.add(() -> confirm("Xoá kích hoạt của TV này?", "TV sẽ quên phòng, phải nhập lại mã kích hoạt 8 số của phòng (trong file Excel chi nhánh được gửi).", this::clearData));
-        labels.add("✕  Thoát (trả TV về karaBox)"); acts.add(() -> { if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish(); });
+        acts.add(() -> confirm(tb ? "Xoá kích hoạt của máy tính bảng này?" : "Xoá kích hoạt của TV này?", (tb ? "Máy" : "TV") + " sẽ quên phòng, phải nhập lại mã kích hoạt 8 số của phòng (trong file Excel chi nhánh được gửi).", this::clearData));
+        labels.add("⇄  Đổi chế độ (đang: " + (tb ? "Máy chọn bài" : "TV") + ")");
+        acts.add(() -> confirm("Chuyển sang " + (tb ? "TV" : "máy chọn bài") + "?", tb ? "Dùng khi máy này thật ra là TV (đoán nhầm). Sau đó nhập mã 8 số của phòng trên màn TV." : "Dùng khi máy này là máy tính bảng cầm tay để chọn bài (đoán nhầm là TV). Sau đó nhập mã 8 số của phòng.", () -> {
+            prefs.edit().putString(K_LITE_MODE, tb ? "tv" : "tablet").apply();
+            mode = liteMode(); prefs.edit().putString(K_MODE, mode).apply();
+            recreate();
+        }));
+        labels.add(tb ? "✕  Thoát (về karaBox)" : "✕  Thoát (trả TV về karaBox)"); acts.add(() -> { if (Build.VERSION.SDK_INT >= 21) finishAndRemoveTask(); else finish(); });
     }
 
     private void liteLuotMoi() {
