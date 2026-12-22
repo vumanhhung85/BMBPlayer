@@ -448,6 +448,7 @@ async function handleApi(request, env, ctx) {
         case 'quay.feed':                res = await quayFeed(env, body); break;
         case 'quay.don':                 res = await quayDon(env, body, ctx); break;
         case 'quay.phong':               res = await quayPhong(env, body, ctx); break;
+        case 'quay.luotMoi':             res = await quayLuotMoi(env, body); break;       // 22/12: chi nhánh Lite — nhân viên quầy bấm "Lượt khách mới" cho một phòng
         case 'quay.hg':                  res = await quayHg(env, body); break;
         case 'quay.baoLag':              res = await quayBaoLag(env, body); break;
         case 'quay.loiTrang':            res = await quayLoiTrang(env, body); break;
@@ -742,6 +743,8 @@ async function authDangNhap(env, body, ip) {
       `SELECT id, COALESCE(NULLIF(ten_ngan,''), ten) AS ten FROM chi_nhanh WHERE trang_thai = 'hoat_dong' ORDER BY thu_tu, id`
     ).all()).results;
   }
+  const lm = await liteMap(env).catch(() => ({}));
+  branches = branches.map(b => Object.assign({}, b, { lite: lm[b.id] ? 1 : 0 }));
   return ok({
     session: token, tok: token,
     username, hoTen: tk.ho_ten || '', vaiTro: tk.vai_tro,
@@ -749,7 +752,7 @@ async function authDangNhap(env, body, ip) {
     sieuAdmin: tk.vai_tro === 'admin' && await laChuHTCap(env, Number(tk.sieu_admin) || 0),   // chỉ chủ hệ thống mới thấy mục Phát hành APK và phần hệ thống
     chuHT: tk.vai_tro === 'admin' && (!(await coChuHT(env)) || Number(tk.sieu_admin) >= 2),   // thấy phần hệ thống (Kết nối, Nghe nhạc, thư viện/NAS)
     nhomMo: tk.vai_tro === 'admin' ? await adminBmbCfg(env) : {},
-    branchId: tk.chi_nhanh_id || '', branchName: tk.ten_cn || '',
+    branchId: tk.chi_nhanh_id || '', branchName: tk.ten_cn || '', branchLite: lm[tk.chi_nhanh_id] ? 1 : 0,
     branches, expiresAt: exp * 1000
   });
 }
@@ -765,7 +768,8 @@ async function quayFeed(env, body) {
     env.DB.prepare('SELECT id, ten_phong, dang_mo, mo_luc FROM order_phong WHERE chi_nhanh_id = ? ORDER BY ten_phong ASC').bind(ss.b),
     env.DB.prepare('SELECT * FROM order_don WHERE chi_nhanh_id = ? AND tao_luc >= ? ORDER BY tao_luc DESC LIMIT ?').bind(ss.b, mocNgay(ngayKinhDoanh()), FEED_MAX_DON)
   ]);
-  const hgBat = await hgOn(env, ss.b), hgMap = {};
+  const lm = await liteMap(env).catch(() => ({})), lite = !!lm[ss.b];   // 22/12: chi nhánh dự phòng (Lite): phòng luôn mở, không nhắc giờ, không gọi món
+  const hgBat = !lite && await hgOn(env, ss.b), hgMap = {};
   if (hgBat) {                                  // nhắc giờ hát: đọc bản chép trong D1 (1 truy vấn cho cả chi nhánh, không gọi từng phòng)
     try {
       await hgBang(env);
@@ -774,12 +778,12 @@ async function quayFeed(env, body) {
     } catch (e) { console.error('quayFeed hg', e && e.name); }
   }
   const rooms = phongRs.results.sort(sapPhong).map(r => ({
-    roomId: r.id, roomName: r.ten_phong, open: !!r.dang_mo,
-    hours: (r.dang_mo && r.mo_luc) ? Math.floor((now - r.mo_luc) / 3600000) : 0,
+    roomId: r.id, roomName: r.ten_phong, open: lite || !!r.dang_mo,
+    hours: (!lite && r.dang_mo && r.mo_luc) ? Math.floor((now - r.mo_luc) / 3600000) : 0,
     hg: r.dang_mo && hgMap[r.id] ? hgMap[r.id] : undefined
   }));
-  const orders = donRs.results.reverse().map(donRaClient);
-  return ok({ rooms, orders, ips: [], ngay: ngayKinhDoanh(), hgOn: hgBat, now });
+  const orders = lite ? [] : donRs.results.reverse().map(donRaClient);
+  return ok({ rooms, orders, ips: [], ngay: ngayKinhDoanh(), hgOn: hgBat, now, lite, liteCn: Object.keys(lm) });
 }
 
 // ---------- quay.lichSu: {ngay:'YYYY-MM-DD'} — toàn bộ đơn của 1 ngày kinh doanh (06:00 → 06:00) ----------
@@ -856,6 +860,7 @@ async function quayPhong(env, body, ctx) {
   if (loi) return loi;
   const roomId = s(body.roomId, 60);
   if (!roomId) return fail('missing_roomId');
+  if (await liteLa(env, ss.b)) return fail('lite', 409, 'Chi nhánh đang chạy BMBPlayer Lite (dự phòng): phòng luôn mở, không cần mở/đóng ở Quầy. Muốn đổi lượt khách, bấm "Lượt khách mới" ở phòng đó.');
   const open = !!body.open;
   const hgMin = open ? hgPhut(body.hg) : 0;           // nhắc giờ hát: số phút khách dặn lúc mở phòng (0 / không gửi = không nhắc)
   const r = await env.DB.prepare(
@@ -3390,6 +3395,8 @@ async function liteCfg(env){
 }
 /* Chi nhánh có đang ở chế độ dự phòng không (gọi món dùng; Room đọc thẳng D1 trong syncDb). Bộ nhớ đệm 30 giây. */
 let liteCnCache = { m: null, at: 0 };
+/* 22/12: danh sách chi nhánh dự phòng {cn: 1} (Quầy hiện nhãn Lite / Full cạnh tên chi nhánh) */
+async function liteMap(env){ await liteLa(env, '_'); return liteCnCache.m || {}; }
 async function liteLa(env, cn){
   if(!cn || !env.DB) return false;
   if(!liteCnCache.m || Date.now() - liteCnCache.at > 30000){
@@ -3532,6 +3539,13 @@ async function adminLiteMa(env, body){
   }
   if(n) await env.DB.prepare('INSERT INTO nhat_ky (luc, loai, noi_dung) VALUES (?,?,?)').bind(now, doi ? 'LITE_DOI_MA' : 'LITE_TAO_MA', ss.u + ' @' + cn + ': ' + n + ' phòng').run().catch(() => {});
   return ok({ n });
+}
+async function quayLuotMoi(env, body){
+  const [ss, loi] = await canPhien(env, body); if(loi) return loi;
+  const id = s(body.roomId, 60); if(!id) return fail('missing_roomId');
+  const ph = await env.DB.prepare('SELECT id FROM order_phong WHERE id = ? AND chi_nhanh_id = ?').bind(id, ss.b).first(); if(!ph) return fail('not_found', 404);
+  const r = await call(roomStub(env, id), '/luot', { id, why: 'quay' });
+  return r.ok ? ok({}) : fail('khong_luot', 409, r.error || 'Phòng không ở chế độ dự phòng.');
 }
 async function adminLiteLuot(env, body){
   const [, loi] = await litePhien(env, body); if(loi) return loi;

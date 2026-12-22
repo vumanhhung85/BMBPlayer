@@ -522,6 +522,18 @@ svg.sic{width:1.1em;height:1.1em;stroke:currentColor;fill:none;stroke-width:2;st
 .prm .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-right:30px}
 .prm .nm{font-family:var(--fh);font-size:25px;font-weight:800;color:var(--grape);line-height:1.1}
 .pl{display:inline-block;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;white-space:nowrap}
+/* 22/12: nhãn bản chạy của chi nhánh — Lite (dự phòng, không quầy) / Full (có quầy) — để khỏi thao tác nhầm */
+.bantag{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;line-height:1.35;vertical-align:middle;white-space:nowrap}
+.bantag.l{background:#DDF3E8;color:#0F7A4D;border:1px solid #9FDCC0}
+.bantag.f{background:#EEE7FA;color:#5B21B6;border:1px solid #CDB8F0}
+.who .bantag{font-size:12px;padding:3px 10px;margin:0 6px 0 0}
+.who .bantag.l{background:#16A34A;color:#fff;border-color:#86EFAC}
+.who .bantag.f{background:#fff;color:#5B21B6;border-color:#fff}
+.litebox{background:linear-gradient(160deg,#ECFDF5,#F5FFFA);border:1px solid #A7E3C5;border-radius:16px;padding:14px 16px;color:#14532D;font-size:13.5px;line-height:1.55}
+.litebox h3{margin:0 0 6px;font-size:16px;color:#0F7A4D}
+.litebox ul{margin:6px 0 10px;padding-left:18px}
+.litebox li{margin:3px 0}
+.prm.s-lmo{border-left-color:var(--ok)}.prm.s-ltv{border-left-color:#CDBFDD}
 .pl.g{background:#DDF3E8;color:#0F7A4D}.pl.y{background:#FFF0C9;color:#8A5300}.pl.r{background:#FFDDE3;color:#B3213D}.pl.m{background:var(--tint);color:var(--txt-dim)}
 .prm .tm{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:9px;font-size:12.5px;color:var(--txt-dim)}
 .prm .tm b{font-size:16px;color:var(--txt)}
@@ -650,7 +662,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
       <div class="topbar">
         <img src="Logo_BoomBox.png" alt="Boom">
         <div class="tt"><b id="hTt">Quầy phục vụ</b><span>BMBPlayer · chọn bài &amp; gọi lễ tân</span></div>
-        <div class="who"><select class="selcn" id="selCN" style="display:none" aria-label="Chọn chi nhánh"></select><span class="rt" id="rtDot" title="Đang hỏi định kỳ"></span><span class="badge" id="whoTx"></span><div class="qlnav" id="qlNav"><span class="qlwide"><button class="btn btn-ghost btn-sm" id="btnQlBaoTri">🛠️ Bảo trì</button><button class="btn btn-ghost btn-sm" id="btnQlDatPhong">📋 Đặt phòng</button></span><button class="btn btn-ghost btn-sm qlmore" id="btnQlMore" aria-label="Trang quản trị khác" aria-haspopup="true" style="font-size:20px;line-height:1;padding:3px 13px">⋯</button><div class="qlmenu" id="qlMenu" role="menu"><button id="mnBaoTri"><span>🛠️</span><span>Bảo trì<small>Báo hỏng, xử lý sự cố (rời màn Quầy)</small></span></button><hr><button id="mnDatPhong"><span>📋</span><span>Đặt phòng<small>Lịch đặt trước (rời màn Quầy)</small></span></button><hr><button class="qlout" id="mnOut"><span>🚪</span><span>Đăng xuất</span></button></div></div><button class="btn btn-ghost btn-sm" id="btnPush" title="Thông báo trên máy này" aria-label="Thông báo trên máy này">🔔</button><button class="btn btn-ghost btn-sm" id="btnOut">Đăng xuất</button></div>
+        <div class="who"><select class="selcn" id="selCN" style="display:none" aria-label="Chọn chi nhánh"></select><span class="bantag" id="banHdr" style="display:none"></span><span class="rt" id="rtDot" title="Đang hỏi định kỳ"></span><span class="badge" id="whoTx"></span><div class="qlnav" id="qlNav"><span class="qlwide"><button class="btn btn-ghost btn-sm" id="btnQlBaoTri">🛠️ Bảo trì</button><button class="btn btn-ghost btn-sm" id="btnQlDatPhong">📋 Đặt phòng</button></span><button class="btn btn-ghost btn-sm qlmore" id="btnQlMore" aria-label="Trang quản trị khác" aria-haspopup="true" style="font-size:20px;line-height:1;padding:3px 13px">⋯</button><div class="qlmenu" id="qlMenu" role="menu"><button id="mnBaoTri"><span>🛠️</span><span>Bảo trì<small>Báo hỏng, xử lý sự cố (rời màn Quầy)</small></span></button><hr><button id="mnDatPhong"><span>📋</span><span>Đặt phòng<small>Lịch đặt trước (rời màn Quầy)</small></span></button><hr><button class="qlout" id="mnOut"><span>🚪</span><span>Đăng xuất</span></button></div></div><button class="btn btn-ghost btn-sm" id="btnPush" title="Thông báo trên máy này" aria-label="Thông báo trên máy này">🔔</button><button class="btn btn-ghost btn-sm" id="btnOut">Đăng xuất</button></div>
       </div>
       <div class="tabs" id="mainNav">
         <div class="tab on" data-p="p1" id="tabQuay"><svg class="sic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> Quầy<span class="n zero" id="nMoi"></span></div>
@@ -704,6 +716,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
   </div>
 
   <div class="pg" id="p2">
+    <div class="litebox" id="lsLite" style="display:none;margin-bottom:10px">🛟 Chi nhánh đang chạy <b>BMBPlayer Lite</b> (dự phòng): không gọi món nên không có đơn mới để đối soát. Đơn cũ (lúc còn chạy bản đầy đủ) vẫn xem được ở đây.</div>
     <details class="hint"><summary>Xem lại đơn theo ngày để đối soát cuối ca <span class="tagx">ngày tính 06:00 → 06:00</span></summary>Xem lại đơn theo ngày. Dùng cuối ca để đối chiếu với báo cáo của máy tính tiền — cột <b>POS</b> cho biết nhân viên đã nhập món vào máy tính tiền hay chưa.
       <b>Một ngày tính từ 06:00 sáng đến 06:00 sáng hôm sau</b> (trọn một ca mở cửa), nên đơn lúc 1–2 giờ sáng vẫn thuộc ngày hôm trước.</details>
     <div class="lsbar">
@@ -1651,7 +1664,7 @@ function showLoginMsg(txt, kind){
 }
 function luuPhien(){
   sessionStorage.setItem('bmb_q', JSON.stringify({tok:S.tok, user:S.user, hoTen:S.hoTen, b:S.branch, n:S.bname,
-    vt:S.vaiTro, ql:S.quanLy, sm:S.suaMenu, sa:S.sieuAdmin, ht:S.chuHT, nm:S.nhomMo, bs:S.branches}));
+    vt:S.vaiTro, ql:S.quanLy, sm:S.suaMenu, sa:S.sieuAdmin, ht:S.chuHT, nm:S.nhomMo, bs:S.branches, li:!!S.lite}));
 }
 function login(){
   var u = $('lgU').value.trim().toLowerCase(), p = $('lgP').value;
@@ -1663,11 +1676,11 @@ function login(){
     if(!r || !r.ok){ showLoginMsg((r && r.msg) || 'Sai tài khoản hoặc mật khẩu.'); return; }
     S.tok = r.session; S.user = r.username; S.hoTen = r.hoTen || '';
     S.vaiTro = r.vaiTro; S.quanLy = !!r.quanLy; S.suaMenu = !!r.suaMenu; S.sieuAdmin = !!r.sieuAdmin; S.chuHT = !!r.chuHT; S.nhomMo = r.nhomMo || {}; S.branches = r.branches || [];
-    S.branch = r.branchId || ''; S.bname = r.branchName || '';
+    S.branch = r.branchId || ''; S.bname = r.branchName || ''; S.lite = !!r.branchLite;
     if(S.vaiTro === 'admin'){
       var cu = localStorage.getItem('bmb_q_cn');
       var chon = S.branches.filter(function(b){ return b.id===cu; })[0] || S.branches[0];
-      S.branch = chon ? chon.id : ''; S.bname = chon ? chon.ten : '';
+      S.branch = chon ? chon.id : ''; S.bname = chon ? chon.ten : ''; S.lite = !!(chon && chon.lite);
     }
     $('lgP').value = '';
     luuPhien();
@@ -1700,17 +1713,41 @@ function hienTheoQuyen(){
   $('selCN').style.display       = S.vaiTro==='admin' ? '' : 'none';
   $('tabKetNoi').style.display   = (S.chuHT || (S.vaiTro==='admin' && S.nhomMo.rotphong)) ? '' : 'none';   /* 🔌 Kết nối: chỉ admin */
 }
+/* 22/12: chi nhánh chạy bản nào — Lite (BMBPlayer Lite, dự phòng: phòng luôn mở, không quầy, không gọi món) hay Full (có quầy).
+   Máy chủ báo trong đăng nhập (branches[].lite) và mỗi lần hỏi quay.feed (lite, liteCn) nên đổi chế độ ở thẻ 🛟 là Quầy thấy ngay. */
+function cnLite(id){ var b = (S.branches || []).filter(function(x){ return x.id === id; })[0]; return b ? !!b.lite : (id === S.branch && !!S.lite); }
+function banTx(id){ return cnLite(id) ? '🛟 Lite' : 'Full'; }
+function banTag(id){ var l = cnLite(id); return '<span class="bantag '+(l ? 'l' : 'f')+'" title="'+(l ? 'BMBPlayer Lite (dự phòng): phòng luôn mở, khách quét QR là hát, không gọi món, không nhắc giờ' : 'BMBPlayer bản đầy đủ: có quầy mở/đóng phòng, gọi món, nhắc giờ')+'">'+banTx(id)+'</span>'; }
+function cnOpt(b, sel){ return '<option value="'+esc(b.id)+'"'+(sel ? ' selected' : '')+'>'+esc(b.ten)+' · '+banTx(b.id)+'</option>'; }
+function veBan(){
+  var e = $('banHdr'); if(!e) return;
+  if(!S.branch){ e.style.display = 'none'; return; }
+  var l = cnLite(S.branch); e.className = 'bantag '+(l ? 'l' : 'f'); e.textContent = l ? '🛟 LITE' : 'FULL'; e.style.display = '';
+  if($('lsLite')) $('lsLite').style.display = l ? '' : 'none';
+  e.title = l ? 'Chi nhánh đang chạy BMBPlayer Lite (dự phòng)' : 'Chi nhánh đang chạy BMBPlayer bản đầy đủ (có quầy)';
+}
+function liteCapNhat(r){            /* từ quay.feed: cập nhật chế độ của mọi chi nhánh, vẽ lại nhãn nếu có đổi */
+  var m = {}, doi = false; (r.liteCn || []).forEach(function(id){ m[id] = 1; });
+  (S.branches || []).forEach(function(b){ var v = m[b.id] ? 1 : 0; if((b.lite ? 1 : 0) !== v){ b.lite = v; doi = true; } });
+  var cu = !!S.lite; S.lite = !!r.lite; if(cu !== S.lite) doi = true;
+  if(doi){ veChonChiNhanh(); knCnVe(); luuPhien(); }
+  veBan();
+}
+function knCnVe(){
+  var el = $('knCn'); if(!el || !el.options.length) return;
+  var v = el.value;
+  el.innerHTML = '<option value="">🌐 Tất cả chi nhánh</option>' + S.branches.map(function(b){ return cnOpt(b, false); }).join('');
+  el.value = v;
+}
 function veChonChiNhanh(){
   if(S.vaiTro !== 'admin') return;
-  $('selCN').innerHTML = S.branches.map(function(b){
-    return '<option value="'+esc(b.id)+'"'+(b.id===S.branch?' selected':'')+'>'+esc(b.ten)+'</option>';
-  }).join('');
+  $('selCN').innerHTML = S.branches.map(function(b){ return cnOpt(b, b.id===S.branch); }).join('');
 }
 function doiChiNhanh(){
   var id = $('selCN').value;
   var b = S.branches.filter(function(x){ return x.id===id; })[0];
   if(!b) return;
-  S.branch = b.id; S.bname = b.ten;
+  S.branch = b.id; S.bname = b.ten; S.lite = !!b.lite; veBan();
   localStorage.setItem('bmb_q_cn', b.id);
   luuPhien();
   $('hTt').textContent = S.bname;
@@ -1735,7 +1772,7 @@ function start(){
   hienTheoQuyen();
   /* trên web (không phải app): quản lý hiện 2 nút Bảo trì / Đặt phòng, mở app quản trị cùng tab, bên đó có nút ← Quầy để quay lại */
   if(!appQ() && S.quanLy) qlHien(true);
-  veChonChiNhanh();
+  veChonChiNhanh(); veBan();
   if(S.vaiTro==='admin' && !S.branch){ alert('Chưa có chi nhánh nào đang hoạt động.'); return; }
   tick();
   tvPoll(true);
@@ -1793,7 +1830,8 @@ function veGanBar(){
   g.innerHTML = kq === false
     ? '<span style="color:var(--warn)">⚠️ '+ten+' mã '+m+' đang ở <b>mạng chưa từng thấy</b> của chi nhánh này. Có thể do quán có 2 đường mạng / nhà mạng vừa đổi IP — hoặc đây là máy của chi nhánh khác. Chỉ gán nếu chắc chắn máy đang ở đây.</span> <button class="btn btn-ghost btn-sm" id="btnBoGan">Bỏ</button>'
     : GANNET.err ? '<span style="color:var(--bad)">⚠️ '+esc(GANNET.err)+'</span> <button class="btn btn-ghost btn-sm" id="btnBoGan">Bỏ</button>'
-    : '<span>'+ic+' '+ten+' mã '+m+(kq === true ? ' (cùng mạng chi nhánh)' : ' — đang kiểm tra mạng…')+' đang chờ gán — bấm <u>Gán '+(ten === 'TV' ? ten : ten.toLowerCase())+' này vào đây</u> ở đúng phòng.</span> <button class="btn btn-ghost btn-sm" id="btnBoGan">Bỏ</button>';
+    : '<span>'+ic+' '+ten+' mã '+m+(kq === true ? ' (cùng mạng chi nhánh)' : ' — đang kiểm tra mạng…')+' đang chờ gán — bấm <u>Gán '+(ten === 'TV' ? ten : ten.toLowerCase())+' này vào đây</u> ở đúng phòng.'
+      + (S.lite ? ' <b>🛟 Chi nhánh Lite:</b> TV cài BMBPlayer Lite thường tự kích hoạt bằng mã 8 số; gán ở đây cũng được.' : '')+'</span> <button class="btn btn-ghost btn-sm" id="btnBoGan">Bỏ</button>';
   g.style.display = 'flex';
   $('btnBoGan').addEventListener('click', boGan);
 }
@@ -1945,6 +1983,7 @@ function tick(){
     }
     S.rooms = r.rooms; S.orders = r.orders; S.fed = true;
     S.hgOn = !!r.hgOn; if(r.now) S.hgDelta = r.now - Date.now();
+    if('lite' in r) liteCapNhat(r);
     hgDanhDau();
     drawPhong(); drawBoard(); drawToday();
   }).catch(function(){});
@@ -2026,7 +2065,7 @@ function hgDsVe2(){
   $('hgCnBox').innerHTML = hgDsLoc().map(function(x){
     var on = !!HGQ.cn[x.id], sel = !!HGQ.sel[x.id];
     return '<div class="ngcn' + (sel ? ' sel' : '') + '" data-cn="' + esc(x.id) + '"><input type="checkbox" aria-label="Chọn ' + esc(x.ten) + '"' + (sel ? ' checked' : '') + '>'
-      + '<div class="ngten"><b>' + esc(x.ten) + '</b>' + (x.id === S.branch ? '<small>Chi nhánh đang chọn</small>' : '') + '</div>'
+      + '<div class="ngten"><b>' + esc(x.ten) + '</b>' + banTag(x.id) + (x.id === S.branch ? '<small>Chi nhánh đang chọn</small>' : '') + (cnLite(x.id) ? '<small>Lite không nhắc giờ, bật ở đây chỉ có tác dụng khi về Full</small>' : '') + '</div>'
       + '<span class="libst' + (on ? ' on' : '') + '">' + (on ? '⏱ ĐANG BẬT' : 'đang tắt') + '</span>'
       + '<button type="button" class="btn btn-sm ' + (on ? 'btn-ghost' : 'btn-y') + '" data-hgon="' + (on ? '0' : '1') + '">' + (on ? 'Tắt' : 'Bật') + '</button></div>';
   }).join('') || '<div class="hint">' + (all.length ? 'Không có chi nhánh nào khớp bộ lọc.' : 'Chưa có chi nhánh nào.') + '</div>';
@@ -3131,7 +3170,7 @@ function ngheCnVe(){
   $('ngheCnBox').innerHTML = ds.map(function(x){
     var rieng = Object.prototype.hasOwnProperty.call(r.cn || {}, x.id), on = ngheCnOn(x.id), v = rieng ? (r.cn[x.id] ? '1' : '0') : '', sel = !!NGF.sel[x.id];
     return '<div class="ngcn' + (sel ? ' sel' : '') + '" data-cn="' + esc(x.id) + '"><input type="checkbox" aria-label="Chọn ' + esc(x.ten) + '"' + (sel ? ' checked' : '') + '>'
-      + '<div class="ngten"><b>' + esc(x.ten) + '</b><small>' + (rieng ? 'Chọn riêng' : 'Theo mặc định') + '</small></div>'
+      + '<div class="ngten"><b>' + esc(x.ten) + '</b>' + banTag(x.id) + '<small>' + (rieng ? 'Chọn riêng' : 'Theo mặc định') + '</small></div>'
       + '<span class="libst' + (on ? ' on' : '') + '">' + (on ? '🎧 ĐANG BẬT' : 'đang tắt') + '</span>'
       + '<select aria-label="Nghe nhạc ở ' + esc(x.ten) + '"><option value=""' + (v === '' ? ' selected' : '') + '>Theo mặc định (' + mac + ')</option><option value="1"' + (v === '1' ? ' selected' : '') + '>Bật</option><option value="0"' + (v === '0' ? ' selected' : '') + '>Tắt</option></select></div>';
   }).join('') || '<div class="hint">' + (all.length ? 'Không có chi nhánh nào khớp bộ lọc.' : 'Chưa có chi nhánh nào.') + '</div>';
@@ -3262,7 +3301,7 @@ function libVe2(){
       + ((d.loi || 0) ? ' · <b style="color:var(--warn)">file lỗi → YouTube ' + d.loi + '</b>' : '') + ((d.nasloi || 0) ? ' · <b style="color:var(--warn)">NAS lỗi → R2 ' + d.nasloi + '</b>' : '') + '</div>' : '';
     var ns = (r.nas || {})[b.id], nl = '';
     if(ns && c.nas) nl = '<div class="nasly' + (ns.tt === 'do' ? ' do' : '') + '">' + esc(ns.ly) + (ns.tt === 'den' && ns.okLuc ? ' · lần cuối NAS ổn: ' + knTgN(ns.okLuc) : '') + '</div>';
-    return '<div class="librow" data-cn="' + esc(b.id) + '"><div><b>' + esc(b.ten) + '</b><span class="libst' + (c.on ? ' on' : '') + '">' + (c.on ? 'ĐANG BẬT' : 'tắt') + '</span>' + (ns && c.nas ? nasChip(ns.tt) : '') + '</div>' + nl
+    return '<div class="librow" data-cn="' + esc(b.id) + '"><div><b>' + esc(b.ten) + '</b>' + banTag(b.id) + '<span class="libst' + (c.on ? ' on' : '') + '">' + (c.on ? 'ĐANG BẬT' : 'tắt') + '</span>' + (ns && c.nas ? nasChip(ns.tt) : '') + '</div>' + nl
       + '<div class="libctl"><button type="button" class="btn btn-sm ' + (c.on ? 'btn-ghost' : 'btn-y') + '" data-libon="' + (c.on ? '0' : '1') + '">' + (c.on ? 'Tắt' : 'Bật') + '</button>'
       + '<input type="url" class="libnas" placeholder="NAS của quán (tuỳ chọn), vd https://nas-cn03.bmb.id.vn/karaoke" value="' + esc(c.nas || '') + '" autocomplete="off">'
       + '<button type="button" class="btn btn-ghost btn-sm" data-libluu="1">Lưu NAS</button></div>' + tk + '</div>';
@@ -3512,7 +3551,7 @@ function knGoi(action, extra){
 function knLoi(err){ $('knBody').innerHTML = '<div class="knnote r">'+esc(err && err.message ? err.message : 'Không tải được.')+'</div>'; }
 function knMo(){
   if(!$('knCn').options.length){
-    $('knCn').innerHTML = '<option value="">🌐 Tất cả chi nhánh</option>' + S.branches.map(function(b){ return '<option value="'+esc(b.id)+'">'+esc(b.ten)+'</option>'; }).join('');
+    $('knCn').innerHTML = '<option value="">🌐 Tất cả chi nhánh</option>' + S.branches.map(function(b){ return cnOpt(b, false); }).join('');
   }
   /* mỗi lần mở tab Kết nối: lấy theo chi nhánh đang chọn ở trên cùng (vẫn đổi được ở ô riêng, kể cả xem tất cả) */
   var cnTren = S.branch || '';
@@ -4380,7 +4419,8 @@ var SIC = {
 };
 function sic(n){ return '<svg class="sic" viewBox="0 0 24 24" aria-hidden="true">'+SIC[n]+'</svg>'; }
 var ALD = {};                     /* cảnh báo đã bấm "Đã nhắc khách / Bỏ qua" (chỉ nhớ trong trang) */
-var PILL = { trong:['m','Trống'], hat:['g','Đang hát'], sap:['y','Sắp hết giờ'], het:['r','Quá giờ'], tv:['r','TV chưa nối'] };
+var PILL = { trong:['m','Trống'], hat:['g','Đang hát'], sap:['y','Sắp hết giờ'], het:['r','Quá giờ'], tv:['r','TV chưa nối'],
+  lmo:['g','🛟 Luôn mở'], ltv:['m','TV chưa mở Lite'] };   /* lmo / ltv: chi nhánh Lite — phòng luôn mở; TV tắt Lite là bình thường (karaBox đang chạy) */
 function tMs(t){ var d = new Date(t).getTime(); return isNaN(d) ? 0 : d; }
 
 /* Gộp phòng của "quay.feed" (mở/đóng, giờ hát — tươi) với "quay.tv" (thiết bị, QR — hỏi thưa hơn) */
@@ -4397,6 +4437,7 @@ function phongList(){
   });
 }
 function phongTT(x){
+  if(S.lite) return x.tvOk && !x.tv ? 'ltv' : 'lmo';
   if(!x.open) return 'trong';
   if(S.hgOn && x.hg){
     var ms = x.hg.end - hgNow();
@@ -4427,7 +4468,9 @@ function cardPhong(x, dem){
   var h = '<div class="prm s-'+tt+(S.sel===x.roomId ? ' sel' : '')+(canGan ? ' gan' : '')+'" data-r="'+id+'" role="button" tabindex="0" aria-label="Phòng '+esc(x.roomName)+': '+p[1]+'">';
   if(n) h += '<span class="bdg" title="'+n+' yêu cầu đang chờ">'+n+'</span>';
   h += '<div class="top"><span class="nm">'+esc(x.roomName)+'</span><span class="pl '+p[0]+'">'+p[1]+'</span></div>';
-  if(x.open){
+  if(S.lite){
+    h += '<div class="tm"><span>'+(tt === 'lmo' ? 'Khách quét QR trên TV là hát' : 'TV đang chạy karaBox hoặc tắt')+'</span></div>';
+  }else if(x.open){
     h += '<div class="tm"><span>'+(x.since ? 'Mở từ <b>'+hhmm(x.since)+'</b>' : 'Mở '+(x.hours||0)+'h')+'</span>'
        + (hg ? '<b>'+hg.t+'</b>' : (S.hgOn ? '<b class="mu">Chưa đặt giờ</b>' : '')) + '</div>';
     if(hg) h += '<div class="bar"><i style="width:'+Math.round(hg.frac*100)+'%"></i></div>';
@@ -4438,6 +4481,7 @@ function cardPhong(x, dem){
   }else h += '<div class="dev"><span>&nbsp;</span></div>';
   h += '<div class="act">';
   if(canGan) h += b('gan', GANNET.same === false ? 'btn-bad' : 'btn-y', GANNET.same === false ? 'Vẫn gán vào đây' : 'Gán '+tenMayT()+' vào đây');
+  else if(S.lite) h += b('luot', 'btn-ghost', '🔄 Lượt khách mới');   /* Lite: không mở/đóng phòng; đổi lượt khi khách cũ về */
   else if(tt === 'trong') h += b('mo', 'btn-y', 'Mở phòng');
   else if(tt === 'sap' || tt === 'het') h += b('add', 'btn-y', '+30 phút', ' data-n="30"') + b('dong', 'btn-ghost sec', 'Đóng phòng');
   else h += (S.hgOn ? b('hg', 'btn-y', sic('clock')+' Giờ') + b('dong', 'btn-ghost sec', 'Đóng phòng') : b('dong', 'btn-ghost', 'Đóng phòng'));
@@ -4447,6 +4491,7 @@ function cardPhong(x, dem){
 
 function drawPhong(){
   kiemMang(); veGanBar(); hgSwDraw();
+  { var lg = document.querySelector('#p1 .legend'); if(lg) lg.style.display = S.lite ? 'none' : ''; }
   var box = $('rgrid'), L = phongList(), dem = donCho();
   if(!L.length){
     box.innerHTML = '<div class="mut" style="grid-column:1/-1">'+(S.fed ? 'Chưa có phòng nào.'+(S.vaiTro==='admin' ? ' Bấm ⋯ để thêm phòng.' : ' Liên hệ admin để khai báo phòng.') : 'Đang tải…')+'</div>';
@@ -4458,6 +4503,7 @@ function drawPhong(){
 function drawAlerts(L){
   L = L || phongList();
   var al = [];
+  if(S.lite){ $('alerts').innerHTML = ''; return; }
   L.forEach(function(x){
     var tt = phongTT(x);
     if(tt === 'het' && !ALD[x.roomId+'|'+x.hg.end]) al.push({ k:'r', x:x, key:x.roomId+'|'+x.hg.end });
@@ -4481,10 +4527,15 @@ function drawAlerts(L){
 
 function drawSum(L){
   L = L || phongList();
-  var c = { hat:0, trong:0, sap:0, het:0, tv:0 };
+  var c = { hat:0, trong:0, sap:0, het:0, tv:0, lmo:0, ltv:0 };
   L.forEach(function(x){ c[phongTT(x)]++; });
   var moi = (S.orders || []).filter(function(o){ return o.status==='MOI' && !o.nghiNgo; }).length;
   var mk = function(k, n, t){ return '<div class="sumc '+k+'"><b>'+n+'</b><span>'+t+'</span></div>'; };
+  if(S.lite){
+    var dt = 0; L.forEach(function(x){ dt += x.remotes || 0; });
+    $('sumRow').innerHTML = !S.fed ? '' : mk('g', L.length, '🛟 phòng luôn mở (Lite)') + mk('', c.lmo || 0, 'TV đang mở Lite') + mk('o', dt, 'điện thoại đang nối');
+    return;
+  }
   $('sumRow').innerHTML = !S.fed ? '' :
       mk('g', c.hat + c.sap + c.het + c.tv, 'phòng đang mở') + mk('', c.trong, 'phòng trống')
     + (S.hgOn ? mk('y', c.sap, 'sắp hết giờ') + mk('r', c.het, 'quá giờ') : '')
@@ -4510,6 +4561,16 @@ function drawFeed(){
   box.className = 'qfeed' + (x ? ' drawer' : '');
   $('dimQ').className = 'dimq' + (x ? ' on' : '');
   if(x){ box.innerHTML = drawerHtml(x); box.scrollTop = top; return; }
+  if(S.lite){
+    box.innerHTML = '<div class="litebox"><h3>🛟 Chi nhánh dự phòng · BMBPlayer Lite</h3>'
+      + '<ul><li>Phòng <b>luôn mở</b>, quầy không cần mở / đóng. Khách quét QR trên TV (wifi hay 3G/4G đều được) là chọn bài.</li>'
+      + '<li><b>Không gọi món</b>, không nhắc giờ hát.</li>'
+      + '<li>Khách cũ về: bấm <b>🔄 Lượt khách mới</b> ở phòng đó (hoặc menu app trên TV). Phòng im lâu hoặc TV tắt lâu thì tự sang lượt mới.</li>'
+      + '<li>TV kích hoạt bằng <b>mã 8 số</b> của phòng (file Excel).</li></ul>'
+      + (S.vaiTro === 'admin' ? '<button class="btn btn-y btn-sm" data-act="tolite">Mở thẻ 🛟 BMBPlayer Lite (mã, TV, cài đặt)</button>' : '')
+      + '</div>';
+    box.scrollTop = top; return;
+  }
   var fl = S.fl, all = F.moi.length + F.nhan.length + F.nghi.length;
   var rows = fl === 'moi' ? F.moi : fl === 'nhan' ? F.nhan : fl === 'nghi' ? F.nghi : F.moi.concat(F.nhan, F.nghi);
   var chip = function(k, t, n){ return '<button data-fl="'+k+'" class="'+(fl===k ? 'on' : '')+'">'+t+' '+n+'</button>'; };
@@ -4524,9 +4585,11 @@ function drawerHtml(x){
   var tt = phongTT(x), p = PILL[tt], id = esc(x.roomId), hg = hgNoi(x), canGan = !!GAN && !GANNET.err;
   var b = function(act, cls, tx, extra){ return '<button class="btn '+cls+'" data-act="'+act+'" data-id="'+id+'"'+(extra||'')+'>'+tx+'</button>'; };
   var ods = (S.orders || []).filter(function(o){ return o.roomName === x.roomName && o.status !== 'XONG' && o.status !== 'HUY'; });
-  var h = '<div class="dh"><span class="nm">'+esc(x.roomName)+'</span><span class="pl '+p[0]+'">'+p[1]+'</span><span class="sp"></span>'
+  var h = '<div class="dh"><span class="nm">'+esc(x.roomName)+'</span><span class="pl '+p[0]+'">'+p[1]+'</span>'+banTag(S.branch)+'<span class="sp"></span>'
     + '<button class="btn btn-ghost btn-sm btn-ic" data-act="dclose" aria-label="Đóng chi tiết phòng">'+sic('x')+'</button></div>';
-  h += '<div class="dsec"><div class="lb">Yêu cầu của phòng'+(ods.length ? ' · '+ods.length : '')+'</div>'
+  if(S.lite) h += '<div class="dsec"><div class="lb">Lượt khách</div><div class="row">'+b('luot', 'btn-y', '🔄 Lượt khách mới')+'</div>'
+     + '<div class="hint" style="margin:6px 0 0">Mã QR trên TV đổi, điện thoại khách trước bị ngắt, hàng chờ bài xoá. Phòng dự phòng không mở / đóng ở quầy.</div></div>';
+  else h += '<div class="dsec"><div class="lb">Yêu cầu của phòng'+(ods.length ? ' · '+ods.length : '')+'</div>'
      + (ods.length ? ods.map(cardHtml).join('') : '<div class="mut" style="padding:2px 0">Chưa có yêu cầu từ phòng này.</div>') + '</div>';
   if(S.hgOn && x.open){
     h += '<div class="dsec"><div class="lb">Giờ hát</div>';
@@ -4556,13 +4619,13 @@ function drawerHtml(x){
   if(S.quanLy && x.tablets) h += b('gomtb', 'btn-ghost', 'Gỡ MTB');
   if(S.vaiTro === 'admin' && x.tokTv) h += b('lktv', 'btn-ghost', 'Chép liên kết TV');
   h += '</div></div>';
-  if(x.open){
+  if(x.open && !S.lite){       /* Lite: QR khách có chữ ký đổi 5 phút/lần, chỉ TV hiện được → không hiện QR ở quầy */
     h += '<div class="dsec"><div class="lb">QR cho khách</div><div class="row">'
        + (x.tokQr ? b('qr','btn-ghost','Hiện QR') + b('doiqr','btn-ghost','Đổi QR khách') : '<span class="mut">QR hiện khi đã tải xong dữ liệu phòng.</span>') + '</div>'
        + '<div class="hint" style="margin:6px 0 0">Mỗi lần mở phòng là một QR mới; khách lượt trước không vào lại được.</div></div>';
   }
   h += '<div class="dsec"><div class="lb">Phòng</div><div class="row">'
-     + (x.open ? b('dong', 'btn-bad', 'Đóng phòng') : b('mo', 'btn-y', 'Mở phòng'))
+     + (S.lite ? '' : x.open ? b('dong', 'btn-bad', 'Đóng phòng') : b('mo', 'btn-y', 'Mở phòng'))
      + (S.vaiTro === 'admin' ? '<button class="btn btn-ghost" data-xoa="'+id+'" data-ten="'+esc(x.roomName)+'" style="margin-left:auto;color:var(--bad)">Xoá phòng</button>' : '') + '</div></div>';
   return h;
 }
@@ -4576,6 +4639,13 @@ $('p1').addEventListener('click', function(ev){
     if(a === 'det'){ if(S.sel !== id) chonPhong(id); return; }
     if(a === 'dclose'){ S.sel = ''; drawPhong(); drawFeed(); return; }
     if(a === 'ald'){ ALD[el.getAttribute('data-key')] = 1; drawAlerts(); return; }
+    if(a === 'tolite'){ KN.sub = 'lite'; showPage('p8'); return; }
+    if(a === 'luot'){
+      var xr = phongList().filter(function(y){ return y.roomId === id; })[0], tn = xr ? xr.roomName : 'phòng này';
+      if(!confirm('Sang lượt khách mới ở '+tn+'?\n\nMã QR trên TV đổi, điện thoại của khách trước bị ngắt, hàng chờ bài bị xoá. Dùng khi khách cũ đã về.')) return;
+      api('quay.luotMoi', { roomId:id }).then(function(r){ if(r && !r.ok) alert(r.msg || 'Không đổi lượt được.'); else toast(tn+': đã sang lượt khách mới.'); sauTv(); });
+      return;
+    }
     if(a === 'add'){ api('quay.hg', { roomId:id, add:n }).then(function(r){ if(r && !r.ok) alert(r.msg || 'Không gia hạn được.'); else toast('Đã thêm '+n+' phút.'); sauTv(); }); return; }
     if(a === 'setmin'){ api('quay.hg', { roomId:id, min:n }).then(function(r){ if(r && !r.ok) alert(r.msg || 'Không đặt được.'); sauTv(); }); return; }
     if(a === 'hg0'){ api('quay.hg', { roomId:id, min:0 }).then(function(r){ if(r && !r.ok) alert(r.msg || 'Không tắt được.'); sauTv(); }); return; }
@@ -4666,7 +4736,7 @@ Array.prototype.forEach.call(document.querySelectorAll('.tab[data-p]'), function
     var o = JSON.parse(s);
     if(!o.user){ sessionStorage.removeItem('bmb_q'); return; }   /* phiên của bản cũ (trước hợp nhất) — bắt đăng nhập lại */
     S.tok=o.tok; S.user=o.user; S.hoTen=o.hoTen||''; S.branch=o.b||''; S.bname=o.n||'';
-    S.vaiTro=o.vt; S.quanLy=!!o.ql; S.suaMenu=!!o.sm; S.sieuAdmin=!!o.sa; S.chuHT=(o.ht===undefined ? o.vt==='admin' : !!o.ht); S.nhomMo=o.nm||{}; S.branches=o.bs||[];
+    S.vaiTro=o.vt; S.quanLy=!!o.ql; S.suaMenu=!!o.sm; S.sieuAdmin=!!o.sa; S.chuHT=(o.ht===undefined ? o.vt==='admin' : !!o.ht); S.nhomMo=o.nm||{}; S.branches=o.bs||[]; S.lite=!!o.li;
     start();
   }catch(e){ sessionStorage.removeItem('bmb_q'); }
 })();
