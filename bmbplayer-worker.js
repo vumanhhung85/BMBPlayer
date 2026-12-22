@@ -306,7 +306,7 @@ async function adminBmbCfg(env) {
 const ACTION_HE_THONG = {
   'admin.knTongQuan': 'rotphong', 'admin.knNhatKy': 'rotphong', 'admin.knChanDoan': 'rotphong', 'admin.knMay': 'rotphong', 'admin.knXuHuong': 'rotphong',
   'admin.knIp': 'he', 'admin.knIpLs': 'he', 'admin.knCl': 'he', 'admin.knNguon': 'he', 'admin.knCanhBao': 'he', 'admin.knCanhBaoLuu': 'he', 'admin.knCanhBaoThu': 'he',
-  'admin.knLoiXem': 'he', 'admin.knTgMa': 'he', 'admin.baoCaoThu': 'he', 'admin.baiChon': 'baihat', 'admin.timHut': 'baihat',
+  'admin.knLoiXem': 'he', 'admin.knTgMa': 'he', 'admin.baoCaoThu': 'he', 'admin.webCbThu': 'he', 'admin.baiChon': 'baihat', 'admin.timHut': 'baihat',
   // BMBPlayer Lite: admin BMB (khi bật công tắc) xem phòng/mã, tạo mã cho phòng mới, lượt mới, gỡ TV; đổi chế độ chi nhánh, ngưỡng lượt khách, đổi mã = chỉ chủ hệ thống
   'admin.lite': 'lite', 'admin.liteCn': 'lite', 'admin.liteMa': 'lite', 'admin.liteLuot': 'lite', 'admin.liteGoTv': 'lite', 'admin.liteCheDo': 'he', 'admin.liteCfg': 'he',
   'admin.ngheGet': 'he', 'admin.ngheSet': 'he', 'admin.libGet': 'he', 'admin.libSet': 'he', 'admin.nasTt': 'he',
@@ -472,6 +472,7 @@ async function handleApi(request, env, ctx) {
         case 'admin.knLoiXem':           res = await adminKnLoiXem(env, body); break;
         case 'admin.knCanhBaoThu':       res = await adminKnCanhBaoThu(env, body); break;
         case 'admin.baoCaoThu':          res = await adminBaoCaoThu(env, body); break;
+        case 'admin.webCbThu':           res = await adminWebCbThu(env, body); break;
         case 'admin.knTgMa':             res = await adminKnTgMa(env, body); break;
         case 'quay.ganTv':               res = await quayGanTv(env, body, ip); break;
         case 'quay.tvCheck':             res = await quayTvCheck(env, body, ip); break;
@@ -2838,8 +2839,21 @@ async function canhBaoHetLuot(env, now = Date.now()) {
 /* Lối thoát tìm bài qua trang YouTube (12/2026): nhắn Telegram khi YouTube chặn (403/429) hoặc trả 200 mà không có video (3 lần liên tiếp trở lên).
    Đọc /api/kho/web/status của hai kho. Mỗi loại lỗi 1 tin, nhắc lại sau 3 giờ nếu còn lỗi; hết lỗi thì nhắn "đã ổn". Đêm 23–07 không nhắn, dồn sáng.
    Tắt chung với cảnh báo lỗi phát bằng TG_LOIPHAT="0". */
+async function webTtKho(env, k) {                                                  // đọc /api/kho/web/status của một kho (VI | EN): null = chưa cấu hình, {loi} = gọi không được
+  const bind = env['KHO_' + k] && typeof env['KHO_' + k].fetch === 'function' ? env['KHO_' + k] : null;
+  const url = String(env['KHO_' + k + '_URL'] || '').replace(/\/+$/, ''), pass = String(env['KHO_' + k + '_PASS'] || '');
+  if (!url && !bind) return null;
+  if (!pass) return { loi: 'thiếu biến KHO_' + k + '_PASS' };
+  try {
+    const init = { headers: { 'x-pass': pass, 'Origin': 'https://bmb.id.vn' }, signal: AbortSignal.timeout(8000) };
+    const r = bind ? await bind.fetch('https://kho.internal/api/kho/web/status', init) : await fetch(url + '/api/kho/web/status', init);
+    if (!r.ok) return { loi: 'kho trả mã ' + r.status };
+    return await r.json();
+  } catch (e) { return { loi: 'không gọi được kho' }; }
+}
+/* Chỉ gửi cho chủ hệ thống (knCbNguoiNhan nhóm 'he'). Đêm 23–07 vẫn im lặng (anh Hưng chốt 23/12/2026), lỗi còn thì 7h sáng cron gửi. */
 async function canhBaoLoiThoatWeb(env, now = Date.now()) {
-  if (String(env.TG_LOIPHAT || '1') === '0') return { gui: 0 };
+  if (String(env.TG_LOIPHAT || '1') === '0' || String(env.TG_LOITHOAT || '1') === '0') return { gui: 0 };
   const cfg = await loiCfg(env), gioVn = new Date(now + VN_MS).getUTCHours();
   if (gioVn >= cfg.yenLang[0] || gioVn < cfg.yenLang[1]) return { gui: 0, yen: true };
   await loiBang(env);
@@ -2849,16 +2863,8 @@ async function canhBaoLoiThoatWeb(env, now = Date.now()) {
   const da = {}; (dong || []).forEach(r => { da[r.khoa] = +r.luc || 0; });
   const gio = new Date(now + VN_MS).toISOString().slice(11, 16), ghi = [], tin = [];
   for (const [k, nhan] of [['VI', 'Kho Việt'], ['EN', 'Kho quốc tế (EN)']]) {
-    const bind = env['KHO_' + k] && typeof env['KHO_' + k].fetch === 'function' ? env['KHO_' + k] : null;
-    const url = String(env['KHO_' + k + '_URL'] || '').replace(/\/+$/, ''), pass = String(env['KHO_' + k + '_PASS'] || '');
-    if ((!url && !bind) || !pass) continue;
-    let w;
-    try {
-      const init = { headers: { 'x-pass': pass, 'Origin': 'https://bmb.id.vn' }, signal: AbortSignal.timeout(8000) };
-      const r = bind ? await bind.fetch('https://kho.internal/api/kho/web/status', init) : await fetch(url + '/api/kho/web/status', init);
-      if (!r.ok) continue;
-      w = await r.json();
-    } catch (e) { continue; }                                                     // kho chưa có bản mới / chậm: bỏ qua lượt này
+    const w = await webTtKho(env, k);
+    if (!w || w.loi) continue;                                                    // kho chưa cấu hình / chậm: bỏ qua lượt này
     const loi = w.streak > 0 ? w.failKind : '';
     const chan = loi === 'blocked' || w.pausedUntil > now, rong = loi === 'format' && w.streak >= 3;
     for (const [kind, bad] of [['blocked', chan], ['format', rong]]) {
@@ -2869,7 +2875,7 @@ async function canhBaoLoiThoatWeb(env, now = Date.now()) {
             ? '🚫 <b>' + nhan + ': YouTube đang chặn đường tìm qua trang web</b> (mã ' + escHtml(w.last || '403/429') + ', ' + (w.streak || 1) + ' lần liên tiếp)'
               + (w.pausedUntil > now ? '\nWorker tự nghỉ tới ' + new Date(w.pausedUntil + VN_MS).toISOString().slice(11, 16) + '.' : '')
               + '\nKhách vẫn tìm bằng kho + API như cũ. Xem: kho.html → Mở rộng → Lối thoát YouTube. Nếu hay lặp lại nên chuyển sang APK đọc bằng mạng quán.'
-            : '⚠️ <b>' + nhan + ': đọc trang YouTube trả 200 nhưng không có video</b> (' + w.streak + ' lần liên tiếp)\nCó thể YouTube đã đổi giao diện, phần đọc cần sửa. Khách vẫn tìm bằng kho + API như cũ.');
+            : '⚠️ <b>' + nhan + ': đọc trang YouTube trả 200 nhưng không có video</b> (' + w.streak + ' lần liên tiếp)\nCó thể YouTube đã đổi giao diện trang kết quả: cần sửa phần đọc trang (ytWebItems trong kho-worker.js, repo kho-karaoke) rồi push. Khách vẫn hát bằng bài có sẵn trong kho; tìm mới qua YouTube tạm không ra bài.');
           ghi.push([khoa, now]);
         }
       } else if (truoc) { tin.push('✅ <b>' + nhan + ': lối thoát tìm qua trang YouTube đã ổn lại</b>'); ghi.push([khoa, 0]); }
@@ -5568,6 +5574,27 @@ async function baoCaoSang(env, opt = {}) {
     await env.DB.prepare('DELETE FROM bc_ngay WHERE ngay < ? AND ngay NOT LIKE ?').bind(new Date(Date.now() + VN_MS - 40 * 86400000).toISOString().slice(0, 10), 'gui-%').run().catch(() => {});
   }
   return { gui: guiDuoc, mau: bc.mau };
+}
+/** Quầy → Kết nối → Cảnh báo: gửi thử tin cảnh báo lối thoát YouTube cho riêng tài khoản bấm, kèm tình trạng hiện tại của hai kho (kiểm luôn biến KHO_*_PASS). */
+async function adminWebCbThu(env, body) {
+  const [q, loi] = await knPhien(env, body);
+  if (loi) return loi;
+  const [token, tg] = await Promise.all([tgToken(env), env.DB.prepare('SELECT tg_chat_id FROM tai_khoan WHERE username = ?').bind(q.ss.u).first()]);
+  if (!token) return fail('chua_co_bot', 400, 'Hệ thống chưa cài bot Telegram.');
+  if (!tg || !tg.tg_chat_id) return fail('chua_ket_noi', 400, 'Tài khoản admin này chưa kết nối Telegram.');
+  const now = Date.now(), dong = [], kq = {};
+  for (const [k, nhan] of [['VI', 'Kho Việt'], ['EN', 'Kho quốc tế (EN)']]) {
+    const w = await webTtKho(env, k);
+    kq[k] = !w ? 'chua' : w.loi ? 'loi' : 'ok';
+    if (!w) { dong.push('⚪ ' + nhan + ': Worker này chưa nối tới kho (thiếu KHO_' + k + ' hoặc KHO_' + k + '_URL), sẽ không cảnh báo được.'); continue; }
+    if (w.loi) { dong.push('🔴 ' + nhan + ': ' + escHtml(w.loi) + ', sẽ không cảnh báo được.'); continue; }
+    const hom = (w.byDay || [])[0] || {};
+    const tt = w.pausedUntil > now ? '🚫 đang tự nghỉ vì bị chặn' : w.streak > 0 ? (w.failKind === 'blocked' ? '🚫 đang bị chặn' : '⚠️ đang đọc không ra video') + ' (' + w.streak + ' lần liền)' : '✅ đang chạy bình thường';
+    dong.push('• ' + nhan + ': ' + tt + '. Từ 7h sáng nay: ' + (hom.used || 0) + ' lượt, bị chặn ' + (hom.blocked || 0) + ', đọc lỗi ' + (hom.format || 0) + '.');
+  }
+  const tin = '🧪 <b>Thử cảnh báo lối thoát YouTube</b>\nKhi YouTube chặn, hoặc trang trả về mà đọc không ra video 3 lần liền, máy chủ nhắn tin như thế này cho chủ hệ thống (kiểm mỗi 30 phút, từ 23h đến 7h im lặng, sáng gửi bù).\n\n' + dong.join('\n') + '\n🕐 ' + new Date(now + VN_MS).toISOString().slice(11, 16);
+  const r = await tgGoi(token, 'sendMessage', { chat_id: tg.tg_chat_id, text: tin, parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => null);
+  return r && r.ok ? ok({ guiDuoc: true, kho: kq }) : fail('gui_loi', 502, 'Telegram không nhận tin (đã chặn bot hoặc ngắt kết nối?).');
 }
 async function adminBaoCaoThu(env, body) {
   const [q, loi] = await knPhien(env, body);
