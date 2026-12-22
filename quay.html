@@ -918,8 +918,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
       <div id="ngheSec" style="display:none">
         <div class="scard">
-          <div class="schd"><b>🎧 Nghe nhạc — nghe liền cả mix dài</b><span class="scope cn">📍 Từng chi nhánh</span><span class="schip" id="ngheChip">…</span></div>
-          <p class="sdesc">Bật: khách có ô <b>🎧 Nghe nhạc</b> cạnh «Quốc tế» (chỉ hiện khi có ít nhất 1 mix dùng được). Tắt: ô này ẩn hẳn, ai đang nghe thì tivi quay về karaoke. Chọn riêng cho từng chi nhánh theo khách từng khu vực.</p>
+          <div class="schd"><b>🎧 Nghe nhạc</b><span class="scope cn">📍 Từng chi nhánh</span><span class="schip" id="ngheChip">…</span></div>
+          <p class="sdesc"><b>Bật:</b> khách gõ nonstop, tiktok, chill… trong ô tìm bài thì ra nhạc nghe (YouTube + mix của 🎧 Kho nghe), chọn vào hàng chờ như bài karaoke. <b>Tắt:</b> khách chỉ tìm được karaoke, không tìm nhạc nghe, ai đang nghe mix thì tivi quay về karaoke. Tab 🎧 riêng (cách cũ) bật / ẩn ở khung "Tìm nhạc nghe" bên dưới, không phải ở công tắc này. Chọn riêng cho từng chi nhánh theo khách từng khu vực.</p>
           <div class="hint" id="ngheInfo">Đang tải…</div>
           <div class="ngall">
             <button type="button" class="btn btn-y btn-sm" id="ngheAllOn" disabled>✅ Bật cho tất cả</button>
@@ -951,6 +951,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
           <div class="ngtim" id="ngheTim">
             <h4>🔎 Tìm nhạc nghe ngay trong ô tìm bài</h4>
+            <div id="ngheTimCanh" style="display:none; margin:6px 0 4px; padding:9px 12px; border-radius:10px; background:#FEF2F2; border:1px solid #FCA5A5; color:#991B1B; font-size:13px; font-weight:600; line-height:1.45"></div>
             <div class="hint">Khách gõ từ trong danh sách "nghe nhạc" (ví dụ nonstop, chill) thì app tìm nhạc trên YouTube không gắn chữ karaoke. Bài nghe hiện như bài karaoke, khách chọn hoặc ưu tiên, vào hàng chờ đúng thứ tự chọn. Mix của 🎧 Kho nghe khớp từ khoá hiện cuối danh sách, mix chọn nhiều lên trên. Cách nhau bằng dấu phẩy. Dùng chung toàn chuỗi; chi nhánh tắt Nghe nhạc ở trên thì khách chỉ tìm karaoke.</div>
             <label for="ngheTu">Từ chắc chắn là nghe nhạc</label><textarea id="ngheTu" disabled></textarea>
             <label for="ngheMo">Từ hai nghĩa <small>(hiện bản karaoke trước, nút nghe nhạc ở dưới)</small></label><textarea id="ngheMo" disabled></textarea>
@@ -3183,6 +3184,9 @@ function ngheLoi(r){ alert((r && r.msg) || 'Không thực hiện được.'); ng
 function ngheTimVe(r){
   if(r.tu === undefined){ $('ngheTim').style.display = 'none'; return; }       // Worker cũ chưa có phần này
   $('ngheTim').style.display = '';
+  var bs = S.branches || [], tat = bs.filter(function(b){ return !ngheCnOn(b.id); }), cw = $('ngheTimCanh');      // chi nhánh đang tắt Nghe nhạc: khách ở đó chỉ tìm karaoke
+  if(tat.length){ cw.style.display = ''; cw.textContent = '⚠ ' + (tat.length === bs.length ? 'Tất cả chi nhánh' : tat.length + '/' + bs.length + ' chi nhánh (' + tat.slice(0, 5).map(function(b){ return b.ten; }).join(', ') + (tat.length > 5 ? '…' : '') + ')') + ' đang TẮT Nghe nhạc ở công tắc phía trên: khách ở đó gõ nonstop, tiktok… vẫn chỉ ra karaoke.'; }
+  else cw.style.display = 'none';
   ['Tu', 'Mo', 'Kara', 'Cam'].forEach(function(k){ var t = $('nghe' + k); t.value = r[k.toLowerCase()] || ''; t.disabled = false; });
   $('ngheDu').value = r.du | 0; $('ngheDu').disabled = false; $('ngheTimLuu').disabled = false;
   var b = $('ngheTabBtn'); b.disabled = false; b.dataset.on = r.tab ? '1' : '0'; b.textContent = 'Tab riêng: ' + (r.tab ? 'ĐANG HIỆN' : 'ĐANG ẨN');
@@ -3235,7 +3239,7 @@ function ngheLuu(body, xong, nut){
   api('admin.ngheSet', body).then(function(r){
     if(nut) nut.disabled = false;
     if(!r || !r.ok) return ngheLoi(r);
-    NGHE.on = r.on; NGHE.cn = r.cn || {}; ngheCnVe();
+    NGHE.on = r.on; NGHE.cn = r.cn || {}; ngheCnVe(); ngheTimVe(NGHE);
     if(xong){ $('ngheMsg').style.display = ''; $('ngheMsg').textContent = xong; }
   }).catch(function(){ if(nut) nut.disabled = false; alert('Không kết nối được máy chủ.'); });
 }
