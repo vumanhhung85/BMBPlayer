@@ -510,6 +510,13 @@ async function handleApi(request, env, ctx) {
         case 'admin.libSet':             res = await adminLibSet(env, body); break;
         case 'admin.nasTt':              res = await adminNasTt(env, body); break;
         case 'admin.phongThem':          res = await adminPhongThem(env, body); break;
+        case 'admin.lite':               res = await adminLite(env, body); break;              // 12/2026 BMBPlayer Lite: tổng quan chi nhánh dự phòng
+        case 'admin.liteCn':             res = await adminLiteCn(env, body); break;            // phòng + mã kích hoạt + tình trạng của 1 chi nhánh
+        case 'admin.liteCheDo':          res = await adminLiteCheDo(env, body); break;         // đổi chế độ chi nhánh: chính / dự phòng
+        case 'admin.liteMa':             res = await adminLiteMa(env, body); break;            // tạo mã cho phòng chưa có / đổi mã 1 phòng
+        case 'admin.liteLuot':           res = await adminLiteLuot(env, body); break;          // lượt khách mới cho 1 phòng
+        case 'admin.liteGoTv':           res = await adminLiteGoTv(env, body); break;          // gỡ TV đã kích hoạt khỏi phòng
+        case 'admin.liteCfg':            res = await adminLiteCfg(env, body); break;           // ngưỡng lượt khách / vé điện thoại / số máy
         case 'admin.phongXoa':           res = await adminPhongXoa(env, body); break;
         case 'admin.taiKhoan.danhSach':  res = await tkDanhSach(env, body); break;
         case 'admin.taiKhoan.tao':       res = await tkTao(env, body); break;
@@ -559,6 +566,7 @@ async function donTao(env, body, ctx) {
   if (loiKenh) return loiKenh;
   const phong = await env.DB.prepare('SELECT * FROM order_phong WHERE id = ?').bind(kenh.id).first();
   if (!phong) return fail('room_not_found');
+  if (await liteLa(env, phong.chi_nhanh_id)) return fail('lite', 403, 'Chi nhánh này chưa nhận gọi phục vụ qua app. Quý khách vui lòng gọi nhân viên.');
 
   const now = Date.now();
   const dongPhong = !phong.dang_mo;
@@ -3334,6 +3342,225 @@ const PHONG_SQL = `SELECT p.id, p.chi_nhanh_id, p.ten_phong, p.dang_mo, p.mo_luc
   FROM order_phong p LEFT JOIN chi_nhanh c ON c.id = p.chi_nhanh_id`;
 
 /* ============================================================
+   BMBPlayer Lite (12/2026) — chi nhánh DỰ PHÒNG (đang chạy karaBox): không Quầy, không gọi món.
+   - Chế độ từng chi nhánh: bảng bmbl_cn (che_do 'chinh' | 'du_phong'; không có dòng = chính). Tây Hòa giữ chính.
+   - TV kích hoạt bằng MÃ 8 SỐ CỦA PHÒNG (7 số ngẫu nhiên + 1 số kiểm Luhn), bảng bmbl_ma: nhập trên TV (/api/lite/kh)
+     hoặc điện thoại quét QR trên TV mở kh.html (/api/lite/ghep, dùng lại mã ghép 6 số của TV). 1 mã = 1 TV đang dùng
+     (TV mới nhập cùng mã thì TV cũ ra màn kích hoạt). Admin đổi mã thì TV đang dùng cũng ra.
+   - Phòng luôn "mở"; LƯỢT KHÁCH do Room tự đổi (QR mới, điện thoại cũ ra, hàng chờ xoá) khi: TV nối lại sau khi vắng quá
+     tvve phút (cúp CB), phòng im quá im phút (không phát, không ai bấm), admin bấm "Lượt mới".
+   - Vé điện thoại: phien phút từ lúc quét; hết thì quét lại QR. QR trên TV mang chữ ký "đã thấy QR" (qn) đổi 5 phút/lần:
+     máy mới / máy hết vé phải có qn còn hạn (≤15 phút) → phải nhìn thấy TV mới vào được. Không khoá theo IP (cho dùng 3G/4G).
+   - Tối đa `may` máy / phòng (điện thoại + máy tính bảng quét QR); máy mới vào khi đủ thì đẩy máy im lâu nhất (mã 4009).
+   - Bảng bmbl_tt: tình trạng từng phòng (TV đang nối, khách, lượt) cho màn 🛟 BMBPlayer Lite của admin; bmbl_bao chống
+     Telegram lặp (báo admin khi một chi nhánh dự phòng BẮT ĐẦU có khách — dấu hiệu karaBox ở đó đang lỗi). TG_LITE=0 tắt.
+   Cài đặt toàn chuỗi: order_meta 'lite_cfg' {phien, im, tvve, may} — admin sửa ở quầy, không sửa code.
+   ============================================================ */
+const LITE_CFG0 = { phien: 180, im: 20, tvve: 3, may: 3 };
+const LITE_QN_MS = 5 * 60000, LITE_QN_SONG = 3;          // chữ ký QR đổi 5 phút/lần, nhận 3 khung gần nhất (≤ 15 phút)
+const LITE_BAO_MS = 3 * 3600000;                          // Telegram "chi nhánh bắt đầu dùng Lite": tối đa 1 lần / 3 giờ / chi nhánh
+const LITE_LINK = 'https://bmb.id.vn/kh.html';
+const litePhut = env => Math.max(200, +env.LITE_PHUT_MS || 60000);   // độ dài 1 "phút" của Lite (chỉ bộ thử đặt nhỏ lại; production = 60000)
+const liteTickMs = env => 2 * litePhut(env);              // phòng Lite có khách: alarm xem vé / phòng im 2 phút/lần
+function liteCfgSach(o){
+  o = o || {};
+  const n = (x, a, b, d) => { x = Math.round(+x); return Number.isFinite(x) ? Math.max(a, Math.min(b, x)) : d; };
+  return { phien: n(o.phien, 30, 720, LITE_CFG0.phien), im: n(o.im, 5, 240, LITE_CFG0.im), tvve: n(o.tvve, 1, 60, LITE_CFG0.tvve), may: n(o.may, 1, 6, LITE_CFG0.may) };
+}
+let liteBangOk = false;
+async function liteBang(env){
+  if(liteBangOk) return;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS bmbl_cn (cn TEXT PRIMARY KEY, che_do TEXT NOT NULL DEFAULT 'chinh', luc INTEGER NOT NULL DEFAULT 0, boi TEXT NOT NULL DEFAULT '')`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS bmbl_ma (phong_id TEXT PRIMARY KEY, cn TEXT NOT NULL, ma TEXT NOT NULL UNIQUE, tao INTEGER NOT NULL, doi INTEGER NOT NULL DEFAULT 0,
+      kh_luc INTEGER NOT NULL DEFAULT 0, kh_dev TEXT NOT NULL DEFAULT '', kh_may TEXT NOT NULL DEFAULT '', kh_ip TEXT NOT NULL DEFAULT '', kh_cach TEXT NOT NULL DEFAULT '')`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS bmbl_tt (phong_id TEXT PRIMARY KEY, cn TEXT NOT NULL DEFAULT '', tv INTEGER NOT NULL DEFAULT 0, tv_luc INTEGER NOT NULL DEFAULT 0,
+      khach INTEGER NOT NULL DEFAULT 0, khach_luc INTEGER NOT NULL DEFAULT 0, luot_luc INTEGER NOT NULL DEFAULT 0, app TEXT NOT NULL DEFAULT '')`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS bmbl_bao (cn TEXT PRIMARY KEY, luc INTEGER NOT NULL DEFAULT 0)`)
+  ]);
+  liteBangOk = true;
+}
+let liteCfgCache = { v: null, at: 0 };
+async function liteCfg(env){
+  if(liteCfgCache.v && Date.now() - liteCfgCache.at < 30000) return liteCfgCache.v;
+  let v = Object.assign({}, LITE_CFG0);
+  try{ const r = await env.DB.prepare(`SELECT v FROM order_meta WHERE k = 'lite_cfg'`).first(); if(r && r.v) v = liteCfgSach(JSON.parse(r.v)); }catch(e){ /* chưa có = mặc định */ }
+  liteCfgCache = { v, at: Date.now() };
+  return v;
+}
+/* Chi nhánh có đang ở chế độ dự phòng không (gọi món dùng; Room đọc thẳng D1 trong syncDb). Bộ nhớ đệm 30 giây. */
+let liteCnCache = { m: null, at: 0 };
+async function liteLa(env, cn){
+  if(!cn || !env.DB) return false;
+  if(!liteCnCache.m || Date.now() - liteCnCache.at > 30000){
+    const m = {};
+    try{ const { results } = await env.DB.prepare(`SELECT cn FROM bmbl_cn WHERE che_do = 'du_phong'`).all(); for(const r of results || []) m[r.cn] = 1; }
+    catch(e){ if(liteCnCache.m) return !!liteCnCache.m[cn]; }   // chưa có bảng = không chi nhánh nào dự phòng
+    liteCnCache = { m, at: Date.now() };
+  }
+  return !!liteCnCache.m[cn];
+}
+/* Mã kích hoạt: 8 chữ số, số cuối là số kiểm Luhn → gõ sai 1 số (hoặc đảo 2 số kề nhau) là báo ngay, không tốn lượt thử */
+function luhnSo(s){ let sum = 0; for(let i = 0; i < s.length; i++){ let d = +s[s.length - 1 - i]; if(i % 2 === 0){ d *= 2; if(d > 9) d -= 9; } sum += d; } return String((10 - sum % 10) % 10); }
+const liteMaOk = m => /^\d{8}$/.test(m) && luhnSo(m.slice(0, 7)) === m[7];
+const liteMaMoi = () => { const s = String(1000000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000000); return s + luhnSo(s); };
+const liteMaHien = m => /^\d{8}$/.test(m || '') ? m.slice(0, 4) + ' ' + m.slice(4) : '';
+/* Chữ ký "đã thấy QR" in kèm QR khách trên TV: <khung 5 phút>.<chữ ký> */
+async function liteQn(env, rid, genQ, k){ k = k == null ? Math.floor(Date.now() / LITE_QN_MS) : k; return k + '.' + (await hmac(env.SECRET, 'qn|' + rid + '|' + genQ + '|' + k)).slice(0, 12); }
+async function liteQnOk(env, rid, genQ, qn){
+  const m = /^(\d{1,12})\.([\w-]{12})$/.exec(String(qn || '')); if(!m) return false;
+  const k = +m[1], now = Math.floor(Date.now() / LITE_QN_MS);
+  if(k > now || now - k >= LITE_QN_SONG) return false;
+  return same(m[2], (await hmac(env.SECRET, 'qn|' + rid + '|' + genQ + '|' + k)).slice(0, 12));
+}
+/* Báo Telegram admin: chi nhánh dự phòng vừa có khách (lần đầu sau ≥ 3 giờ yên) */
+async function liteBaoDung(env, cn, phong){
+  if(String(env.TG_LITE || '1') === '0' || !cn) return;
+  await liteBang(env);
+  const now = Date.now();
+  const cl = await env.DB.prepare(`INSERT INTO bmbl_bao (cn, luc) VALUES (?,?) ON CONFLICT(cn) DO UPDATE SET luc = excluded.luc WHERE luc < ?`).bind(cn, now, now - LITE_BAO_MS).run();
+  if(!cl.meta || !cl.meta.changes) return;
+  const [token, chats, tenCn] = await Promise.all([tgToken(env), knCbNguoiNhan(env), knTenCn(env)]);
+  if(!token || !chats.length) return;
+  const gio = new Date(now + VN_MS).toISOString().slice(11, 16);
+  const text = ['🛟 <b>' + escHtml(tenCn[cn] || cn) + ' đang dùng BMBPlayer Lite</b>',
+    'Phòng ' + escHtml(phong || '?') + ' vừa có khách quét QR lúc ' + gio + '.',
+    '→ Có thể karaBox ở chi nhánh này đang gặp sự cố. Xem: Quầy → 🔌 Kết nối → 🛟 BMBPlayer Lite.'].join('\n');
+  await Promise.all(chats.map(c => tgGoi(token, 'sendMessage', { chat_id: c, text, parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => {})));
+}
+/* Kích hoạt TV bằng mã phòng. cach 'tv' = gõ trên TV (trả mã TV ngay); 'dt' = điện thoại nhập kèm mã ghép 6 số đang hiện trên TV. */
+async function liteKichHoat(env, ip, body, cach){
+  if(!env.DB) return [503, { error: 'Máy chủ chưa sẵn sàng.' }];
+  await liteBang(env);
+  const rl = await callR(regStub(env), '/lite/rl', { ip: netKey(ip) });
+  if(rl.status === 429) return [429, { error: 'Nhập mã quá nhiều lần. Đợi 10 phút rồi thử lại.' }];
+  const ma = String(body.ma || '').replace(/\D/g, '');
+  if(!liteMaOk(ma)) return [400, { error: ma.length === 8 ? 'Mã kích hoạt không đúng (sai một chữ số?). Xem lại mã của phòng trong file Excel.' : 'Mã kích hoạt gồm 8 chữ số.' }];
+  const row = await env.DB.prepare(`SELECT m.phong_id, m.cn, p.ten_phong, COALESCE(NULLIF(c.ten_ngan,''), c.ten, m.cn) AS ten_cn
+    FROM bmbl_ma m JOIN order_phong p ON p.id = m.phong_id LEFT JOIN chi_nhanh c ON c.id = m.cn WHERE m.ma = ?`).bind(ma).first();
+  if(!row) return [404, { error: 'Không có phòng nào dùng mã này (mã đã đổi?). Hỏi kỹ thuật mã mới của phòng.' }];
+  let tvIp = ip, g = '';
+  if(cach === 'dt'){
+    g = String(body.g || '').replace(/\D/g, '');
+    if(g.length !== 6) return [400, { error: 'Nhập mã 6 số đang hiện trên TV.' }];
+    const pk = await callR(regStub(env), '/tvpair/peek', { code: g, ip });
+    if(pk.status !== 200) return [pk.status, { error: pk.data.error || 'Mã trên TV không đúng.' }];
+    if(pk.data.kind === 'tb') return [400, { error: 'Mã này của máy tính bảng. BMBPlayer Lite: máy tính bảng chỉ cần quét QR khách trên TV.' }];
+    tvIp = pk.data.ip || '';
+  }
+  const { gen } = await call(roomStub(env, row.phong_id), '/rotate', { id: row.phong_id, kind: 'tv' });   // TV cũ đang giữ phòng (nếu có) ra màn kích hoạt
+  const tok = await mkToken(env, row.phong_id, 'tv', gen);
+  if(cach === 'dt'){
+    const st = await callR(regStub(env), '/tvpair/set', { code: g, tok, id: row.phong_id, name: row.ten_phong });
+    if(st.status !== 200) return [st.status, { error: st.data.error || 'Mã trên TV đã hết hạn.' }];
+  }
+  const dev = String(body.dev || '').slice(0, 80), may = String(body.may || '').replace(/[<>]/g, '').slice(0, 120);
+  await env.DB.prepare(`UPDATE bmbl_ma SET kh_luc = ?, kh_dev = ?, kh_may = ?, kh_ip = ?, kh_cach = ? WHERE phong_id = ?`)
+    .bind(Date.now(), dev ? await hmac(env.SECRET, 'dev|' + dev) : '', may, netKey(tvIp), cach, row.phong_id).run();
+  if(tvIp) await mangHoc(env, row.cn, tvIp);
+  await env.DB.prepare('INSERT INTO nhat_ky (luc, loai, noi_dung) VALUES (?,?,?)').bind(Date.now(), 'LITE_KH', (cach === 'dt' ? 'điện thoại' : 'TV') + ' @' + row.cn + ': ' + row.ten_phong).run().catch(() => {});
+  return [200, { ok: true, id: row.phong_id, name: row.ten_phong, bname: row.ten_cn, tok: cach === 'tv' ? tok : undefined }];
+}
+/* ---------- Admin: màn 🛟 BMBPlayer Lite (quầy → Kết nối) ---------- */
+async function litePhien(env, body){
+  const [ss, loi] = await canPhien(env, body, 'admin');
+  if(loi) return [null, loi];
+  await liteBang(env);
+  return [ss, null];
+}
+async function adminLite(env, body){
+  const [, loi] = await litePhien(env, body); if(loi) return loi;
+  const [cns, ph, ma, tt, cd] = await env.DB.batch([
+    env.DB.prepare(`SELECT id, COALESCE(NULLIF(ten_ngan,''), ten, id) AS ten FROM chi_nhanh WHERE trang_thai = 'hoat_dong' ORDER BY thu_tu, id`),
+    env.DB.prepare(`SELECT chi_nhanh_id AS cn, COUNT(*) AS n FROM order_phong GROUP BY chi_nhanh_id`),
+    env.DB.prepare(`SELECT cn, COUNT(*) AS n, SUM(CASE WHEN kh_luc > 0 THEN 1 ELSE 0 END) AS kh FROM bmbl_ma GROUP BY cn`),
+    env.DB.prepare(`SELECT cn, SUM(tv) AS tv, SUM(CASE WHEN khach > 0 THEN 1 ELSE 0 END) AS khach, MAX(khach_luc) AS khach_luc FROM bmbl_tt GROUP BY cn`),
+    env.DB.prepare(`SELECT cn, che_do, luc FROM bmbl_cn`)
+  ]);
+  const by = (rs, k) => { const m = {}; for(const r of (rs && rs.results) || []) m[r[k]] = r; return m; };
+  const P = by(ph, 'cn'), M = by(ma, 'cn'), T = by(tt, 'cn'), C = by(cd, 'cn');
+  const ds = ((cns && cns.results) || []).map(b => ({ cn: b.id, ten: b.ten, cheDo: (C[b.id] || {}).che_do === 'du_phong' ? 'du_phong' : 'chinh',
+    phong: +(P[b.id] || {}).n || 0, coMa: +(M[b.id] || {}).n || 0, daKh: +(M[b.id] || {}).kh || 0, tv: +(T[b.id] || {}).tv || 0, khach: +(T[b.id] || {}).khach || 0, khachLuc: +(T[b.id] || {}).khach_luc || 0 }));
+  return ok({ ds, cfg: await liteCfg(env), link: LITE_LINK, now: Date.now() });
+}
+async function adminLiteCn(env, body){
+  const [, loi] = await litePhien(env, body); if(loi) return loi;
+  const cn = s(body.cn, 40); if(!cn) return fail('missing_cn');
+  const [ph, cd] = await env.DB.batch([
+    env.DB.prepare(`SELECT p.id, p.ten_phong, m.ma, m.tao, m.doi, m.kh_luc, m.kh_may, m.kh_ip, m.kh_cach, t.tv, t.tv_luc, t.khach, t.khach_luc, t.luot_luc, t.app
+      FROM order_phong p LEFT JOIN bmbl_ma m ON m.phong_id = p.id LEFT JOIN bmbl_tt t ON t.phong_id = p.id WHERE p.chi_nhanh_id = ?`).bind(cn),
+    env.DB.prepare(`SELECT che_do FROM bmbl_cn WHERE cn = ?`).bind(cn)
+  ]);
+  const rooms = ((ph && ph.results) || []).sort(sapPhong).map(r => ({ id: r.id, ten: r.ten_phong, ma: liteMaHien(r.ma), tao: r.tao || 0, doi: r.doi || 0, khLuc: r.kh_luc || 0, khMay: r.kh_may || '',
+    khIp: r.kh_ip || '', khCach: r.kh_cach || '', tv: r.tv ? 1 : 0, tvLuc: r.tv_luc || 0, khach: r.khach || 0, khachLuc: r.khach_luc || 0, luotLuc: r.luot_luc || 0, app: r.app || '' }));
+  const ten = (await knTenCn(env))[cn] || cn;
+  return ok({ cn, ten, cheDo: ((cd && cd.results && cd.results[0]) || {}).che_do === 'du_phong' ? 'du_phong' : 'chinh', rooms, link: LITE_LINK, now: Date.now() });
+}
+async function adminLiteCheDo(env, body){
+  const [ss, loi] = await litePhien(env, body); if(loi) return loi;
+  const cn = s(body.cn, 40), cd = body.cheDo === 'du_phong' ? 'du_phong' : 'chinh';
+  if(!cn) return fail('missing_cn');
+  if(!(await env.DB.prepare(`SELECT id FROM chi_nhanh WHERE id = ?`).bind(cn).first())) return fail('not_found', 404, 'Không có chi nhánh này.');
+  await env.DB.prepare(`INSERT INTO bmbl_cn (cn, che_do, luc, boi) VALUES (?,?,?,?) ON CONFLICT(cn) DO UPDATE SET che_do = excluded.che_do, luc = excluded.luc, boi = excluded.boi`)
+    .bind(cn, cd, Date.now(), ss.u).run();
+  liteCnCache.at = 0;
+  const { results } = await env.DB.prepare('SELECT id FROM order_phong WHERE chi_nhanh_id = ?').bind(cn).all();
+  await Promise.allSettled((results || []).map(p => call(roomStub(env, p.id), '/sync', { id: p.id })));   // phòng có TV đang nối áp ngay chế độ mới
+  await env.DB.prepare('INSERT INTO nhat_ky (luc, loai, noi_dung) VALUES (?,?,?)').bind(Date.now(), 'LITE_CHE_DO', ss.u + ' @' + cn + ': ' + cd).run().catch(() => {});
+  return ok({ cn, cheDo: cd, phong: (results || []).length });
+}
+/* Tạo mã: phongId rỗng = tạo cho mọi phòng CHƯA có mã của chi nhánh; doi = đổi mã của 1 phòng (TV đang dùng mã cũ ra màn kích hoạt) */
+async function adminLiteMa(env, body){
+  const [ss, loi] = await litePhien(env, body); if(loi) return loi;
+  const cn = s(body.cn, 40), pid = s(body.phongId, 60), doi = body.doi === true;
+  if(!cn) return fail('missing_cn');
+  const { results } = await env.DB.prepare(`SELECT p.id, p.ten_phong, m.ma FROM order_phong p LEFT JOIN bmbl_ma m ON m.phong_id = p.id WHERE p.chi_nhanh_id = ?` + (pid ? ' AND p.id = ?' : ''))
+    .bind(...(pid ? [cn, pid] : [cn])).all();
+  const can = (results || []).filter(r => doi ? !!pid : !r.ma);
+  if(pid && !(results || []).length) return fail('not_found', 404, 'Không có phòng này ở chi nhánh đang chọn.');
+  const now = Date.now(); let n = 0;
+  for(const r of can){
+    for(let thu = 0; thu < 8; thu++){
+      const ma = liteMaMoi();
+      try{
+        await env.DB.prepare(`INSERT INTO bmbl_ma (phong_id, cn, ma, tao, doi) VALUES (?,?,?,?,0) ON CONFLICT(phong_id) DO UPDATE SET ma = excluded.ma, cn = excluded.cn, doi = ?,
+          kh_luc = 0, kh_dev = '', kh_may = '', kh_ip = '', kh_cach = ''`).bind(r.id, cn, ma, now, now).run();
+        n++; break;
+      }catch(e){ if(!/UNIQUE/i.test(String(e && e.message))) throw e; }   // trùng mã của phòng khác (rất hiếm): bốc lại
+    }
+    if(doi && r.ma) await call(roomStub(env, r.id), '/rotate', { id: r.id, kind: 'tv' });
+  }
+  if(n) await env.DB.prepare('INSERT INTO nhat_ky (luc, loai, noi_dung) VALUES (?,?,?)').bind(now, doi ? 'LITE_DOI_MA' : 'LITE_TAO_MA', ss.u + ' @' + cn + ': ' + n + ' phòng').run().catch(() => {});
+  return ok({ n });
+}
+async function adminLiteLuot(env, body){
+  const [, loi] = await litePhien(env, body); if(loi) return loi;
+  const id = s(body.roomId, 60); if(!id) return fail('missing_roomId');
+  const ph = await env.DB.prepare('SELECT id FROM order_phong WHERE id = ?').bind(id).first(); if(!ph) return fail('not_found', 404);
+  const r = await call(roomStub(env, id), '/luot', { id, why: 'admin' });
+  return r.ok ? ok({}) : fail('khong_luot', 409, r.error || 'Phòng không ở chế độ dự phòng.');
+}
+async function adminLiteGoTv(env, body){
+  const [ss, loi] = await litePhien(env, body); if(loi) return loi;
+  const id = s(body.roomId, 60); if(!id) return fail('missing_roomId');
+  const ph = await env.DB.prepare('SELECT id, chi_nhanh_id FROM order_phong WHERE id = ?').bind(id).first(); if(!ph) return fail('not_found', 404);
+  await call(roomStub(env, id), '/rotate', { id, kind: 'tv' });
+  await env.DB.prepare(`UPDATE bmbl_ma SET kh_luc = 0, kh_dev = '', kh_may = '', kh_ip = '', kh_cach = '' WHERE phong_id = ?`).bind(id).run();
+  await env.DB.prepare('INSERT INTO nhat_ky (luc, loai, noi_dung) VALUES (?,?,?)').bind(Date.now(), 'LITE_GO_TV', ss.u + ' @' + ph.chi_nhanh_id + ': ' + id).run().catch(() => {});
+  return ok({});
+}
+async function adminLiteCfg(env, body){
+  const [ss, loi] = await litePhien(env, body); if(loi) return loi;
+  if(body.cfg && typeof body.cfg === 'object'){
+    const v = liteCfgSach(body.cfg);
+    await env.DB.prepare(`INSERT INTO order_meta (k, v) VALUES ('lite_cfg', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`).bind(JSON.stringify(v)).run();
+    liteCfgCache.at = 0;
+    await env.DB.prepare('INSERT INTO nhat_ky (luc, loai, noi_dung) VALUES (?,?,?)').bind(Date.now(), 'LITE_CAI_DAT', ss.u + ': ' + JSON.stringify(v)).run().catch(() => {});
+  }
+  return ok({ cfg: await liteCfg(env) });
+}
+
+/* ============================================================
    Registry — mã ghép 6 số (1 bản duy nhất). Danh sách phòng nay nằm ở D1 của Order.
    ============================================================ */
 const TVPAIR_MS = 10 * 60 * 1000;                     // mã 6 số trên TV chưa gán phòng sống 10 phút (TV tự xin mã mới)
@@ -3387,6 +3614,11 @@ export class Registry extends DurableObject {
       return jres({ ok: true });
     }
 
+    /* BMBPlayer Lite: giới hạn số lần nhập mã kích hoạt theo mạng (20 lần / 10 phút) */
+    if(u.pathname === '/lite/rl'){
+      if(await this.limited('lk:', body.ip, 20)) return jres({ error: 'rl' }, 429);
+      return jres({ ok: true });
+    }
     /* Đời quyền thiết bị máy tính bảng của từng chi nhánh (tăng khi quản lý thu hồi) */
     if(u.pathname === '/dev/gen'){
       const k = 'dg:' + String(body.branch || ''); let g = (await this.ctx.storage.get(k)) || 1;
@@ -3443,9 +3675,9 @@ export class Room extends DurableObject {
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
   async cfg(){
-    const m = await this.ctx.storage.get(['open', 'since', 'session', 'genQ', 'genT', 'genB', 'tvIp', 'rid', 'moLuc', 'name', 'bname', 'branch', 'gone']);
+    const m = await this.ctx.storage.get(['open', 'since', 'session', 'genQ', 'genT', 'genB', 'tvIp', 'rid', 'moLuc', 'name', 'bname', 'branch', 'gone', 'lite']);
     return { open: !!m.get('open'), since: m.get('since') || 0, session: m.get('session') || 0, genQ: m.get('genQ') || 1, genT: m.get('genT') || 1, genB: m.get('genB') || 1,
-      tvIp: m.get('tvIp') || '', rid: m.get('rid') || '', moLuc: m.get('moLuc') || 0, name: m.get('name') || '', bname: m.get('bname') || '', branch: m.get('branch') || '', gone: !!m.get('gone') };
+      tvIp: m.get('tvIp') || '', rid: m.get('rid') || '', moLuc: m.get('moLuc') || 0, name: m.get('name') || '', bname: m.get('bname') || '', branch: m.get('branch') || '', gone: !!m.get('gone'), lite: !!m.get('lite') };   // lite = chi nhánh dự phòng (BMBPlayer Lite)
   }
   async mangOk(ip, c){ return netKey(ip) === c.tvIp || (!!c.branch && (await mangCo(this.env, c.branch, ip)).has); }
   async remember(id){ if(ID_RE.test(id || '')) this.nkRid = id; if(ID_RE.test(id || '') && (await this.ctx.storage.get('rid')) !== id) await this.ctx.storage.put('rid', id); }
@@ -3467,6 +3699,7 @@ export class Room extends DurableObject {
       try{ a.ok = false; a.reaped = 1; w.serializeAttachment(a); }catch(e){}
       try{ w.close(4007, 'stale'); }catch(e){}
       this.ghi('cat', { role, code: 4007, why: 'im >' + Math.round(han / 1000) + 's', im: Math.round((now - last) / 1000), ip: netKey(a.ip), isp: a.isp, tuoi: a.at ? Math.round((now - a.at) / 1000) : undefined });
+      if(role === 'tv' && !this.sockets('tv').length){ this.ctx.storage.put('tvOff', last); this.liteTt({ tv: 0, tv_luc: now }); }   // Lite: TV mất từ lúc im cuối
       n++;
     }
     return n;
@@ -3549,7 +3782,7 @@ export class Room extends DurableObject {
     c = c || await this.cfg();
     return Object.assign({ type: 'room', open: c.open, since: c.since, session: c.session, name: c.name, bname: c.bname, branch: c.branch, tv: this.tvSong(),
       remotes: this.sockets('remote').length, tablets: this.sockets('tablet').length, seek: await seekOn(this.env), nghe: ngheBat(await ngheCfg(this.env), c.branch), cl: (await this.ctx.storage.get('cl')) || 0,
-      hgOn: await hgOn(this.env, c.branch), hg: c.open ? await this.hgView() : null, tn: Date.now() }, extra || {});    // hg = nhắc giờ hát {end, min}; tn = giờ máy chủ (TV/điện thoại tự bù lệch đồng hồ)
+      hgOn: c.lite ? false : await hgOn(this.env, c.branch), hg: c.open && !c.lite ? await this.hgView() : null, lite: c.lite ? 1 : 0, tn: Date.now() }, extra || {});   // lite: ẩn gọi món / nhắc giờ    // hg = nhắc giờ hát {end, min}; tn = giờ máy chủ (TV/điện thoại tự bù lệch đồng hồ)
   }
   /* Phần riêng từng vai trò: TV nhận mã QR khách để vẽ ở góc màn hình, máy tính bảng nhận vé tìm bài */
   async roleExtra(c, role){
@@ -3558,7 +3791,7 @@ export class Room extends DurableObject {
       return (!c.open || !c.rid) ? { kp } : { gt: await guestTicket(this.env, c.rid), kp };
     }
     if(!c.open || !c.rid) return {};
-    if(role === 'tv') return { qr: await mkToken(this.env, c.rid, 'qr', c.genQ), lib: await libTv(this.env, c.branch) };
+    if(role === 'tv') return Object.assign({ qr: await mkToken(this.env, c.rid, 'qr', c.genQ), lib: await libTv(this.env, c.branch) }, c.lite ? { qn: await liteQn(this.env, c.rid, c.genQ) } : {});   // qn: chữ ký "đã thấy QR" (Lite)
     if(role === 'tablet') return { gt: await guestTicket(this.env, c.rid) };
     return {};
   }
@@ -3598,10 +3831,10 @@ export class Room extends DurableObject {
     for(const ws of this.ctx.getWebSockets('remote')){ try{ if((ws.deserializeAttachment() || {}).ok) ws.send(msg); ws.close(4001, 'closed'); }catch(e){} }
     if(n) this.ghi('cat', { role: 'remote', code: 4001, why: 'hết lượt/đóng phòng', n });
   }
-  async applyOpen(c, mo){                              // lượt mới: phiên mới + QR khách mới (QR lượt trước chết luôn)
-    await this.ghi('mo', { mo: mo || 0 });
+  async applyOpen(c, mo, why){                         // lượt mới: phiên mới + QR khách mới (QR lượt trước chết luôn)
+    await this.ghi('mo', why ? { mo: mo || 0, why } : { mo: mo || 0 });
     await this.endGuests();
-    await this.ctx.storage.put({ open: true, since: mo || Date.now(), moLuc: mo, session: c.session + 1, genQ: c.genQ + 1 });
+    await this.ctx.storage.put({ open: true, since: mo || Date.now(), moLuc: mo, session: c.session + 1, genQ: c.genQ + 1, may: {}, luotDung: 0, luotAct: Date.now() });   // may/luot*: chỉ chế độ Lite dùng
     await this.ctx.storage.delete(['last', 'svc', 'pend']);
     await this.hgBo();
     await this.broadcastRoom();
@@ -3613,6 +3846,79 @@ export class Room extends DurableObject {
     await this.hgBo();
     await this.endGuests();
     await this.broadcastRoom({ reason: 'closed' });     // TV và máy tính bảng vẫn nối, chỉ chuyển sang "phòng chưa mở"
+  }
+  /* ---- BMBPlayer Lite (xem khối "BMBPlayer Lite" ở trên Registry) ---- */
+  liteTt(o){                                           // ghi tình trạng phòng cho màn admin (chỉ chi nhánh dự phòng); chạy nền, không chờ
+    const pr = (async () => {
+      const c = await this.cfg(); if(!c.lite || !c.rid || !this.env.DB) return;
+      const k = Object.keys(o).filter(x => ['tv', 'tv_luc', 'khach', 'khach_luc', 'luot_luc', 'app'].includes(x)); if(!k.length) return;
+      await liteBang(this.env);
+      await this.env.DB.prepare(`INSERT INTO bmbl_tt (phong_id, cn, ${k.join(', ')}) VALUES (?, ?, ${k.map(() => '?').join(', ')})
+        ON CONFLICT(phong_id) DO UPDATE SET cn = excluded.cn, ${k.map(x => x + ' = excluded.' + x).join(', ')}`).bind(c.rid, c.branch || '', ...k.map(x => o[x])).run();
+    })().catch(err => console.error('liteTt', err));
+    try{ this.ctx.waitUntil(pr); }catch(e){}
+    return pr;
+  }
+  async luotMoi(why){                                  // lượt khách mới: QR mới, điện thoại lượt trước ra, hàng chờ xoá (applyOpen)
+    const c = await this.cfg();
+    if(!c.lite) return { ok: false, error: 'Phòng không ở chế độ dự phòng.' };
+    await this.applyOpen(c, Date.now(), why || 'luot');
+    this.liteTt({ khach: 0, luot_luc: Date.now() });
+    return { ok: true };
+  }
+  async liteHen(t){ const cur = await this.ctx.storage.getAlarm(); if(!cur || cur > t) await this.ctx.storage.setAlarm(t); }
+  /* Điện thoại / máy tính bảng xin vào (sau 'sync'). Trả [mã đóng, lý do] nếu từ chối, null nếu cho vào.
+     Máy mới hoặc máy hết vé phải có chữ ký QR còn hạn (vừa nhìn thấy QR trên TV); máy đang trong hạn vé thì nối lại thoải mái (đổi wifi / 4G không sao). */
+  async liteVao(ws, a0, c){
+    const cf = await liteCfg(this.env), now = Date.now(), han = cf.phien * litePhut(this.env);
+    const may = (await this.ctx.storage.get('may')) || {}, key = a0.dev || '';
+    let rec = key ? may[key] : null;
+    if(!rec || now - rec.t0 > han){
+      if(!(await liteQnOk(this.env, c.rid, c.genQ, a0.qn))) return [4008, rec ? 'hetgio' : 'quetlai'];
+      rec = { t0: now };
+      if(key) may[key] = rec;
+    }
+    const khac = this.sockets('remote').filter(w => w !== ws);
+    if(khac.length >= cf.may){                         // đủ máy: đẩy máy lâu nhất không bấm gì (thường là máy của khách lượt trước)
+      let cu = null, cuT = Infinity;
+      for(const w of khac){ const a = w.deserializeAttachment() || {}, last = Math.max(+a.at || 0, +a.lx || 0); if(last < cuT){ cuT = last; cu = w; } }
+      if(cu){
+        const a = cu.deserializeAttachment() || {};
+        try{ a.ok = false; a.reaped = 1; cu.serializeAttachment(a); }catch(e){}
+        if(a.dev) delete may[a.dev];                    // máy bị đẩy muốn vào lại phải quét QR mới
+        try{ cu.send(JSON.stringify(await this.roomMsg(c, { reason: 'out' }))); cu.close(4009, 'out'); }catch(e){}
+        await this.ghi('cat', { role: 'remote', code: 4009, why: 'máy mới vào, phòng đủ ' + cf.may + ' máy', dev: (a.dev || '').slice(0, 8), ip: netKey(a.ip), isp: a.isp });
+      }
+    }
+    for(const k of Object.keys(may)) if(now - may[k].t0 > han) delete may[k];
+    const ks = Object.keys(may); if(ks.length > 60) for(const k of ks.sort((x, y) => may[x].t0 - may[y].t0).slice(0, ks.length - 60)) delete may[k];
+    const dau = !(await this.ctx.storage.get('luotDung'));
+    await this.ctx.storage.put({ may, luotDung: 1, luotAct: now });
+    a0.t0 = rec.t0;
+    if(dau && this.env.DB){ const pr = liteBaoDung(this.env, c.branch, c.name).catch(err => console.error('liteBaoDung', err)); try{ this.ctx.waitUntil(pr); }catch(e){} }
+    await this.liteHen(now + liteTickMs(this.env));
+    return null;
+  }
+  /* Alarm của phòng Lite: (1) điện thoại quá hạn vé → ra (mã 4008, quét lại QR); (2) phòng có khách mà im quá cf.im phút → lượt mới.
+     Trả true nếu còn cần xem lại sớm (còn khách / lượt đang dùng). */
+  async liteTick(){
+    const c = await this.cfg(); if(!c.lite || !c.open) return false;
+    const cf = await liteCfg(this.env), now = Date.now(), han = cf.phien * litePhut(this.env);
+    let doi = false;
+    for(const w of this.sockets('remote')){
+      const a = w.deserializeAttachment() || {};
+      if(!a.t0 || now - a.t0 <= han) continue;
+      try{ a.ok = false; a.reaped = 1; w.serializeAttachment(a); }catch(e){}
+      try{ w.send(JSON.stringify(await this.roomMsg(c, { reason: 'hetgio' }))); w.close(4008, 'hetgio'); }catch(e){}
+      await this.ghi('cat', { role: 'remote', code: 4008, why: 'hết hạn vé ' + Math.round(cf.phien / 6) / 10 + ' giờ', dev: (a.dev || '').slice(0, 8), ip: netKey(a.ip), isp: a.isp });
+      doi = true;
+    }
+    const m = await this.ctx.storage.get(['luotDung', 'luotAct']);
+    let act = +m.get('luotAct') || 0;
+    if(this.sockets('tv').length){ const ph = await this.phatTt(); if(ph.st === 'phat' || ph.st === 'diem'){ act = now; await this.ctx.storage.put('luotAct', now); } }
+    if(m.get('luotDung') && act && now - act > cf.im * litePhut(this.env)){ await this.luotMoi('im'); return false; }
+    if(doi){ await this.broadcastRoom(); this.liteTt({ khach: this.sockets('remote').length, khach_luc: now }); }
+    return !!m.get('luotDung') || this.sockets('remote').length > 0;
   }
   /* ---- Nhắc giờ hát (xem khối hgCfg ở trên) ---- */
   async hgView(){ const h = await this.ctx.storage.get('hg'); return h && h.end ? { end: h.end, min: h.min } : null; }
@@ -3680,6 +3986,17 @@ export class Room extends DurableObject {
     const meta = { name: String(row.ten_phong || ''), bname: String(row.ten_cn || ''), branch: String(row.chi_nhanh_id || ''), gone: false };
     const changedMeta = meta.name !== c.name || meta.bname !== c.bname || meta.branch !== c.branch || c.gone;
     if(changedMeta){ await this.ctx.storage.put(meta); c = Object.assign(c, meta); }
+    /* 12/2026 BMBPlayer Lite: chi nhánh dự phòng không có quầy mở/đóng phòng → phòng luôn mở, lượt khách do Room tự đổi (xem liteTick / luotMoi) */
+    let lite = false;
+    try{ const r2 = await this.env.DB.prepare(`SELECT che_do FROM bmbl_cn WHERE cn = ?`).bind(meta.branch).first(); lite = !!(r2 && r2.che_do === 'du_phong'); }
+    catch(e){ lite = /no such table/i.test(String(e && e.message)) ? false : c.lite; }   // chưa có bảng = mọi chi nhánh là chính; D1 lỗi tạm = giữ như cũ
+    const doiLite = lite !== c.lite;
+    if(doiLite){ await this.ctx.storage.put('lite', lite); c.lite = lite; await this.ghi('chedo', { lite: lite ? 1 : 0 }); }
+    if(lite){
+      if(!c.open) await this.applyOpen(c, Date.now(), 'lite');
+      else if(changedMeta || doiLite) await this.broadcastRoom();
+      return await this.cfg();
+    }
     const open = !!row.dang_mo, mo = +row.mo_luc || 0;
     if(open && (!c.open || mo !== c.moLuc)) await this.applyOpen(c, mo);
     else if(!open && c.open) await this.applyClose(c);
@@ -3695,6 +4012,11 @@ export class Room extends DurableObject {
     }
     let next = 0;
     if(this.ctx.getWebSockets('tv').length){ this.reapStale(); await this.syncDb(); next = Date.now() + RESYNC_MS; }
+    if((await this.cfg()).lite){                         // Lite: vé điện thoại hết giờ, phòng im → lượt mới; xem lại 2 phút/lần khi có khách
+      const can = await this.liteTick(), tk = liteTickMs(this.env);
+      if(can) next = next ? Math.min(next, Date.now() + tk) : Date.now() + tk;
+      else if(!next && this.ctx.getWebSockets('remote').length) next = Date.now() + RESYNC_MS;
+    }
     const h2 = await this.ctx.storage.get('hg');
     if(h2 && !h2.sent) next = next ? Math.min(next, h2.end) : h2.end;
     if(next) await this.ctx.storage.setAlarm(next);
@@ -3736,7 +4058,8 @@ export class Room extends DurableObject {
     }
     await this.remember(String(body.id || ''));
     if(u.pathname === '/status') return jres(await this.status(body));
-    if(u.pathname === '/sync'){ const c = await this.syncDb(); return jres({ ok: true, open: c.open }); }
+    if(u.pathname === '/sync'){ const c = await this.syncDb(); return jres({ ok: true, open: c.open, lite: c.lite }); }
+    if(u.pathname === '/luot'){ await this.syncDb(); return jres(await this.luotMoi(String(body.why || 'admin').slice(0, 12))); }   // Lite: admin bấm Lượt khách mới
     if(u.pathname === '/nhatky') return jres({ nk: (await this.ctx.storage.get('nk')) || [] });
     if(u.pathname === '/cl'){                            // giới hạn chất lượng video trên TV phòng này (0 = tự động): TV nhận cờ cl trong tin 'room'
       const cl = KN_CL.includes(+body.cl) ? +body.cl : 0;
@@ -3814,20 +4137,28 @@ export class Room extends DurableObject {
     if(role === 'remote'){
       this.ctx.acceptWebSocket(server, ['remote']);
       const dev = /^[\w-]{6,40}$/.test(u.searchParams.get('d') || '') ? u.searchParams.get('d') : '';
-      server.serializeAttachment({ role, ip, id: t.id, n: 0, t: 0, ok: false, dev, at: Date.now(), isp: mx.isp, ua: mx.ua });
+      server.serializeAttachment({ role, ip, id: t.id, n: 0, t: 0, ok: false, dev, at: Date.now(), isp: mx.isp, ua: mx.ua, qn: String(u.searchParams.get('n') || '').slice(0, 40) || undefined });   // qn: chữ ký QR (Lite)
       await this.ghi('noi', Object.assign({ role, dev: dev.slice(0, 8), ip: netKey(ip) }, mx));   // chưa cho vào: chờ 'sync' mới kiểm phòng mở / mạng / số máy
       return new Response(null, { status: 101, webSocket: client });
     }
+    let luotTv = false;
     if(role === 'tv'){
+      let gapTv = -1;                                    // Lite: TV vắng bao lâu (giây) trước lần nối này
       for(const old of this.sockets('tv')){
         const oa = old.deserializeAttachment() || {};
         let last = Math.max(+oa.at || 0, +oa.t || 0);
         try{ const ts = this.ctx.getWebSocketAutoResponseTimestamp(old); if(ts) last = Math.max(last, ts.getTime()); }catch(e){}
         const im = last ? Math.round((Date.now() - last) / 1000) : -1;
+        if(im > gapTv) gapTv = im;
         try{ oa.ok = false; oa.reaped = 1; old.serializeAttachment(oa); }catch(e){}      // không đếm nữa, không bị dọn/ghi nhật ký lần 2
         try{ old.send(JSON.stringify({ type: 'room', open: c.open, replaced: true })); old.close(4000, 'replaced'); }catch(e){}
         await this.ghi('cat', Object.assign(im > 40 ? { role: 'tv', code: 4000, why: 'dọn kết nối ma cũ của TV (TV nối lại)', im } : { role: 'tv', code: 4000, why: 'TV mới thay TV cũ', im }, { ip: netKey(oa.ip), isp: oa.isp }));
       }
+      if(c.lite && c.open){                              // Lite: TV bật lại sau khi tắt quá tvve phút (thường là cúp CB) = khách mới → lượt mới
+        if(gapTv < 0){ const off = +(await this.ctx.storage.get('tvOff')) || 0; if(off) gapTv = (Date.now() - off) / 1000; }
+        luotTv = gapTv * 1000 >= (await liteCfg(this.env)).tvve * litePhut(this.env);
+      }
+      await this.ctx.storage.delete('tvOff');
       await this.ctx.storage.put('tvIp', netKey(ip));
       if(c.branch) await mangHoc(this.env, c.branch, ip);   // TV của chi nhánh nối vào: nhớ IP (kể cả đường mạng thứ 2)
       if(!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + RESYNC_MS);
@@ -3835,7 +4166,9 @@ export class Room extends DurableObject {
     this.ctx.acceptWebSocket(server, [role]);
     server.serializeAttachment({ role, ip, id: t.id, n: 0, t: 0, ok: true, at: Date.now(), isp: mx.isp, ua: mx.ua, ak: role === 'tv' && u.searchParams.get('ak') === '1' ? 1 : 0 });   // ak: trang TV mới biết báo nhận lệnh
     await this.ghi('noi', Object.assign({ role, ip: netKey(ip) }, mx));
-    await this.broadcastRoom();                          // báo số máy đang nối cho mọi bên
+    if(luotTv) await this.luotMoi('tv_ve');              // Lite: QR mới, điện thoại lượt trước ra (luotMoi tự báo mọi bên)
+    else await this.broadcastRoom();                     // báo số máy đang nối cho mọi bên
+    if(role === 'tv' && c.lite){ const av = /BMBPlayer(?:Lite)?App\/([\w.]+)/.exec(req.headers.get('User-Agent') || ''); this.liteTt({ tv: 1, tv_luc: Date.now(), app: av ? av[1].slice(0, 16) : 'web' }); }
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -3848,10 +4181,11 @@ export class Room extends DurableObject {
         this.reapRemotes(ws, a0);                         // bỏ kết nối "ma" trước khi đếm số máy (xem reapRemotes)
         this.reapStale();                                 // TV / máy tính bảng ma: roomMsg bên dưới báo đúng TV còn nối hay không
         const net = this.env.NET_CHECK || 'off', off = net !== 'off' && c.tvIp && !(await this.mangOk(a0.ip, c));
-        const deny = !c.open ? [4003, 'notopen'] : (off && net === 'on') ? [4004, 'network'] : this.sockets('remote').length >= MAX_REMOTES ? [4005, 'full'] : null;
+        const deny = !c.open ? [4003, 'notopen'] : (off && net === 'on') ? [4004, 'network'] : c.lite ? await this.liteVao(ws, a0, c) : this.sockets('remote').length >= MAX_REMOTES ? [4005, 'full'] : null;   // Lite: vé theo giờ, đủ máy thì đẩy máy im lâu nhất
         if(deny){ try{ ws.send(JSON.stringify(await this.roomMsg(c, { id: a0.id, reason: deny[1] }))); ws.close(deny[0], deny[1]); }catch(e){} await this.ghi('tuchoi', { role: 'remote', code: deny[0], why: deny[1], dem: this.sockets('remote').length, dev: (a0.dev || '').slice(0, 8), ip: netKey(a0.ip), isp: a0.isp }); return; }
         a0.ok = true; a0.off = !!off; ws.serializeAttachment(a0);
         await this.broadcastRoom();
+        if(c.lite) this.liteTt({ khach: this.sockets('remote').length, khach_luc: Date.now() });
       }
       const extra = a0.role === 'remote' ? { gt: c.open ? await guestTicket(this.env, a0.id) : '' } : await this.roleExtra(c, a0.role);
       ws.send(JSON.stringify(await this.roomMsg(c, Object.assign({ id: a0.id, you: a0.role }, extra))));
@@ -3978,9 +4312,25 @@ export class Room extends DurableObject {
       return;
     }
 
+    if(m.type === 'qn'){                                 // Lite: TV xin chữ ký QR mới (5 phút/lần) để vẽ lại QR khách
+      if(a.role !== 'tv' || now - (a.qnT || 0) < 20000) return;
+      a.qnT = now; try{ ws.serializeAttachment(a); }catch(e){}
+      const c = await this.cfg(); if(!c.lite || !c.open || !c.rid) return;
+      try{ ws.send(JSON.stringify({ type: 'qn', qn: await liteQn(this.env, c.rid, c.genQ), qr: await mkToken(this.env, c.rid, 'qr', c.genQ) })); }catch(e){}
+      return;
+    }
+
+    if(m.type === 'luot'){                               // Lite: nhân viên bấm "Lượt khách mới" ở menu ẩn của app trên TV
+      if(a.role !== 'tv' || now - (a.luotT || 0) < 10000) return;
+      a.luotT = now; try{ ws.serializeAttachment(a); }catch(e){}
+      await this.luotMoi('nv');
+      return;
+    }
+
     if(a.role === 'remote' || a.role === 'tablet'){
       if(!a.ok || data.length > MAX_MSG || m.type !== 'cmd') return;
       const c = await this.cfg(); if(!c.open) return;
+      if(c.lite){ a.lx = now; try{ ws.serializeAttachment(a); }catch(e){} await this.ctx.storage.put('luotAct', now); }   // Lite: phòng còn người dùng (không tính là im); lx = máy này bấm lần cuối
       const p = m.payload || {}; if(!ACTIONS.has(p.action)) return;
       const cid = CMD_TTL[p.action] && CID_RE.test(m.cid || '') ? m.cid : '';
       /* age = tuổi lệnh do máy gửi tự đo (không phụ thuộc đồng hồ máy): hạn tính từ lúc khách bấm, không phải lúc máy chủ nhận.
@@ -4066,6 +4416,8 @@ export class Room extends DurableObject {
     const wasOk = a.ok, wasReaped = a.reaped;
     try{ a.ok = false; ws.serializeAttachment(a); }catch(e){}                        // socket đang đóng không còn được đếm (TV nối lại ngay sau đó không bị coi là 'thay TV cũ')
     if(!wasReaped && code < 4000 && (wasOk || a.role !== 'remote')) await this.ghi('dut', { role: a.role, code, why: String(reason || '').slice(0, 30), tuoi: a.at ? Math.round((Date.now() - a.at) / 1000) : undefined, dev: (a.dev || '').slice(0, 8) || undefined, ip: netKey(a.ip), isp: a.isp });   // máy tự rớt (mạng/ngủ/đóng app); socket do server cắt đã ghi dòng 'cat'
+    if(a.role === 'tv' && !wasReaped && !this.sockets('tv').length){ await this.ctx.storage.put('tvOff', Date.now()); this.liteTt({ tv: 0, tv_luc: Date.now() }); }   // Lite: mốc TV tắt (TV về sau lâu = lượt mới)
+    else if(a.role === 'remote' && wasOk) this.liteTt({ khach: this.sockets('remote').length, khach_luc: Date.now() });
     await this.broadcastRoom();
   }
   async webSocketError(ws){
@@ -4808,18 +5160,27 @@ async function monAnhDoc(env, h) {
      PUT /api/admin/apk?vc=&vn=&pk=   (header x-session)   tải lên + phát hành
      GET /api/app/ver                  {vc, vn, url}       công khai — APK hỏi để tự cập nhật
      GET /app.apk                      file APK mới nhất   công khai
+   12/2026 thêm kênh BMBPlayer Lite (gói riêng vn.boommusicbox.bmbplayer.lite, app dự phòng không quầy):
+     kênh do TÊN GÓI trong file quyết định (không chọn tay → không phát nhầm kênh); Lite giữ ở apk/BMBPlayer-lite.apk, khoá lite_vc/lite_vn/...
+     GET /api/app/ver?k=lite → {vc, vn, url:/lite.apk};  GET /lite.apk
    ============================================================ */
 const APK_KEY = 'apk/BMBPlayer.apk';
 const APK_MAX = 60 * 1024 * 1024;
 const APK_PKG = 'vn.boommusicbox.bmbplayer';
+const APK_KENH = {
+  full: { key: APK_KEY, pk: APK_PKG, tep: 'BMBPlayer.apk', pre: '', ten: 'BMBPlayer', duong: '/app.apk' },
+  lite: { key: 'apk/BMBPlayer-lite.apk', pk: 'vn.boommusicbox.bmbplayer.lite', tep: 'BMBPlayer-Lite.apk', pre: 'lite_', ten: 'BMBPlayer Lite', duong: '/lite.apk' }
+};
+const apkKenhCuaGoi = pk => Object.keys(APK_KENH).find(k => APK_KENH[k].pk === pk) || '';
 async function apkBang(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS order_app_phat_hanh (khoa TEXT PRIMARY KEY, gia_tri TEXT NOT NULL DEFAULT \'\')').run();
 }
-async function apkPhienBan(env) {
+async function apkPhienBan(env, kenh) {
+  const pre = (APK_KENH[kenh] || APK_KENH.full).pre;
   try {
     await apkBang(env);
-    const { results } = await env.DB.prepare(`SELECT khoa, gia_tri FROM order_app_phat_hanh WHERE khoa IN ('vc','vn','luc','kb')`).all();
-    const m = {}; for (const r of results) m[r.khoa] = r.gia_tri;
+    const { results } = await env.DB.prepare(`SELECT khoa, gia_tri FROM order_app_phat_hanh WHERE khoa IN (?,?,?,?)`).bind(pre + 'vc', pre + 'vn', pre + 'luc', pre + 'kb').all();
+    const m = {}; for (const r of results) m[r.khoa.slice(pre.length)] = r.gia_tri;
     return { vc: Number(m.vc) || 0, vn: m.vn || '', luc: Number(m.luc) || 0, kb: Number(m.kb) || 0 };
   } catch (e) { return { vc: 0, vn: '', luc: 0, kb: 0 }; }
 }
@@ -4833,23 +5194,26 @@ async function apkPhatHanh(req, env, u, ch) {
   const vc = Math.floor(Number(u.searchParams.get('vc')));
   const vn = s(u.searchParams.get('vn') || '', 20), pk = s(u.searchParams.get('pk') || '', 80);
   if (!(vc >= 1 && vc < 1e9) || !vn || !/^[0-9A-Za-z._-]+$/.test(vn)) return jres({ ok: false, error: 'ver', msg: 'Thiếu hoặc sai versionCode / versionName.' }, 400, ch);
-  if (pk !== APK_PKG) return jres({ ok: false, error: 'pkg', msg: 'Đây không phải APK BMBPlayer (' + APK_PKG + ').' }, 400, ch);
-  const cu = await apkPhienBan(env);
-  if (vc <= cu.vc) return jres({ ok: false, error: 'vc_thap', msg: 'versionCode ' + vc + ' không lớn hơn bản đang phát hành (' + cu.vc + '). Máy sẽ không cập nhật được.' }, 409, ch);
+  const kenh = apkKenhCuaGoi(pk), K = APK_KENH[kenh];
+  if (!K) return jres({ ok: false, error: 'pkg', msg: 'Đây không phải APK BMBPlayer hay BMBPlayer Lite (' + APK_PKG + ', ' + APK_KENH.lite.pk + ').' }, 400, ch);
+  const kHoi = s(u.searchParams.get('k') || '', 10);
+  if (kHoi && kHoi !== kenh) return jres({ ok: false, error: 'kenh', msg: 'File là ' + K.ten + ' nhưng đang phát hành vào kênh khác. Chọn lại file.' }, 400, ch);
+  const cu = await apkPhienBan(env, kenh);
+  if (vc <= cu.vc) return jres({ ok: false, error: 'vc_thap', msg: 'versionCode ' + vc + ' không lớn hơn bản ' + K.ten + ' đang phát hành (' + cu.vc + '). Máy sẽ không cập nhật được.' }, 409, ch);
   const len = Number(req.headers.get('content-length') || 0);
   if (!len || len > APK_MAX) return jres({ ok: false, error: 'size', msg: 'File rỗng hoặc quá lớn (tối đa 60 MB).' }, 413, ch);
   const buf = await req.arrayBuffer();
   const mag = new Uint8Array(buf.slice(0, 4));
   if (buf.byteLength !== len || mag[0] !== 0x50 || mag[1] !== 0x4B) return jres({ ok: false, error: 'khong_phai_apk', msg: 'File không phải APK (zip).' }, 400, ch);
-  await env.FILES.put(APK_KEY, buf, { httpMetadata: { contentType: 'application/vnd.android.package-archive', contentDisposition: 'attachment; filename="BMBPlayer.apk"' } });
+  await env.FILES.put(K.key, buf, { httpMetadata: { contentType: 'application/vnd.android.package-archive', contentDisposition: 'attachment; filename="' + K.tep + '"' } });
   await apkBang(env);
   const now = Date.now();
   await env.DB.batch([
     ...[['vc', String(vc)], ['vn', vn], ['luc', String(now)], ['kb', String(len)]].map(([k, v]) =>
-      env.DB.prepare('INSERT INTO order_app_phat_hanh (khoa, gia_tri) VALUES (?,?) ON CONFLICT(khoa) DO UPDATE SET gia_tri = excluded.gia_tri').bind(k, v)),
-    ghiNhatKy(env, 'APK_RELEASE', ss.u + ' phát hành BMBPlayer ' + vn + ' (' + vc + '), ' + Math.round(len / 1024) + ' KB')
+      env.DB.prepare('INSERT INTO order_app_phat_hanh (khoa, gia_tri) VALUES (?,?) ON CONFLICT(khoa) DO UPDATE SET gia_tri = excluded.gia_tri').bind(K.pre + k, v)),
+    ghiNhatKy(env, 'APK_RELEASE', ss.u + ' phát hành ' + K.ten + ' ' + vn + ' (' + vc + '), ' + Math.round(len / 1024) + ' KB')
   ]);
-  return jres({ ok: true, vc, vn }, 200, ch);
+  return jres({ ok: true, vc, vn, kenh }, 200, ch);
 }
 
 /* ---------- Báo cáo sáng (7h55 mỗi ngày, gửi Telegram cho admin) ----------
@@ -5200,13 +5564,15 @@ export default {
 
     /* Phát hành / tự cập nhật APK (xem khối "Phát hành APK" phía trên) */
     if(u.pathname === '/api/app/ver' && req.method === 'GET'){
-      const v = await apkPhienBan(env);
-      return jres({ vc: v.vc, vn: v.vn, url: u.origin + '/app.apk' }, 200, { 'Access-Control-Allow-Origin': '*' });
+      const kenh = u.searchParams.get('k') === 'lite' ? 'lite' : 'full';
+      const v = await apkPhienBan(env, kenh);
+      return jres({ vc: v.vc, vn: v.vn, url: u.origin + APK_KENH[kenh].duong }, 200, { 'Access-Control-Allow-Origin': '*' });
     }
-    if(u.pathname === '/app.apk' && req.method === 'GET'){
-      const o = env.FILES ? await env.FILES.get(APK_KEY) : null;
-      if(!o) return new Response('Chưa phát hành bản APK nào.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
-      return new Response(o.body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="BMBPlayer.apk"', 'content-length': String(o.size), 'cache-control': 'no-store' } });
+    if((u.pathname === '/app.apk' || u.pathname === '/lite.apk') && req.method === 'GET'){
+      const K = APK_KENH[u.pathname === '/lite.apk' ? 'lite' : 'full'];
+      const o = env.FILES ? await env.FILES.get(K.key) : null;
+      if(!o) return new Response('Chưa phát hành bản ' + K.ten + ' nào.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      return new Response(o.body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="' + K.tep + '"', 'content-length': String(o.size), 'cache-control': 'no-store' } });
     }
     if(u.pathname === '/api/admin/apk'){
       const ch0 = cors(req, env), org = req.headers.get('Origin');
@@ -5215,7 +5581,7 @@ export default {
       if(req.method === 'GET'){                                   // quay.html hỏi bản đang phát hành (cần phiên quầy)
         const ss = await getSession(env, { session: req.headers.get('x-session') || '' }).catch(() => null);
         if(!ss) return jres({ ok: false, error: 'unauthorized' }, 401, ch0);
-        return jres(Object.assign({ ok: true, r2: !!env.FILES }, await apkPhienBan(env)), 200, ch0);
+        return jres(Object.assign({ ok: true, r2: !!env.FILES }, await apkPhienBan(env, 'full'), { lite: await apkPhienBan(env, 'lite') }), 200, ch0);
       }
       if(req.method === 'PUT') return apkPhatHanh(req, env, u, ch0);
       return jres({ ok: false, error: 'method' }, 405, ch0);
@@ -5304,6 +5670,13 @@ export default {
       const r = await callR(roomStub(env, t.id), '/tbclaim', { r: body.r, ip });
       if(r.status === 200 && r.data.tok) r.data.dv = await mkDev(env, branch);
       return jres(r.data, r.status, ch);
+    }
+    /* BMBPlayer Lite: kích hoạt TV bằng mã phòng 8 số — gõ trên TV (/kh) hoặc điện thoại kèm mã 6 số trên TV (/ghep, trang kh.html) */
+    if((u.pathname === '/api/lite/kh' || u.pathname === '/api/lite/ghep') && req.method === 'POST'){
+      if(!originOk) return jres({ error: 'origin' }, 403, ch);
+      const body = await req.json().catch(() => ({}));
+      const [st, d] = await liteKichHoat(env, ip, body, u.pathname === '/api/lite/kh' ? 'tv' : 'dt').catch(e => { console.error('liteKichHoat', e); return [500, { error: 'Lỗi máy chủ, thử lại sau ít phút.' }]; });
+      return jres(d, st, ch);
     }
     if(u.pathname === '/api/tokcheck' && req.method === 'POST'){
       if(!originOk) return jres({ error: 'origin' }, 403, ch);

@@ -34,7 +34,8 @@
     /* 11/2026: TV ping 10 giây/lần (trước 25), im 35 giây là tự nối lại (trước 100) → mạng TV đứt ngầm được phát hiện trong ~40 giây thay vì ~2 phút.
        Ping do Cloudflare tự trả lời ('pong') nên không đánh thức máy chủ phòng. ak=1: trang TV này biết báo đã nhận lệnh (xem bên dưới). */
     const PING_MS = isTv ? 10000 : 25000, SILENT_MS = isTv ? 35000 : 100000, OPEN_MS = isTv ? 8000 : 12000;
-    const url = api.replace(/^http/, 'ws') + '/ws?role=' + wsRole + '&r=' + encodeURIComponent(token) + (dev ? '&d=' + encodeURIComponent(dev) : '') + (isTv ? '&ak=1' : '');
+    const url = api.replace(/^http/, 'ws') + '/ws?role=' + wsRole + '&r=' + encodeURIComponent(token) + (dev ? '&d=' + encodeURIComponent(dev) : '') + (isTv ? '&ak=1' : '')
+      + (wsRole === 'remote' && /^\d{1,12}\.[\w-]{12}$/.test(p.get('n') || '') ? '&n=' + encodeURIComponent(p.get('n')) : '');   // 12/2026 BMBPlayer Lite: chữ ký "đã thấy QR" in kèm QR trên TV
     const persistent = wsRole !== 'remote';               // TV và máy tính bảng: luôn chờ / nối lại, không bỏ cuộc
     const ch = { ws: true, role: wsRole, tablet: wsRole === 'tablet', token, roomId: token.split('.')[0], onmessage: null, onroom: null, onstatus: null, status: 'connecting', last: null };
     let sock = null, tries = 0, timer = null, ping = null, openT = null, stopped = false, waitedSince = 0, checking = false, lastRx = Date.now();
@@ -174,6 +175,7 @@
           waitedSince = waitedSince || Date.now();
           if(Date.now() - waitedSince < 300000){ setStatus('waiting'); return schedule(6000); }
         }
+        if(c === 4008 || c === 4009){ stopped = true; setStatus(c === 4008 ? 'quetlai' : 'out'); return; }   // BMBPlayer Lite: hết hạn vé / phòng đủ máy, máy này bị nhường → quét lại QR trên TV
         if(c === 4000 || c === 4001 || c === 4002 || c === 4004 || c === 4005 || c === 4003){
           stopped = true; setStatus(c === 4001 ? 'ended' : c === 4002 ? 'rotated' : c === 4004 ? 'network' : c === 4005 ? 'full' : c === 4000 ? 'replaced' : 'expired');
           return;

@@ -55,7 +55,7 @@
   body.hasSeek .list{padding-bottom:244px}
   .secHead{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0 3px; font-size:14px}
   .secAct{display:flex; gap:6px; flex:0 0 auto}
-  .secAct button.gateBtn{flex:1; padding:12px 14px; font-weight:800; font-size:15px; color:#2b1b00; background:linear-gradient(90deg,#ffd21f,#ffb300); border:0; border-radius:12px; box-shadow:0 2px 10px rgba(255,190,0,.35)}
+  .secAct button.gateBtn{flex:1; padding:12px 14px; font-weight:700; font-size:15px; color:#4a1d8f; background:#fff; border:2px solid #7c3aed; border-radius:12px}
   .hotTabs{display:inline-flex; background:#0e0e16; border:1px solid var(--line); border-radius:12px; padding:3px; gap:3px}
   .secAct .hotTabs button{background:transparent; color:var(--quiet, #9aa0b4); border:none; padding:6px 10px; border-radius:9px; font-weight:700}
   .secAct .hotTabs button.on{background:var(--accent); color:#fff}
@@ -1178,7 +1178,6 @@ async function searchViaKho(raw, term, force){
     if(w.length){
       const wd = { source:'web', items:w, groups:d.groups };
       cache.set(ck, wd); renderYT(wd, term, false, en);
-      if(staffView()) $('results').insertBefore(el('div', 'hint', 'Tìm qua trang YouTube (thử nghiệm) vì hết lượt API hoặc API không ra bài.'), $('results').children[1] || null);
       return;
     }
   }
@@ -1240,7 +1239,7 @@ function showGate(raw, n){
   gateFor = raw;
   const box = $('results'); box.replaceChildren();
   const act = el('div', 'secAct');       // luôn hiện (kể cả khi hết lượt API: còn lối thoát đọc trang YouTube)
-  act.append(btn(staffView() ? '🔎 Chưa thấy bài cần tìm? Tìm thêm trên YouTube' : '🔎 Chưa thấy bài cần tìm? Bấm đây để tìm thêm', 'gateBtn', () => search(true)));
+  act.append(btn('🔎 Chưa thấy bài cần tìm? Bấm để tìm thêm', 'gateBtn', () => search(true)));
   box.append(act);
   $('khoSec').scrollIntoView({ behavior:'smooth', block:'start' });
 }
@@ -1251,7 +1250,7 @@ function resultsHead(title){
 }
 function renderYT(d, term, fromCache, en){
   const box = $('results'); box.replaceChildren();
-  box.append(resultsHead(staffView() ? 'YouTube: “' + term + '”' : 'Kết quả: “' + term + '”'));
+  box.append(resultsHead(d.source === 'web' ? 'Bài bổ sung thêm từ YouTube' : staffView() ? 'YouTube: “' + term + '”' : 'Kết quả: “' + term + '”'));
   const items = d.items || [];
   if(items.length) items.forEach(v => box.append(khoRow(v, { en })));
   else box.append(el('div', 'hint', staffView() ? 'YouTube không có bản phát được cho từ khoá này.' : 'Chưa tìm thấy bài phù hợp với từ khoá này.'));
@@ -2753,6 +2752,8 @@ const BANNER = {
   full:'Phòng đã đủ số điện thoại kết nối. Vui lòng nhờ nhân viên hỗ trợ.',
   replaced:'Phòng đã chuyển sang thiết bị khác.', dup:'Phòng đang mở ở một tab khác trên máy này. Hãy dùng tab đó (hoặc tải lại trang này).', expired:'Không nối được phòng. Vui lòng quét lại mã QR trên TV.',
   offline:'Mất kết nối, đang nối lại…', connecting:'Đang nối vào phòng…',
+  quetlai:'Vui lòng quét lại mã QR ở góc trái màn hình TV để tiếp tục chọn bài.',            // BMBPlayer Lite: vé hết hạn / mở lại link cũ
+  out:'Phòng đã đủ máy chọn bài nên máy này được nhường cho máy mới. Muốn dùng lại, quét mã QR trên TV.',
   notv:'TV của phòng đang mạng yếu / mất kết nối. Bài vừa chọn vẫn được giữ và sẽ tự tới TV khi TV nối lại — không cần chọn lại.'
 };
 let bannerNow = '', tvVang = false;
@@ -2775,10 +2776,15 @@ if(bc.sendCmd){
     else if(Date.now() - (bc.oncmdfail.t || 0) > 8000){ bc.oncmdfail.t = Date.now(); snack('⚠ Lệnh vừa bấm chưa tới được TV (mạng TV yếu). Bấm lại khi TV ổn.', true); }
   };
 }
+let liteRoom = false;   // 12/2026 BMBPlayer Lite (chi nhánh dự phòng): không có gọi lễ tân qua app, phòng tự sang lượt khách mới
 if(GUEST){
   bc.onroom = m => {
     if(m.name && m.name !== roomName){ roomName = m.name; paintTag(); roomAnnounce(); }
-    if(m.branch && m.branch !== OD.branch){ OD.branch = m.branch; $('tabOrder').style.display = ''; if(curTab === 'order') odLoadMenu(); }
+    if(m.lite && !liteRoom){
+      liteRoom = true; $('tabOrder').style.display = 'none'; if(curTab === 'order') tab('search');
+      BANNER.ended = 'Phòng đã sang lượt khách mới. Muốn hát tiếp, quét mã QR ở góc trái màn hình TV.';
+    }
+    if(m.branch && m.branch !== OD.branch){ OD.branch = m.branch; if(!liteRoom){ $('tabOrder').style.display = ''; if(curTab === 'order') odLoadMenu(); } }
     if(m.gt){ const first = !guestTok; guestTok = m.gt; noTicket = false; if(first){ showQuota(); renderKho(); loadIndex(); probeEn(); } }
     else if(m.open && !guestTok && !noTicket) setTimeout(() => { if(!guestTok && !noTicket){ noTicket = true; renderKho(); } }, 4000);   // chờ tin kèm vé tới (có thể tới sau tin phòng)
     window.__bmbOpen = !!m.open;   /* APK 2.4: chỉ hỏi cập nhật khi phòng đóng */
