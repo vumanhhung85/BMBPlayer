@@ -626,8 +626,15 @@ svg.sic{width:1.1em;height:1.1em;stroke:currentColor;fill:none;stroke-width:2;st
 .nggc.ro{padding:3px 12px}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
 #ngheNext{background:#fff;border:1px solid #CDB8E3;border-radius:10px;padding:9px 12px;font:inherit;font-size:13.5px;color:var(--txt);max-width:100%;margin:2px 0 12px}
-.ngtim{border:1px solid #CDB8E3;border-radius:12px;padding:12px;margin:4px 0 14px;background:#FBF8FE}
-.ngtim h4{margin:0 0 6px;font-size:14.5px}
+.ngtim{margin:4px 0 10px}
+.ngbuoc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 6px;padding-top:12px;border-top:1px dashed var(--line);font-size:14.5px;font-weight:800;color:var(--grape)}
+.ngbuoc span{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--grape);color:#fff;font-size:13px}
+.ngbuoc small{font-weight:400;font-size:12.5px;color:var(--txt-mute)}
+.ngnote{margin:0 0 8px;font-size:13px;color:var(--txt-mute);line-height:1.45}
+.ngtag{font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 9px}
+.ngtag.moi{background:#E6F6EF;color:#17935F}
+.ngtag.cu{background:#EEE8F6;color:#7B6A91}
+
 .ngtim label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
 .ngtim label small{font-weight:400;color:var(--muted,#6b6480)}
 .ngtim textarea{width:100%;box-sizing:border-box;min-height:54px;border:1px solid #CDB8E3;border-radius:10px;padding:8px 10px;font:inherit;font-size:13.5px;resize:vertical;background:#fff;color:var(--txt)}
@@ -918,9 +925,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 
       <div id="ngheSec" style="display:none">
         <div class="scard">
-          <div class="schd"><b>🎧 Nghe nhạc</b><span class="scope cn">📍 Từng chi nhánh</span><span class="schip" id="ngheChip">…</span></div>
-          <p class="sdesc"><b>Bật:</b> khách gõ nonstop, tiktok, chill… trong ô tìm bài thì ra nhạc nghe (YouTube + mix của 🎧 Kho nghe), chọn vào hàng chờ như bài karaoke. <b>Tắt:</b> khách chỉ tìm được karaoke, không tìm nhạc nghe, ai đang nghe mix thì tivi quay về karaoke. Tab 🎧 riêng (cách cũ) bật / ẩn ở khung "Tìm nhạc nghe" bên dưới, không phải ở công tắc này. Chọn riêng cho từng chi nhánh theo khách từng khu vực.</p>
-          <div class="hint" id="ngheInfo">Đang tải…</div>
+          <div class="schd"><b>🔎 Tìm nhạc nghe trong ô tìm bài</b><span class="ngtag moi">Cách mới</span><span class="scope cn">📍 Từng chi nhánh</span><span class="schip" id="ngheChip">…</span></div>
+          <p class="sdesc">Khách gõ nonstop, tiktok, chill… ngay trong ô tìm bài thì ra nhạc nghe trên YouTube (không gắn chữ karaoke). Bài nghe hiện như bài karaoke, khách chọn hoặc ưu tiên, vào hàng chờ đúng thứ tự chọn.</p>
+          <div id="ngheTimCanh" style="display:none; margin:6px 0 4px; padding:9px 12px; border-radius:10px; background:#FEF2F2; border:1px solid #FCA5A5; color:#991B1B; font-size:13px; font-weight:600; line-height:1.45"></div>
+
+          <div class="ngbuoc"><span>1</span>Bật cho chi nhánh nào</div>
+          <p class="ngnote">Bật: khách ở chi nhánh đó tìm được nhạc nghe. Tắt: khách chỉ tìm được karaoke, tab 🎧 cách cũ cũng ẩn, ai đang nghe mix thì tivi quay về karaoke.</p>
           <div class="ngall">
             <button type="button" class="btn btn-y btn-sm" id="ngheAllOn" disabled>✅ Bật cho tất cả</button>
             <button type="button" class="btn btn-ghost btn-sm" id="ngheAllOff" disabled>⛔ Tắt cho tất cả</button>
@@ -939,27 +949,30 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
           </div>
           <div id="ngheCnBox" class="ngcnbox"><div class="hint">Đang tải…</div></div>
           <div class="hint" id="ngheMsg" style="display:none"></div>
-          <details class="more"><summary>Khi nào có hiệu lực?</summary>Điện thoại khách thấy/ẩn ô Nghe nhạc ở lần mở danh sách kế tiếp. Tivi phòng đang mở nhận khi tivi / điện thoại nối lại hoặc ở lần mở phòng kế tiếp. Các cài đặt bên dưới (mix phát hết, bản lưu R2, danh sách mix) dùng chung toàn chuỗi.</details>
 
+          <div class="ngtim" id="ngheTim">
+            <div class="ngbuoc"><span>2</span>Từ khoá nhận ra khách muốn nghe nhạc <small>(dùng chung toàn chuỗi, cách nhau bằng dấu phẩy)</small></div>
+            <label for="ngheTu">Từ chắc chắn là nghe nhạc</label><textarea id="ngheTu" disabled></textarea>
+            <label for="ngheMo">Từ hai nghĩa <small>(hiện bản karaoke trước, nút nghe nhạc ở dưới)</small></label><textarea id="ngheMo" disabled></textarea>
+            <label for="ngheKara">Có từ này thì luôn là karaoke</label><textarea id="ngheKara" disabled></textarea>
+            <label for="ngheCam">Từ cấm <small>(bài nghe có tên hoặc kênh chứa từ này bị ẩn, không dấu cũng khớp)</small></label><textarea id="ngheCam" disabled></textarea>
+            <label for="ngheDu">Kho nghe khớp từ bao nhiêu mix thì khỏi tìm YouTube <small>(0 = luôn tìm YouTube; khách vẫn bấm "Tìm thêm" được)</small></label><input type="number" id="ngheDu" min="0" max="50" step="1" disabled>
+            <div class="actions wrap"><button class="btn btn-y btn-sm" id="ngheTimLuu" disabled>Lưu từ khoá</button><span class="hint" id="ngheTimMsg"></span></div>
+          </div>
+          <details class="more"><summary>Khi nào có hiệu lực?</summary>Điện thoại khách nhận ở lần mở danh sách kế tiếp (khoảng 1 phút). Tivi phòng đang mở nhận khi tivi / điện thoại nối lại hoặc ở lần mở phòng kế tiếp.</details>
+        </div>
+
+        <div class="scard ngcu">
+          <div class="schd"><b>🎧 Kho nghe và tab Nghe nhạc riêng</b><span class="ngtag cu">Cách cũ</span><span class="scope all">🌐 Toàn chuỗi</span></div>
+          <p class="sdesc">Mix quán duyệt sẵn trong 🎧 Kho nghe. Mix khớp từ khoá cũng hiện cuối kết quả tìm ở khung trên. Tab riêng là cách cũ: khách bấm tab 🎧 rồi chọn mix, giao diện tivi đổi sang chế độ nghe. Chỉ chạy ở chi nhánh đã bật ở Bước 1 bên trên.</p>
+          <div class="hint" id="ngheInfo">Đang tải…</div>
+          <div class="ngopt"><button class="btn btn-ghost btn-sm" id="ngheTabBtn" disabled>…</button><small>Tab 🎧 Nghe nhạc riêng ở trang khách. Mặc định ẩn vì nghe nhạc đã gộp vào ô tìm bài.</small></div>
           <div class="cdopt">
             <div class="fld"><span>Khi một mix phát hết</span><select id="ngheNext" disabled>
               <option value="mix">Tự phát mix kế tiếp trong nhóm (mặc định)</option>
               <option value="karaoke">Quay lại hàng chờ karaoke</option>
             </select></div>
             <div class="ngopt"><button class="btn btn-ghost btn-sm" id="ngheR2Btn" disabled>…</button><small id="ngheR2Info"></small></div>
-          </div>
-
-          <div class="ngtim" id="ngheTim">
-            <h4>🔎 Tìm nhạc nghe ngay trong ô tìm bài</h4>
-            <div id="ngheTimCanh" style="display:none; margin:6px 0 4px; padding:9px 12px; border-radius:10px; background:#FEF2F2; border:1px solid #FCA5A5; color:#991B1B; font-size:13px; font-weight:600; line-height:1.45"></div>
-            <div class="hint">Khách gõ từ trong danh sách "nghe nhạc" (ví dụ nonstop, chill) thì app tìm nhạc trên YouTube không gắn chữ karaoke. Bài nghe hiện như bài karaoke, khách chọn hoặc ưu tiên, vào hàng chờ đúng thứ tự chọn. Mix của 🎧 Kho nghe khớp từ khoá hiện cuối danh sách, mix chọn nhiều lên trên. Cách nhau bằng dấu phẩy. Dùng chung toàn chuỗi; chi nhánh tắt Nghe nhạc ở trên thì khách chỉ tìm karaoke.</div>
-            <label for="ngheTu">Từ chắc chắn là nghe nhạc</label><textarea id="ngheTu" disabled></textarea>
-            <label for="ngheMo">Từ hai nghĩa <small>(hiện bản karaoke trước, nút nghe nhạc ở dưới)</small></label><textarea id="ngheMo" disabled></textarea>
-            <label for="ngheKara">Có từ này thì luôn là karaoke</label><textarea id="ngheKara" disabled></textarea>
-            <label for="ngheCam">Từ cấm <small>(bài nghe có tên hoặc kênh chứa từ này bị ẩn, không dấu cũng khớp)</small></label><textarea id="ngheCam" disabled></textarea>
-            <label for="ngheDu">Kho nghe khớp từ bao nhiêu mix thì khỏi tìm YouTube <small>(0 = luôn tìm YouTube; khách vẫn bấm "Tìm thêm" được)</small></label><input type="number" id="ngheDu" min="0" max="50" step="1" disabled>
-            <div class="ngopt" style="margin-top:12px"><button class="btn btn-ghost btn-sm" id="ngheTabBtn" disabled>…</button><small>Tab 🎧 Nghe nhạc riêng ở trang khách (cách cũ). Mặc định ẩn: nghe nhạc đã gộp vào ô tìm bài.</small></div>
-            <div class="actions wrap"><button class="btn btn-y btn-sm" id="ngheTimLuu" disabled>Lưu cài đặt tìm nhạc</button><span class="hint" id="ngheTimMsg"></span></div>
           </div>
 
           <div class="ngkho" id="ngheKho">
@@ -3185,7 +3198,7 @@ function ngheTimVe(r){
   if(r.tu === undefined){ $('ngheTim').style.display = 'none'; return; }       // Worker cũ chưa có phần này
   $('ngheTim').style.display = '';
   var bs = S.branches || [], tat = bs.filter(function(b){ return !ngheCnOn(b.id); }), cw = $('ngheTimCanh');      // chi nhánh đang tắt Nghe nhạc: khách ở đó chỉ tìm karaoke
-  if(tat.length){ cw.style.display = ''; cw.textContent = '⚠ ' + (tat.length === bs.length ? 'Tất cả chi nhánh' : tat.length + '/' + bs.length + ' chi nhánh (' + tat.slice(0, 5).map(function(b){ return b.ten; }).join(', ') + (tat.length > 5 ? '…' : '') + ')') + ' đang TẮT Nghe nhạc ở công tắc phía trên: khách ở đó gõ nonstop, tiktok… vẫn chỉ ra karaoke.'; }
+  if(tat.length){ cw.style.display = ''; cw.textContent = '⚠ ' + (tat.length === bs.length ? 'Tất cả chi nhánh' : tat.length + '/' + bs.length + ' chi nhánh (' + tat.slice(0, 5).map(function(b){ return b.ten; }).join(', ') + (tat.length > 5 ? '…' : '') + ')') + ' đang TẮT ở Bước 1 bên dưới: khách ở đó gõ nonstop, tiktok… vẫn chỉ ra karaoke.'; }
   else cw.style.display = 'none';
   ['Tu', 'Mo', 'Kara', 'Cam'].forEach(function(k){ var t = $('nghe' + k); t.value = r[k.toLowerCase()] || ''; t.disabled = false; });
   $('ngheDu').value = r.du | 0; $('ngheDu').disabled = false; $('ngheTimLuu').disabled = false;
