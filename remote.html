@@ -2651,7 +2651,7 @@ stickTop();
   try{ visualViewport.addEventListener('resize', onSize); }catch(e){}
   addEventListener('resize', onSize);
   /* Hàng lọc tone / nút tone nằm ngay dưới ô tìm: không thả bàn phím lúc ĐẶT tay (trang dịch xuống làm trượt nút), chờ bấm xong mới thả */
-  const TCHIP = '.tfbar, .tchips';
+  const TCHIP = '.tfbar, .tchips, .ngGo, .gateBtn';      // 23/12: nút "Bấm vào đây để tìm…" cũng vậy, trước đây lần chạm đầu chỉ hạ bàn phím làm nút trượt đi, phải chạm lần nữa
   document.addEventListener('pointerdown', e => { if(document.body.classList.contains('kb') && !isTxt(e.target) && !e.target.closest('#searchBox') && !e.target.closest(TCHIP)) kbOff(); }, true);
   document.addEventListener('click', e => { if(document.body.classList.contains('kb') && e.target.closest(TCHIP)) setTimeout(kbOff, 0); }, true);
 })();
