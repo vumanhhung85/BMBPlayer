@@ -1971,12 +1971,23 @@ async function searchKara(raw){                       // khách muốn hát kara
   const term = kwTerm(raw);
   if(hasKho()) return searchViaKho(raw, term, true);
 }
+/* Khách mới gõ mỗi từ khoá ("video", "phim", "nhạc remix"…), chưa có nội dung: nút nhắc gõ tiếp, bấm thì con trỏ về ô gõ, chưa tìm (khỏi tốn lượt) */
+function ngOnlyKey(raw){
+  let h = ' ' + asc(raw) + ' ';
+  NG.tu.concat(NG.mo).filter(Boolean).sort((a, b) => b.length - a.length).forEach(w => { h = h.split(' ' + w + ' ').join(' '); });
+  return !h.split(' ').some(w => w && !NG_STOP.has(w));
+}
+function ngTypeMore(){ const q = $('q'); q.value = q.value.replace(/\s*$/, ' '); q.focus(); try{ q.setSelectionRange(q.value.length, q.value.length); }catch(e){} }
 /* Đang gõ (chưa bấm Tìm): mix Kho nghe khớp + nút tìm nhạc trên YouTube */
 function ngPreview(box, raw){
   modePlace(null);
   const l = ngMatch(raw), f = document.createDocumentFragment();
   const head = el('div', 'secHead'); head.append(el('b', null, '🎧 Nghe nhạc «' + raw + '»')); f.append(head);
-  const a = el('div', 'secAct ngGate'); a.append(ngGoBtn('Bấm vào đây để tìm nhạc «' + raw + '» trên YouTube', () => searchNghe(raw, true))); f.append(a);
+  const a = el('div', 'secAct ngGate'), only = ngOnlyKey(raw);
+  const go = only ? ngGoBtn('Gõ tiếp tên bài, tên phim rồi bấm vào đây để tìm trên YouTube', ngTypeMore)
+    : ngGoBtn('Bấm vào đây để tìm «' + raw + '» trên YouTube', () => searchNghe(raw, true));
+  if(only) go.dataset.typ = '1';
+  a.append(go); f.append(a);
   box.replaceChildren(f);
   ngAppendKho(box, l, l.length ? '🎧 Quán gợi ý (' + l.length + ')' : '');
   ngKaraBtn(box, raw);
@@ -2002,7 +2013,7 @@ async function searchNghe(raw, force){
     const ok = (items || []).filter(v => v && /^[\w-]{11}$/.test(v.id || '') && !ngBan((v.title || '') + ' ' + (v.channel || '')));
     ok.forEach(v => box.append(khoRow(Object.assign({}, v, { ng:1 }), {})));
     if(!ok.length && why !== 'kho') box.append(el('div', 'hint', NG_MSG[why] || NG_MSG.none));
-    if(why === 'kho'){ const a = el('div', 'secAct ngGate'); a.append(ngGoBtn('Chưa ưng? Bấm vào đây để tìm thêm nhạc trên YouTube', () => searchNghe(raw, true))); box.append(a); }
+    if(why === 'kho'){ const a = el('div', 'secAct ngGate'); a.append(ngGoBtn('Chưa ưng? Bấm vào đây để tìm thêm trên YouTube', () => searchNghe(raw, true))); box.append(a); }
     ngAppendKho(box, kho);
     ngKaraBtn(box, raw);
     $('khoSec').replaceChildren(); modePlace(null);                         // bỏ khung gợi ý lúc gõ (đã có trong kết quả), khỏi lặp
@@ -2653,7 +2664,7 @@ stickTop();
   /* Hàng lọc tone / nút tone nằm ngay dưới ô tìm: không thả bàn phím lúc ĐẶT tay (trang dịch xuống làm trượt nút), chờ bấm xong mới thả */
   const TCHIP = '.tfbar, .tchips, .ngGo, .gateBtn';      // 23/12: nút "Bấm vào đây để tìm…" cũng vậy, trước đây lần chạm đầu chỉ hạ bàn phím làm nút trượt đi, phải chạm lần nữa
   document.addEventListener('pointerdown', e => { if(document.body.classList.contains('kb') && !isTxt(e.target) && !e.target.closest('#searchBox') && !e.target.closest(TCHIP)) kbOff(); }, true);
-  document.addEventListener('click', e => { if(document.body.classList.contains('kb') && e.target.closest(TCHIP)) setTimeout(kbOff, 0); }, true);
+  document.addEventListener('click', e => { const c = e.target.closest(TCHIP); if(document.body.classList.contains('kb') && c && !c.dataset.typ) setTimeout(kbOff, 0); }, true);
 })();
 /* Ô tìm tự ẩn khi cuộn xuống, cuộn ngược lên (dù chỉ một chút) hoặc về đầu danh sách thì hiện lại. Chỉ 1 bộ nghe cuộn nhẹ, đổi 1 class, không đo bố cục. */
 (function(){
