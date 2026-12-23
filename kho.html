@@ -635,6 +635,12 @@
       <div class="ngtool" style="margin-top:10px"><input type="search" id="ngOkQ" placeholder="Lọc theo tên mix / kênh…" autocomplete="off"></div>
       <div id="ngOkList"></div>
     </section>
+    <section id="ngChoK">
+      <h2>⭐ Khách hay chọn (chờ thêm) <span class="hint" id="ngChoKHint"></span><button class="ghost sp" id="ngChoKReload" type="button"><svg class="i"><use href="#i-refresh"/></svg>Tải lại</button></h2>
+      <div class="hint">Bài khách tìm ở mục nghe nhạc và chọn từ 2 lượt trở lên (60 ngày gần đây), chưa có trong Kho nghe. Bấm «Thêm» thì bài vào nhóm đang chọn và khách thấy sau khoảng 1 phút.</div>
+      <div class="line"><span>Thêm vào nhóm</span><select id="ngChoKGrp" aria-label="Nhóm"></select></div>
+      <div id="ngChoKList"></div>
+    </section>
     <details class="acc">
       <summary>➕ Thêm mix bằng link <span class="hint">video hoặc playlist YouTube, mỗi dòng một link</span></summary>
       <textarea id="ngAddLinks" class="links" placeholder="https://www.youtube.com/watch?v=…&#10;https://www.youtube.com/playlist?list=…"></textarea>
@@ -1861,8 +1867,47 @@ async function ngLoadOk(){
     const d = await ngApi('/api/nghe/mixes?st=ok&limit=500' + ($('ngOkQ').value.trim() ? '&q=' + encodeURIComponent($('ngOkQ').value.trim()) : ''));
     NGK.ok = d.items; if(d.groups) NGK.groups = d.groups;
     ngFillGroupSel($('ngAddGrp'), null, true);
+    ngFillGroupSel($('ngChoKGrp'), null, false);
     ngPaintOk();
   }catch(e){ ngFail('ngOkList', e); }
+  ngLoadChoK();
+}
+/* Khách hay chọn: danh sách nằm ở kho Việt (bảng nghe_cho), thêm thì gọi Kho nghe như «Thêm mix bằng link» rồi báo kho Việt đã xong */
+async function ngChoKApi(body){
+  const opt = body ? { method:'POST', headers:{ 'x-pass':K.pass, 'content-type':'application/json' }, body:JSON.stringify(body) } : { headers:{ 'x-pass':K.pass } };
+  let res; try{ res = await fetch(K.vi + '/api/kho/nghe/cho', opt); }catch(e){ throw new Error('Không kết nối được kho Việt'); }
+  if(!res.ok) throw new Error(res.status === 401 ? 'Sai mật khẩu kho Việt (nút Kết nối)' : 'Kho Việt báo lỗi ' + res.status);
+  return res.json();
+}
+async function ngLoadChoK(){
+  const list = $('ngChoKList');
+  try{
+    const d = await ngChoKApi();
+    const da = new Set((NGK.ok || []).map(m => m.yt));
+    const l = (d.items || []).filter(x => !da.has(x.id));
+    $('ngChoKHint').textContent = l.length ? l.length + ' bài' : '';
+    list.replaceChildren();
+    if(!l.length){ list.append(el('div', 'hint', 'Chưa có bài nào đủ 2 lượt chọn.')); return; }
+    l.forEach(x => {
+      const row = el('div', 'line'), a = el('a'), img = el('img'), info = el('div'), b = el('button', null, '➕ Thêm');
+      a.href = 'https://www.youtube.com/watch?v=' + x.id; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Mở xem thử';
+      img.src = 'https://i.ytimg.com/vi/' + x.id + '/default.jpg'; img.alt = ''; img.width = 80; img.style.borderRadius = '8px'; a.append(img);
+      info.style.cssText = 'flex:1;min-width:160px';
+      const phut = x.dur ? ' · ' + Math.floor(x.dur / 60) + ':' + String(x.dur % 60).padStart(2, '0') : '';
+      info.append(el('b', null, x.title || x.id), el('div', 'hint', x.picks + ' lượt chọn' + phut + (x.channel ? ' · ' + x.channel : '')));
+      b.type = 'button';
+      b.onclick = async () => {
+        const grp = $('ngChoKGrp').value;
+        if(!grp){ alert('Chưa có nhóm. Tạo nhóm ở ô «Thêm mix bằng link» trước.'); return; }
+        b.disabled = true; b.textContent = 'Đang thêm…';
+        try{ await ngApi('/api/nghe/mix/add', { link:a.href, grp, approve:true }); }
+        catch(e){ b.disabled = false; b.textContent = '➕ Thêm'; alert(e.message); return; }
+        try{ await ngChoKApi({ id:x.id }); }catch(e){}                       // không báo được thì lần sau vẫn bị lọc vì đã có trong danh sách
+        ngToast('Đã thêm vào Kho nghe'); ngLoadOk(); ngLoadStats();
+      };
+      row.append(a, info, b); list.append(row);
+    });
+  }catch(e){ ngFail(list, e); }
 }
 function ngPaintOk(){
   const live = NGK.ok.filter(m => !m.hidden && !m.apiBad && !m.tvBad).length;
@@ -1917,6 +1962,7 @@ async function ngSet(ids, body){
 }
 $('ngOkQ').oninput = () => { clearTimeout(ngOkT); ngOkT = setTimeout(ngLoadOk, 350); };
 $('ngOkReload').onclick = ngLoadOk;
+$('ngChoKReload').onclick = ngLoadChoK;
 $('ngAddBtn').onclick = async () => {
   const links = $('ngAddLinks').value.split(/[\s,;]+/).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i), grp = $('ngAddGrp').value, out = $('ngAddOut');
   if(!links.length){ out.className = 'hint err'; out.textContent = 'Dán link trước.'; return; }

@@ -1066,7 +1066,7 @@ const lastAdd = {};                                                   // mã bà
 function pickWhere(prio){ return prio ? 'Hát ngay tiếp theo' : 'Xếp cuối hàng chờ'; }   // dòng giải thích dưới 2 nút (khách mới hay bấm ƯU TIÊN vì tưởng "xịn hơn")
 function addSong(it, row, prio){
   const now = Date.now(); if(now - (lastAdd[it.id] || 0) < 700) return; lastAdd[it.id] = now;
-  const cid = addToQueue(it, true, prio); if(!it.ng) reportPick(it.id); thPicked(); expectOnTv(it, cid);      // bài nghe nhạc: không báo kho karaoke (không đưa vào kho)
+  const cid = addToQueue(it, true, prio); if(!it.ng) reportPick(it.id); else reportNghe(it); thPicked(); expectOnTv(it, cid);      // bài nghe nhạc: không báo kho karaoke (không đưa vào kho)
   try{ if(navigator.vibrate) navigator.vibrate(20); }catch(e){}
   INQ.add(it.id); paintInQ();                                         // ĐÃ CHỌN hiện ngay; TV báo hàng chờ thì vẽ lại theo TV
   if(row){ row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 900); }
@@ -1356,6 +1356,8 @@ async function probeEn(){
 }
 function enOff(){ if(!enOk) return; enOk = false; hotLang = 'vi'; if(!$('q').value.trim()) renderKho(); }
 const EN_IDS = new Set();             // bài đang hiện thuộc kho Anh → chọn/kiểm bài gửi đúng kho
+/* bài nghe lấy từ YouTube (chưa phải mix Kho nghe): ghi lượt chọn để admin xem, thêm vào Kho nghe nếu muốn. Đường riêng, không vào kho karaoke. */
+function reportNghe(it){ if(hasKho() && !(it.mid > 0)) kapi('/api/kho/nghe/chon', { id:it.id, title:it.title, channel:it.channel || '', dur:it.dur || 0 }, false).catch(() => {}); }
 function reportPick(id){ if(hasKho()) kapi('/api/kho/pick', { id }, EN_IDS.has(id)).catch(() => {}); }
 // Mỗi lần bấm Tìm (không phải từng phím gõ): kho ghi lại để đo tỉ lệ tìm hụt và tự đi tìm bài còn thiếu (câu tiếng Anh → kho Anh)
 function logQuery(q, n){ if(hasKho() && q.length >= 3 && !parseYT(q).vid && !parseYT(q).list) kapi('/api/kho/qlog', { q, n }, useEnFor(q)).catch(() => {}); }
