@@ -2943,7 +2943,7 @@ async function adminKnMay(env, body) {
     try { st = await call(roomStub(env, r.id), '/status', { id: r.id, open: !!r.dang_mo, mo: r.mo_luc || 0 }); } catch (e) { st = { err: 1 }; }
     const m = role => (may.results || []).find(x => x.phong_id === r.id && x.role === role) || null;
     const k = role => (rotK.results || []).find(x => x.phong_id === r.id && x.role === role) || { rot: 0, noi: 0 };
-    return { id: r.id, ten: r.ten_phong, open: !!r.dang_mo, tvOn: !!st.tv, tbOn: st.tablets || 0, dt: st.remotes || 0, err: !!st.err, cl: st.cl || 0, ph: st.ph || null,
+    return { id: r.id, ten: r.ten_phong, open: !!r.dang_mo || !!st.open, tvOn: !!st.tv, tbOn: st.tablets || 0, dt: st.remotes || 0, err: !!st.err, cl: st.cl || 0, ph: st.ph || null,
       tv: m('tv'), tb: m('tablet'), tvK: k('tv'), tbK: k('tablet'), phat: knPhatTk((phat.results || []).filter(x => x.phong_id === r.id)) };
   }));
   return ok({ ds, now: Date.now() });
