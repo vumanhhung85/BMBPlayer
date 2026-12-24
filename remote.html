@@ -663,7 +663,8 @@
   html.lg #searchBox > button{ background:linear-gradient(135deg,#7c3aed,#ec4899); box-shadow:0 8px 20px rgba(124,58,237,.45), inset 0 1px 0 rgba(255,255,255,.55) }
   html.lg .row{ border-bottom:1px solid rgba(255,255,255,.55) }
   html.lg .row img{ border-radius:12px; box-shadow:0 4px 12px rgba(60,20,110,.25), inset 0 0 0 1px rgba(255,255,255,.6) }
-  html.lg .row button{ background:linear-gradient(135deg,#7c3aed,#a855f7); box-shadow:0 4px 12px rgba(124,58,237,.35), inset 0 1px 0 rgba(255,255,255,.5) }
+  html.lg .row > button:not(.more):not(.ghost):not(.done){ background:linear-gradient(135deg,#7c3aed,#a855f7); box-shadow:0 4px 12px rgba(124,58,237,.35), inset 0 1px 0 rgba(255,255,255,.5) }
+  html.lg .row .more{ background:none; box-shadow:none; color:#7c3aed }
   html.lg .row button.ghost{ background:var(--glass2); border:1px solid var(--edge); color:#4b1272; box-shadow:none }
   html.lg .row.cur{ background:linear-gradient(135deg,rgba(255,226,102,.6),rgba(255,255,255,.5)); border:2px solid #ffd21a; -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur) }
   html.lg .row.cur .name{ color:#2a1450 }
