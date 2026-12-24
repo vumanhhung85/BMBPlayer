@@ -413,7 +413,7 @@ function kdTinh(){
   let nav = ''; try{ const e = performance.getEntriesByType && performance.getEntriesByType('navigation')[0]; nav = e ? e.type : (performance.navigation ? ['navigate', 'reload', 'back_forward'][performance.navigation.type] || '' : ''); }catch(e){}
   const d = { nav };
   if(nv) ['up', 'pup', 'aup', 'wup', 'boot', 'lw', 'lwt', 'sdk', 'ng', 'nh', 'nc', 'nn', 'upd', 'ram', 'ramf', 'low', 'ex', 'ext', 'exd'].forEach(k => { if(nv[k] != null) d[k] = nv[k]; });
-  const dv = kdDev(); if(dv) ['mf', 'md', 'an', 'wv', 'wvp', 'st', 'th'].forEach(k => { if(dv[k] != null) d[k] = dv[k]; });   // 12/2026 (APK 3.3+): máy gì, Android mấy, WebView bản nào
+  const dv = kdDev(); if(dv) ['mf', 'md', 'an', 'wv', 'wvp', 'st', 'th', 'aid', 'ser', 'hw', 'fw', 'sc', 'cpu', 'av'].forEach(k => { if(dv[k] != null) d[k] = dv[k]; });   // 24/12/2026 (APK 3.7.1+): ID máy (Android ID), serial (Android ≤ 8), chip, bản phần mềm, màn hình, số nhân, mã bản app   // 12/2026 (APK 3.3+): máy gì, Android mấy, WebView bản nào
   const hb = p && p.hb ? p.hb : 0;
   if(hb){ d.gap = Math.max(0, KD_T0 - hb); d.pd = Math.max(0, hb - (p.s || hb)); d.pn = p.n || 0; if(p.bye) d.bye = p.bye; }
   const clockOk = !hb || now >= hb;                                                          // TV mất điện có thể mất giờ cho tới khi có mạng
@@ -919,14 +919,14 @@ function libSet(o){
   if(LIB.on && LIB.nas && (vuaBat || LIB.nas !== NH.nas)){ NH.nas = LIB.nas; NH.last = ''; nhSoon('dau', 20000); }   // vừa bật / đổi NAS → kiểm tra sau 20 giây
 }
 /* Đếm bài theo nguồn (nas, r2, yt = chưa có trong thư viện, loi = file lỗi → YouTube, nasloi = NAS lỗi → R2): gửi Worker theo lô 10 bài / 15 phút */
-const LS = { nas:0, r2:0, yt:0, loi:0, nasloi:0, at:Date.now() };
+const LS = { nas:0, r2:0, yt:0, loi:0, nasloi:0, r2hd:0, nashd:0, at:Date.now() };   // 24/12/2026: r2hd / nashd = bài mở bằng bản 1080p (r2 / nas vẫn đếm tổng)
 function lsBump(k){ if(!LIB.on) return; LS[k]++; if(k === 'nas') NH.a++; else if(k === 'nasloi') NH.e++; lsFlush(false); }
 function lsFlush(force){
-  const n = LS.nas + LS.r2 + LS.yt + LS.loi + LS.nasloi;
+  const n = LS.nas + LS.r2 + LS.yt + LS.loi + LS.nasloi;   // r2hd / nashd nằm trong r2 / nas, không cộng thêm
   if(!n || !bc.ws) return;
   if(!force && n < 10 && Date.now() - LS.at < 15 * 60000) return;
-  bc.postMessage({ type:'ls', d:{ nas:LS.nas, r2:LS.r2, yt:LS.yt, loi:LS.loi, nasloi:LS.nasloi } });
-  LS.nas = LS.r2 = LS.yt = LS.loi = LS.nasloi = 0; LS.at = Date.now();
+  bc.postMessage({ type:'ls', d:{ nas:LS.nas, r2:LS.r2, yt:LS.yt, loi:LS.loi, nasloi:LS.nasloi, r2hd:LS.r2hd, nashd:LS.nashd } });
+  LS.nas = LS.r2 = LS.yt = LS.loi = LS.nasloi = LS.r2hd = LS.nashd = 0; LS.at = Date.now();
 }
 setInterval(() => lsFlush(false), 5 * 60000);
 addEventListener('pagehide', () => lsFlush(true));
@@ -1077,7 +1077,7 @@ function offPlay(id, seq){
     if(stale()) return;
     if(i >= dirs.length){ giveUp(); return; }
     const rel = (dirs[i] === '.' ? '' : dirs[i] + '/') + id + '.mp4';
-    const okOnce = () => { VP.el.removeEventListener('playing', okOnce); if(!stale()) lsBump('nas'); };
+    const okOnce = () => { VP.el.removeEventListener('playing', okOnce); if(!stale()){ lsBump('nas'); if(libStep && libStep.hd) lsBump('nashd'); } };
     VP.el.addEventListener('playing', okOnce);
     playFile('nas', { rel, nas: LIB.nas + '/' + rel, url:'' }, 0, why => {
       VP.el.removeEventListener('playing', okOnce);
@@ -1137,7 +1137,7 @@ function libSteps(r){
   if(r.hd && alt) s.push({ k:'r2', f:alt, hd:false });
   return s;
 }
-function libPlay(r){ const steps = libSteps(r), id = queue[cur].id; lsBump(steps[0].k); libGo(steps, id, 0); }
+function libPlay(r){ const steps = libSteps(r), id = queue[cur].id; lsBump(steps[0].k); if(steps[0].hd && steps[0].k === 'r2') lsBump('r2hd'); libGo(steps, id, 0); }
 function libGo(steps, id, at){
   const st = steps[0]; libStep = st;
   playFile(st.k, st.f, at, (why, t) => libNext(steps, id, why, t));
@@ -1731,7 +1731,7 @@ function push(){
   bc.postMessage({ type:'state', payload:{
     room:ROOM, ready, needStart: lock !== null && (queue.length > 0 || listen), soundLocked: lock !== null, apiFailed: apiFailed || $('diag').style.display === 'block',
     playing: ready && P().getPlayerState()===1,
-    muted: userMuted, scoring, src: (src === 'r2' || src === 'nas') ? src : 'yt',
+    muted: userMuted, scoring, src: (src === 'r2' || src === 'nas') ? src : 'yt', hd: (src === 'r2' || src === 'nas') && libStep && libStep.hd ? 1 : 0,   // 24/12/2026: bản 1080p hay 720p của thư viện
     volume: vol,
     seek: canSeek(), t: curT(), dur: curDur(),
     listen: listen && mix ? { mid: mix.mid, title: mix.title, kind: mix.kind, nx: mix.nx, more: mixQ.length } : null,

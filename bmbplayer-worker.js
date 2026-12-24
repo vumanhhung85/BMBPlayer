@@ -1614,7 +1614,7 @@ const LIB_DEFAULT = { CN03: { on: 1, nas: '' } };
 const LIB_TICKET_MS = 7 * 86400000, LIB_URL_MS = 6 * 3600000;
 const LIB_NAS_RE = /^https?:\/\/[A-Za-z0-9.-]{1,120}(:\d{1,5})?(\/[A-Za-z0-9._~%-]{1,80}){0,6}\/?$/;
 const LIB_REL_RE = /^(?:[a-z0-9_-]{1,20}\/)?[\w-]{11}\.mp4$/i;           // <thư mục>/<mã>.mp4, hoặc <mã>.mp4 nằm thẳng trong videos/ (bài dán tay không đặt thư mục con)
-const LIB_SRC = ['nas', 'r2', 'yt', 'loi', 'nasloi'];        // nas/r2 = phát từ thư viện; yt = bài chưa có trong thư viện; loi = có file nhưng lỗi → YouTube; nasloi = NAS lỗi → R2
+const LIB_SRC = ['nas', 'r2', 'yt', 'loi', 'nasloi', 'r2hd', 'nashd'];   // 24/12/2026: r2hd / nashd = phần trong r2 / nas mở bằng bản 1080p (r2 − r2hd = bản 720p)        // nas/r2 = phát từ thư viện; yt = bài chưa có trong thư viện; loi = có file nhưng lỗi → YouTube; nasloi = NAS lỗi → R2
 let libCache = { v: null, at: 0 };
 async function libCfg(env) {
   if (libCache.v && Date.now() - libCache.at < 30000) return libCache.v;
@@ -2631,7 +2631,7 @@ async function adminKnChanDoan(env, body) {
     const o = tv[r.phong_id] = tv[r.phong_id] || { cn: r.cn, phong_id: r.phong_id, phong: r.phong, t: r.t };
     if (o.may) continue;
     const g = pj(r.dg);
-    o.may = { mf: g.mf, md: g.md, an: g.an, sdk: g.sdk, wv: g.wv, ram: g.ram, st: g.st, th: g.th, t: r.t }; o.ua = r.ua || "";
+    o.may = { mf: g.mf, md: g.md, an: g.an, sdk: g.sdk, wv: g.wv, ram: g.ram, st: g.st, th: g.th, t: r.t, aid: g.aid, ser: g.ser, hw: g.hw, fw: g.fw, sc: g.sc, cpu: g.cpu }; o.ua = r.ua || "";
   }
   return ok({ ngay: q.ngay, cn: q.cn, phong, phan: [...phan], ten, dai, lenh: { remote: gon(lenh.remote), tablet: gon(lenh.tablet) }, lenhTop, lenhPhong: body.moiPhong ? lenhPhong : undefined, jsloi, jsDong: (jsR.results || []).length,
     baoLoai, baoDs, baoPhong, baiLoi: co('bai') ? baiLoi : undefined, tai, theoNgay: co('ngay') ? ngayR.results : undefined, theoPhong: co('ngay') ? phongR.results : undefined,
@@ -2920,11 +2920,11 @@ async function adminKnNguon(env, body) {
     env.DB.prepare(`SELECT cn, src, SUM(n) AS n FROM lib_dem WHERE ngay >= ?${w} GROUP BY cn, src`).bind(q.tuNgay, ...b).all(),
     env.DB.prepare(`SELECT substr(ngay, 1, 7) AS thang, src, SUM(n) AS n FROM lib_dem WHERE 1 = 1${w} GROUP BY thang, src ORDER BY thang DESC LIMIT 60`).bind(...b).all()
   ]);
-  const gom = (rs, khoa) => { const m = new Map(); for (const r of rs.results || []) { const k = r[khoa]; if (!m.has(k)) m.set(k, { k, nas: 0, r2: 0, yt: 0, loi: 0, nasloi: 0 }); const o = m.get(k); if (r.src in o) o[r.src] += +r.n || 0; } return [...m.values()]; };
+  const gom = (rs, khoa) => { const m = new Map(); for (const r of rs.results || []) { const k = r[khoa]; if (!m.has(k)) m.set(k, { k, nas: 0, r2: 0, yt: 0, loi: 0, nasloi: 0, r2hd: 0, nashd: 0 }); const o = m.get(k); if (r.src in o) o[r.src] += +r.n || 0; } return [...m.values()]; };
   return ok({
-    ngay: gom(ng, 'ngay').map(o => ({ ngay: o.k, nas: o.nas, r2: o.r2, yt: o.yt, loi: o.loi, nasloi: o.nasloi })),
-    cn: gom(cn, 'cn').map(o => ({ cn: ten[o.k] || o.k || '—', nas: o.nas, r2: o.r2, yt: o.yt, loi: o.loi, nasloi: o.nasloi })),
-    thang: gom(th, 'thang').map(o => ({ thang: o.k, nas: o.nas, r2: o.r2, yt: o.yt, loi: o.loi, nasloi: o.nasloi }))
+    ngay: gom(ng, 'ngay').map(o => ({ ngay: o.k, nas: o.nas, r2: o.r2, yt: o.yt, loi: o.loi, nasloi: o.nasloi, r2hd: o.r2hd, nashd: o.nashd })),
+    cn: gom(cn, 'cn').map(o => ({ cn: ten[o.k] || o.k || '—', nas: o.nas, r2: o.r2, yt: o.yt, loi: o.loi, nasloi: o.nasloi, r2hd: o.r2hd, nashd: o.nashd })),
+    thang: gom(th, 'thang').map(o => ({ thang: o.k, nas: o.nas, r2: o.r2, yt: o.yt, loi: o.loi, nasloi: o.nasloi, r2hd: o.r2hd, nashd: o.nashd }))
   });
 }
 async function adminKnMay(env, body) {
@@ -3395,7 +3395,7 @@ const PHONG_SQL = `SELECT p.id, p.chi_nhanh_id, p.ten_phong, p.dang_mo, p.mo_luc
    - Vé điện thoại: phien phút từ lúc quét; hết thì quét lại QR. QR trên TV mang chữ ký "đã thấy QR" (qn) đổi 5 phút/lần:
      máy mới / máy hết vé phải có qn còn hạn (≤15 phút) → phải nhìn thấy TV mới vào được. Không khoá theo IP (cho dùng 3G/4G).
    - Tối đa `may` máy / phòng (điện thoại + máy tính bảng quét QR); máy mới vào khi đủ thì đẩy máy im lâu nhất (mã 4009).
-   - Bảng bmbl_tt: tình trạng từng phòng (TV đang nối, khách, lượt) cho màn 🛟 BMBPlayer Lite của admin; bmbl_bao chống
+   - Bảng bmbl_tt: tình trạng từng phòng (TV đang nối, khách, lượt) cho màn 🛡️ BMBPlayer Lite của admin; bmbl_bao chống
      Telegram lặp (báo admin khi một chi nhánh dự phòng BẮT ĐẦU có khách — dấu hiệu karaBox ở đó đang lỗi). TG_LITE=0 tắt.
    Cài đặt toàn chuỗi: order_meta 'lite_cfg' {phien, im, tvve, may} — admin sửa ở quầy, không sửa code.
    ============================================================ */
@@ -3468,9 +3468,9 @@ async function liteBaoDung(env, cn, phong){
   const [token, chats, tenCn] = await Promise.all([tgToken(env), knCbNguoiNhan(env), knTenCn(env)]);
   if(!token || !chats.length) return;
   const gio = new Date(now + VN_MS).toISOString().slice(11, 16);
-  const text = ['🛟 <b>' + escHtml(tenCn[cn] || cn) + ' đang dùng BMBPlayer Lite</b>',
+  const text = ['🛡️ <b>' + escHtml(tenCn[cn] || cn) + ' đang dùng BMBPlayer Lite</b>',
     'Phòng ' + escHtml(phong || '?') + ' vừa có khách quét QR lúc ' + gio + '.',
-    '→ Có thể karaBox ở chi nhánh này đang gặp sự cố. Xem: Quầy → 🔌 Kết nối → 🛟 BMBPlayer Lite.'].join('\n');
+    '→ Có thể karaBox ở chi nhánh này đang gặp sự cố. Xem: Quầy → 🔌 Kết nối → 🛡️ BMBPlayer Lite.'].join('\n');
   await Promise.all(chats.map(c => tgGoi(token, 'sendMessage', { chat_id: c, text, parse_mode: 'HTML', disable_web_page_preview: true }).catch(() => {})));
 }
 /* Kích hoạt TV bằng mã phòng. cach 'tv' = gõ trên TV (trả mã TV ngay); 'dt' = điện thoại nhập kèm mã ghép 6 số đang hiện trên TV. */
@@ -3515,7 +3515,7 @@ async function liteKichHoat(env, ip, body, cach){
   await env.DB.prepare('INSERT INTO nhat_ky (luc, loai, noi_dung) VALUES (?,?,?)').bind(Date.now(), 'LITE_KH', (cach === 'dt' ? 'điện thoại' : 'TV') + ' @' + row.cn + ': ' + row.ten_phong).run().catch(() => {});
   return [200, { ok: true, id: row.phong_id, name: row.ten_phong, bname: row.ten_cn, tok: cach === 'tv' ? tok : undefined }];
 }
-/* ---------- Admin: màn 🛟 BMBPlayer Lite (quầy → Kết nối) ---------- */
+/* ---------- Admin: màn 🛡️ BMBPlayer Lite (quầy → Kết nối) ---------- */
 async function litePhien(env, body){
   const [ss, loi] = await canPhien(env, body, 'admin');
   if(loi) return [null, loi];
@@ -4103,7 +4103,7 @@ export class Room extends DurableObject {
     const q = Array.isArray(p.queue) ? p.queue.length : 0, cur = typeof p.cur === 'number' ? p.cur : -1;
     const st = p.apiFailed ? 'loi' : p.scoring ? 'diem' : p.needStart || p.soundLocked ? 'cho' : cur < 0 || !q ? 'chua' : p.playing ? 'phat' : 'dung';
     return { st, title: p.nowTitle ? String(p.nowTitle).slice(0, 80) : '', left: cur >= 0 ? Math.max(0, q - 1 - cur) : q, muted: p.muted ? 1 : 0, vol: p.volume, at: m.get('lastAt') || 0,
-      src: p.src === 'r2' || p.src === 'nas' ? p.src : undefined };   // bài đang phát từ thư viện lưu sẵn (R2 / NAS của quán)
+      src: p.src === 'r2' || p.src === 'nas' ? p.src : undefined, hd: (p.src === 'r2' || p.src === 'nas') && p.hd ? 1 : undefined };   // hd: bản 1080p   // bài đang phát từ thư viện lưu sẵn (R2 / NAS của quán)
   }
 
   async fetch(req){
@@ -4314,7 +4314,9 @@ export class Room extends DurableObject {
         ex: nu(g.ex, 99), ext: nu(g.ext, T9), exd: g.exd == null ? undefined : String(g.exd).replace(/[<>&"']/g, '').slice(0, 60),
         // 12/2026 (APK 3.3+): hãng / model / bản Android / bản WebView / dung lượng trống (MB) / mức nóng máy
         mf: g.mf == null ? undefined : String(g.mf).replace(/[<>&"']/g, '').slice(0, 24), md: g.md == null ? undefined : String(g.md).replace(/[<>&"']/g, '').slice(0, 32),
-        an: tx(g.an, 10), wv: tx(g.wv, 20), wvp: tx(g.wvp, 40), st: nu(g.st, 1e8), th: nu(g.th, 9) };
+        an: tx(g.an, 10), wv: tx(g.wv, 20), wvp: tx(g.wvp, 40), st: nu(g.st, 1e8), th: nu(g.th, 9),
+        // 24/12/2026 (APK 3.7.1+): ID máy / serial / chip / bản phần mềm máy / màn hình / số nhân / mã bản app — để quản lý TV, chỉ chủ hệ thống xem
+        aid: tx(g.aid, 24), ser: tx(g.ser, 32), hw: tx(g.hw, 24), fw: g.fw == null ? undefined : String(g.fw).replace(/[<>&"']/g, '').slice(0, 60), sc: tx(g.sc, 20), cpu: nu(g.cpu, 64), av: nu(g.av, 1e6) };
       await this.ghi('kd', { role: 'tv', ip: netKey(a.ip), isp: a.isp, ua: a.ua, dg });
       return;
     }
