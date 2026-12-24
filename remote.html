@@ -7,6 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#4B1272">
+<script>try{var __u=JSON.parse(localStorage.getItem("bmb_r_ui")||"{}");if(__u.skin!=="classic")document.documentElement.classList.add("lg")}catch(e){document.documentElement.classList.add("lg")}</script>
 <style>
   :root{ --bg:#0a0a0f; --panel:#15151f; --line:#2a2a3a; --ink:#f2f2f7; --quiet:#9a9ab0; --accent:#8b5cf6; --accent2:#c084fc; --good:#34d399; --warn:#fbbf24; }
   *{box-sizing:border-box;margin:0;padding:0}
@@ -634,62 +635,59 @@
   /* Bàn phím đang mở (giao diện đứng): ẩn thanh điều khiển dưới, thanh "đang phát", thanh giỏ gọi món → ô tìm + danh sách có chỗ, không còn thanh tua nổi trên bàn phím */
   body.kb:not(.wide) #dock, body.kb:not(.wide) #now, body.kb:not(.wide) #odBar{ display:none !important }
   body.kb:not(.wide) .list, body.kb:not(.wide) #odPane{ padding-bottom:16px !important }
-  /* ===== LIQUID GLASS (12/2026, DEMO) — CHỈ đổi màu, bo góc, kính mờ, bóng. KHÔNG đổi vị trí, cỡ, khoảng cách, thứ tự của bất kỳ nút/thanh nào ===== */
-  :root{ --glass:rgba(255,255,255,.46); --glass2:rgba(255,255,255,.3); --edge:rgba(255,255,255,.85); --blur:blur(24px) saturate(1.8);
+  /* ===== LIQUID GLASS (12/2026): mặc định BẬT; Aa → KIỂU GIAO DIỆN → «Cổ điển» để về giao diện cũ. CHỈ đổi màu, bo góc, kính mờ, bóng; KHÔNG đổi vị trí/cỡ/khoảng cách. Mọi luật nằm dưới html.lg ===== */
+  html.lg{ --glass:rgba(255,255,255,.46); --glass2:rgba(255,255,255,.3); --edge:rgba(255,255,255,.85); --blur:blur(24px) saturate(1.8);
     --bg:transparent; --panel:rgba(255,255,255,.55); --line:rgba(255,255,255,.7);
     --lgShadow:0 10px 32px rgba(90,40,170,.18), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.3) }
-  html{ background:linear-gradient(135deg,#e4d6ff,#ffdcec 45%,#d6ecff) fixed }
-  body{ background:transparent }
-  body::before{ content:""; position:fixed; inset:-10%; z-index:-1; pointer-events:none; will-change:transform;
+  html.lg{ background:linear-gradient(135deg,#e4d6ff,#ffdcec 45%,#d6ecff) fixed }
+  html.lg body{ background:transparent }
+  html.lg body::before{ content:""; position:fixed; inset:-10%; z-index:-1; pointer-events:none; will-change:transform;
     background:radial-gradient(40vmax 40vmax at 8% 6%,#b794ff 0,transparent 70%),radial-gradient(34vmax 34vmax at 96% 30%,#ff9ec6 0,transparent 70%),
       radial-gradient(38vmax 38vmax at 20% 100%,#86cfff 0,transparent 70%),radial-gradient(22vmax 22vmax at 85% 92%,#ffe27a 0,transparent 70%);
     animation:lgFloat 22s ease-in-out infinite alternate }
   @keyframes lgFloat{ to{ transform:translate3d(3%,2.5%,0) scale(1.12) } }
-  /* thanh trên: tím trong suốt, ánh kính */
-  #top{ background:linear-gradient(110deg,rgba(94,24,150,.78),rgba(124,58,237,.62) 55%,rgba(236,72,153,.55)); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
+  html.lg #top{ background:linear-gradient(110deg,rgba(94,24,150,.78),rgba(124,58,237,.62) 55%,rgba(236,72,153,.55)); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
     box-shadow:0 10px 30px -12px rgba(76,20,140,.55), inset 0 1px 0 rgba(255,255,255,.55) }
-  .logoImg{ border-radius:12px; box-shadow:0 3px 10px rgba(0,0,0,.2) }
-  header .room{ background:linear-gradient(135deg,#ffe97a,#ffd21a); box-shadow:0 4px 14px rgba(255,190,0,.5), inset 0 1px 0 rgba(255,255,255,.8) }
-  #gear, header #aa, header button:not(.tapBot){ -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur) }
-  #gear{ background:rgba(255,255,255,.22); border-color:rgba(255,255,255,.6); box-shadow:inset 0 1px 0 rgba(255,255,255,.6) }
-  #now{ background:rgba(255,255,255,.2); border-color:rgba(255,255,255,.5); border-radius:16px; box-shadow:inset 0 1px 0 rgba(255,255,255,.6) }
-  /* tab */
-  .tabs{ background:transparent }
-  .tabs button{ background:var(--glass); border-color:var(--edge); color:#6b5a8e; -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--lgShadow) }
-  body .tabs button.on, body .tabs button.on:hover{ color:#3a0f5a; background:linear-gradient(135deg,#fff08a,#ffd21a); border-color:rgba(255,255,255,.9); box-shadow:0 8px 22px rgba(255,190,0,.55), inset 0 1px 0 rgba(255,255,255,.9) }
-  body .tabs button.on .cnt{ background:#fff; color:#6d28d9 }
-  /* ô tìm */
-  #paneSearch #searchBox, #paneSearch #searchBox.stuck{ background:transparent; -webkit-backdrop-filter:none; backdrop-filter:none }
-  #searchBox input{ background:var(--glass); border-color:var(--edge); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--lgShadow) }
-  #searchBox input:focus{ border-color:#a855f7; box-shadow:0 0 0 4px rgba(168,85,247,.2), var(--lgShadow) }
-  #searchBox > button{ background:linear-gradient(135deg,#7c3aed,#ec4899); box-shadow:0 8px 20px rgba(124,58,237,.45), inset 0 1px 0 rgba(255,255,255,.55) }
-  /* danh sách bài */
-  .row{ border-bottom:1px solid rgba(255,255,255,.55) }
-  .row img{ border-radius:12px; box-shadow:0 4px 12px rgba(60,20,110,.25), inset 0 0 0 1px rgba(255,255,255,.6) }
-  .row button{ background:linear-gradient(135deg,#7c3aed,#a855f7); box-shadow:0 4px 12px rgba(124,58,237,.35), inset 0 1px 0 rgba(255,255,255,.5) }
-  .row button.ghost{ background:var(--glass2); border:1px solid var(--edge); color:#4b1272; box-shadow:none }
-  .row.cur{ background:linear-gradient(135deg,rgba(255,226,102,.6),rgba(255,255,255,.5)); border:2px solid #ffd21a; -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur) }
-  .row.cur .name{ color:#2a1450 } .row.cur .sub{ color:#b4730a }
-  .row.flash, .row.inq{ background:linear-gradient(90deg,rgba(255,226,102,.45),transparent) }
-  .row .tag{ background:rgba(237,224,255,.85); color:#6d28d9 } .row .tag.hot{ background:rgba(255,230,208,.9); color:#c2410c }
-  body.wide .card > .row, body.wide .row.card{ background:var(--glass); border:1px solid var(--edge); border-radius:22px; -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--lgShadow) }
-  body.wide #side{ background:var(--glass); border-left:1px solid var(--edge); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur) }
-  /* thanh điều khiển dưới */
-  #dock{ background:rgba(255,255,255,.5); border-top:1px solid var(--edge); border-radius:28px 28px 0 0; -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
+  html.lg .logoImg{ border-radius:12px; box-shadow:0 3px 10px rgba(0,0,0,.2) }
+  html.lg header .room{ background:linear-gradient(135deg,#ffe97a,#ffd21a); box-shadow:0 4px 14px rgba(255,190,0,.5), inset 0 1px 0 rgba(255,255,255,.8) }
+  html.lg #gear, html.lg header #aa, html.lg header button:not(.tapBot){ -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur) }
+  html.lg #gear{ background:rgba(255,255,255,.22); border-color:rgba(255,255,255,.6); box-shadow:inset 0 1px 0 rgba(255,255,255,.6) }
+  html.lg #now{ background:rgba(255,255,255,.2); border-color:rgba(255,255,255,.5); border-radius:16px; box-shadow:inset 0 1px 0 rgba(255,255,255,.6) }
+  html.lg .tabs{ background:transparent }
+  html.lg .tabs button{ background:var(--glass); border-color:var(--edge); color:#6b5a8e; -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--lgShadow) }
+  html.lg body .tabs button.on, html.lg body .tabs button.on:hover{ color:#3a0f5a; background:linear-gradient(135deg,#fff08a,#ffd21a); border-color:rgba(255,255,255,.9); box-shadow:0 8px 22px rgba(255,190,0,.55), inset 0 1px 0 rgba(255,255,255,.9) }
+  html.lg body .tabs button.on .cnt{ background:#fff; color:#6d28d9 }
+  html.lg #paneSearch #searchBox, html.lg #paneSearch #searchBox.stuck{ background:transparent; -webkit-backdrop-filter:none; backdrop-filter:none }
+  html.lg #searchBox input{ background:var(--glass); border-color:var(--edge); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--lgShadow) }
+  html.lg #searchBox input:focus{ border-color:#a855f7; box-shadow:0 0 0 4px rgba(168,85,247,.2), var(--lgShadow) }
+  html.lg #searchBox > button{ background:linear-gradient(135deg,#7c3aed,#ec4899); box-shadow:0 8px 20px rgba(124,58,237,.45), inset 0 1px 0 rgba(255,255,255,.55) }
+  html.lg .row{ border-bottom:1px solid rgba(255,255,255,.55) }
+  html.lg .row img{ border-radius:12px; box-shadow:0 4px 12px rgba(60,20,110,.25), inset 0 0 0 1px rgba(255,255,255,.6) }
+  html.lg .row button{ background:linear-gradient(135deg,#7c3aed,#a855f7); box-shadow:0 4px 12px rgba(124,58,237,.35), inset 0 1px 0 rgba(255,255,255,.5) }
+  html.lg .row button.ghost{ background:var(--glass2); border:1px solid var(--edge); color:#4b1272; box-shadow:none }
+  html.lg .row.cur{ background:linear-gradient(135deg,rgba(255,226,102,.6),rgba(255,255,255,.5)); border:2px solid #ffd21a; -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur) }
+  html.lg .row.cur .name{ color:#2a1450 }
+  html.lg .row.cur .sub{ color:#b4730a }
+  html.lg .row.flash, html.lg .row.inq{ background:linear-gradient(90deg,rgba(255,226,102,.45),transparent) }
+  html.lg .row .tag{ background:rgba(237,224,255,.85); color:#6d28d9 }
+  html.lg .row .tag.hot{ background:rgba(255,230,208,.9); color:#c2410c }
+  html.lg body.wide .card > .row, html.lg body.wide .row.card{ background:var(--glass); border:1px solid var(--edge); border-radius:22px; -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--lgShadow) }
+  html.lg body.wide #side{ background:var(--glass); border-left:1px solid var(--edge); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur) }
+  html.lg #dock{ background:rgba(255,255,255,.5); border-top:1px solid var(--edge); border-radius:28px 28px 0 0; -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur);
     box-shadow:0 -10px 34px -10px rgba(90,40,170,.35), inset 0 1px 0 rgba(255,255,255,.95) }
-  .ctrlRow button{ background:var(--glass); border:1px solid var(--edge); box-shadow:var(--lgShadow); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur) }
-  .ctrlRow button.primary{ background:linear-gradient(135deg,#7c3aed,#ec4899); border:1px solid rgba(255,255,255,.7); box-shadow:0 10px 24px rgba(124,58,237,.5), inset 0 1px 0 rgba(255,255,255,.6) }
-  .seekRow .sk{ background:var(--glass); border:1px solid var(--edge); box-shadow:var(--lgShadow) }
-  .vol input::-webkit-slider-runnable-track{ background:linear-gradient(90deg,#7c3aed,#ec4899 var(--p,100%),rgba(255,255,255,.7) var(--p,100%)); border-radius:99px }
-  .vol input::-webkit-slider-thumb{ background:rgba(255,255,255,.95); border:3px solid #a855f7; box-shadow:0 3px 10px rgba(124,58,237,.4) }
-  /* hộp thoại, thông báo, cài đặt */
-  #snack{ background:rgba(227,246,236,.75); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); border:1px solid var(--edge) }
-  #snack.warn{ background:rgba(255,241,214,.8) }
-  #settings{ background:var(--glass); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); border-bottom:1px solid var(--edge) }
-  .pkBtns button{ background:linear-gradient(135deg,#7c3aed,#ec4899); box-shadow:0 8px 20px rgba(124,58,237,.4), inset 0 1px 0 rgba(255,255,255,.55) }
-  .pkBtns button.y{ background:linear-gradient(135deg,#ffa24a,#f0541e) }
-  #pk > div, #vm > div, #tgOv > div{ background:var(--glass) !important; border:1px solid var(--edge); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--lgShadow) }
-  @media (prefers-reduced-motion:reduce){ body::before{ animation:none } }
+  html.lg .ctrlRow button{ background:var(--glass); border:1px solid var(--edge); box-shadow:var(--lgShadow); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur) }
+  html.lg .ctrlRow button.primary{ background:linear-gradient(135deg,#7c3aed,#ec4899); border:1px solid rgba(255,255,255,.7); box-shadow:0 10px 24px rgba(124,58,237,.5), inset 0 1px 0 rgba(255,255,255,.6) }
+  html.lg .seekRow .sk{ background:var(--glass); border:1px solid var(--edge); box-shadow:var(--lgShadow) }
+  html.lg .vol input::-webkit-slider-runnable-track{ background:linear-gradient(90deg,#7c3aed,#ec4899 var(--p,100%),rgba(255,255,255,.7) var(--p,100%)); border-radius:99px }
+  html.lg .vol input::-webkit-slider-thumb{ background:rgba(255,255,255,.95); border:3px solid #a855f7; box-shadow:0 3px 10px rgba(124,58,237,.4) }
+  html.lg #snack{ background:rgba(227,246,236,.75); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); border:1px solid var(--edge) }
+  html.lg #snack.warn{ background:rgba(255,241,214,.8) }
+  html.lg #settings{ background:var(--glass); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); border-bottom:1px solid var(--edge) }
+  html.lg .pkBtns button{ background:linear-gradient(135deg,#7c3aed,#ec4899); box-shadow:0 8px 20px rgba(124,58,237,.4), inset 0 1px 0 rgba(255,255,255,.55) }
+  html.lg .pkBtns button.y{ background:linear-gradient(135deg,#ffa24a,#f0541e) }
+  html.lg #pk > div, html.lg #vm > div, html.lg #tgOv > div{ background:var(--glass) !important; border:1px solid var(--edge); -webkit-backdrop-filter:var(--blur); backdrop-filter:var(--blur); box-shadow:var(--lgShadow) }
+  @media (prefers-reduced-motion:reduce){ html.lg body::before{ animation:none } }
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ html.lg #dock, html.lg #searchBox input, html.lg .tabs button{ background:rgba(255,255,255,.88) } html.lg #top{ background:linear-gradient(110deg,#4B1272,#7c3aed 55%,#ec4899) } }
 </style>
 </head>
 <body>
@@ -741,8 +739,10 @@
 <div id="uiMenu">
   <div class="uiT">CỠ CHỮ</div>
   <div class="uiSeg" data-k="size"><button data-v="0">Vừa</button><button data-v="1">Lớn</button><button data-v="2">Rất lớn</button></div>
-  <div class="uiT">GIAO DIỆN</div>
+  <div class="uiT">BỐ CỤC</div>
   <div class="uiSeg" data-k="layout"><button data-v="auto">Tự động</button><button data-v="tall">Đứng</button><button data-v="wide">Ngang</button></div>
+  <div class="uiT">KIỂU GIAO DIỆN</div>
+  <div class="uiSeg" data-k="skin"><button data-v="lg">Liquid Glass</button><button data-v="classic">Cổ điển</button></div>
 </div>
 <div id="roomBanner" style="display:none;padding:12px 14px;background:#3a2a10;color:#fbbf24;font-weight:700;font-size:15px;text-align:center"></div>
 <div id="cqChip" style="display:none;padding:6px 12px;background:#FFF7E0;color:#7A4A00;border-bottom:1px solid #F5D58A;font-weight:600;font-size:13px;text-align:center"></div>
@@ -2646,8 +2646,8 @@ $('sDown').onclick = $('dnBtn').onclick = () => volStep(-5); $('sUp').onclick = 
    trước đây tự chuyển về bố cục dọc giữa lúc đang gõ, ô tìm mất tiêu điểm (bấm vào ô không gõ được). Nay nhớ chiều cao lớn nhất đã thấy
    của hướng hiện tại, và đang gõ trong ô nhập thì không đổi bố cục. */
 /* Tuỳ chọn cỡ chữ / giao diện (Aa trên thanh trên) — nhớ theo từng máy. Người lớn tuổi thích giao diện đứng + chữ to. */
-const UI_KEY = 'bmb_r_ui', UI = { layout:'auto', size:0 }, UI_FS = [1, 1.18, 1.36];
-try{ const o = JSON.parse(lsGet(UI_KEY) || '{}'); if(['auto', 'tall', 'wide'].includes(o.layout)) UI.layout = o.layout; if([0, 1, 2].includes(o.size)) UI.size = o.size; }catch(e){}
+const UI_KEY = 'bmb_r_ui', UI = { layout:'auto', size:0, skin:'lg' }, UI_FS = [1, 1.18, 1.36];
+try{ const o = JSON.parse(lsGet(UI_KEY) || '{}'); if(['auto', 'tall', 'wide'].includes(o.layout)) UI.layout = o.layout; if([0, 1, 2].includes(o.size)) UI.size = o.size; if(o.skin === 'classic') UI.skin = 'classic'; }catch(e){}
 let uiSheet = null;
 function uiBuildSheet(){            // một lần: sao chép mọi luật font-size:NNpx thành calc(NNpx * hệ số), không đụng bố cục
   const walk = rules => { let out = '';
@@ -2662,6 +2662,7 @@ function uiBuildSheet(){            // một lần: sao chép mọi luật font-
 function uiApply(){
   if(UI.size > 0 && !uiSheet) uiBuildSheet();
   document.documentElement.style.setProperty('--fs', UI_FS[UI.size]);
+  document.documentElement.classList.toggle('lg', UI.skin !== 'classic');
   const ok = wideOk(), eff = (UI.layout === 'wide' && !ok) ? 'auto' : UI.layout;       // màn hình hẹp: bỏ nút Ngang, lựa chọn Ngang đã lưu tạm coi như Tự động
   document.querySelectorAll('#uiMenu .uiSeg').forEach(g => g.querySelectorAll('button').forEach(b => { const v = g.dataset.k === 'layout' ? eff : UI[g.dataset.k]; b.classList.toggle('on', String(v) === b.dataset.v); if(b.dataset.v === 'wide') b.style.display = ok ? '' : 'none'; }));
   applyWide(); setTimeout(stickTop, 60);

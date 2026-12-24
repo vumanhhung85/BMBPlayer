@@ -48,6 +48,7 @@
       { t:'🎤 Chọn và ưu tiên bài', s:[['#results .row, #khoSec .row', 'Bấm vào bài muốn hát.'], ['.pkBtns, #results .row, #khoSec .row', 'Chọn «CHỌN» để xếp vào hàng chờ, hoặc «ƯU TIÊN» để hát sớm.']] },
       { t:'📋 Xem hàng chờ', s:[['#tabQueue, #lonBar .lb:nth-child(2), #side .sHead', lon ? 'Bấm «Đã chọn».' : 'Xem các bài đã chọn ở «Hàng chờ».'], ['#queueList, #sList, #tabQueue', 'Bấm ↑ để hát kế tiếp. Bấm ✕ hai lần để xoá.']] }
     ];
+    l.push({ t:'🔠 Chữ to nhỏ, đổi giao diện', s:[['#uiBtn', 'Bấm nút «Aa» ở góc trên.'], ['#uiMenu .uiSeg[data-k=size], #uiBtn', 'Chọn cỡ chữ: Vừa, Lớn hoặc Rất lớn.'], ['#uiMenu .uiSeg[data-k=skin], #uiBtn', 'Chọn «Liquid Glass» (mới) hoặc «Cổ điển» (giao diện cũ). Bố cục Đứng hoặc Ngang chọn ở hàng trên.']] });
     if(tim) l.push({ t:'🎧 Nghe nhạc', s:[['#q', 'Gõ «nghe nhạc», «nonstop», «tiktok» hoặc «video» kèm tên bài muốn nghe.'], ['.ngGo, #q', 'Bấm nút «Bấm vào đây để tìm» để tìm trên YouTube.'], ['#results .row, #q', 'Chạm bài muốn nghe rồi chọn «CHỌN».']] });
     else if(tab) l.push({ t:'🎧 Nghe nhạc', s:[['.modeBar .ngb', 'Bấm «🎧 Nghe nhạc».'], ['#results .ngc, #khoSec .ngc, #q', 'Chọn một danh sách nhạc của quán.'], ['.modeBar .kmic, .modeBar .ngb', 'Muốn hát tiếp: bấm «KARA».']] });
     l.push({ t:'🔊 Âm lượng, qua bài', s:[['#dock .ctrlRow, #side .sCtl', 'Loa nhỏ, loa to để chỉnh âm. «Qua bài» sang bài kế. «Hát lại» hát từ đầu.']] });
