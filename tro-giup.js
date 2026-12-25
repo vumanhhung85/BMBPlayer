@@ -48,6 +48,10 @@
       { t:'🎤 Chọn và ưu tiên bài', s:[['#results .row, #khoSec .row', 'Bấm vào bài muốn hát.'], ['.pkBtns, #results .row, #khoSec .row', 'Chọn «CHỌN» để xếp vào hàng chờ, hoặc «ƯU TIÊN» để hát sớm.']] },
       { t:'📋 Xem hàng chờ', s:[['#tabQueue, #lonBar .lb:nth-child(2), #side .sHead', lon ? 'Bấm «Đã chọn».' : 'Xem các bài đã chọn ở «Hàng chờ».'], ['#queueList, #sList, #tabQueue', 'Bấm ↑ để hát kế tiếp. Bấm ✕ hai lần để xoá.']] }
     ];
+    var ix = typeof IDX !== 'undefined' && IDX, gr = ix && typeof genreReady === 'function' && genreReady();       // mục Ca sĩ / thể loại chỉ có khi danh mục kho Việt đã về máy (26/12/2026)
+    if(ix) l.push({ t:gr ? '🎙️ Chọn theo ca sĩ, thể loại' : '🎙️ Chọn theo ca sĩ', s:[['.gnbar .gn-cs, #q', 'Xoá hết chữ trong ô tìm bài, hàng «🔥 Bài hot · 🎙️ Ca sĩ' + (gr ? ' · thể loại' : '') + '» hiện ra.'],
+      ['.gnbar .gn-cs', 'Bấm «🎙️ Ca sĩ».'], ['.csFind input, .gnbar .gn-cs', 'Gõ tên ca sĩ để lọc nhanh, hoặc lướt danh sách.'], ['.csCard, .gnbar .gn-cs', 'Bấm vào ca sĩ để xem các bài của người đó, rồi bấm bài muốn hát.']]
+      .concat(gr ? [['.gnbar .gn:nth-child(3)', 'Muốn theo thể loại thì bấm Bolero, Remix, Song ca… ở cùng hàng.']] : []) });
     l.push({ t:'🔠 Chữ to nhỏ, đổi giao diện', s:[['#uiBtn', 'Bấm nút «Aa» ở góc trên.'], ['#uiMenu .uiSeg[data-k=size], #uiBtn', 'Chọn cỡ chữ: Vừa, Lớn hoặc Rất lớn.'], ['#uiMenu .uiSeg[data-k=skin], #uiBtn', 'Chọn «Liquid Glass» (mới) hoặc «Cổ điển» (giao diện cũ). Bố cục Đứng hoặc Ngang chọn ở hàng trên.']] });
     if(tim) l.push({ t:'🎧 Nghe nhạc', s:[['#q', 'Gõ «nghe nhạc», «nonstop», «tiktok» hoặc «video» kèm tên bài muốn nghe.'], ['.ngGo, #q', 'Bấm nút «Bấm vào đây để tìm» để tìm trên YouTube.'], ['#results .row, #q', 'Chạm bài muốn nghe rồi chọn «CHỌN».']] });
     else if(tab) l.push({ t:'🎧 Nghe nhạc', s:[['.modeBar .ngb', 'Bấm «🎧 Nghe nhạc».'], ['#results .ngc, #khoSec .ngc, #q', 'Chọn một danh sách nhạc của quán.'], ['.modeBar .kmic, .modeBar .ngb', 'Muốn hát tiếp: bấm «KARA».']] });

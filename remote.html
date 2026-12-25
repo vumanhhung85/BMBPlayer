@@ -114,6 +114,23 @@
   .tfbar button.on{color:#fff; border-color:transparent; box-shadow:0 3px 10px rgba(60,20,100,.35)}
   .tfbar .tf-all.on{background:linear-gradient(135deg,#8B2FBE,#4B1272)}
   .tfbar .gn.on{background:linear-gradient(135deg,#F59E0B,#B45309)}
+  .tfbar .gn-cs{border-color:#C9A4EE}
+  .tfbar .gn-cs.on{background:linear-gradient(135deg,#C03AC7,#6B1FA3)}
+  /* Ca sĩ (26/12/2026): ô tìm ca sĩ + lưới thẻ trong khung cuộn riêng (danh sách dài không kéo dài cả trang) */
+  .csFind{display:flex; align-items:center; gap:8px; margin:2px 0 10px; padding:0 12px; height:42px; border-radius:12px; background:#fff; border:2px solid #D9C6EE}
+  .csFind:focus-within{border-color:#8B2FBE}
+  .csFind input{flex:1; min-width:0; border:0; outline:0; background:transparent; font-size:15px; color:#2A0F45}
+  .csFind .x{border:0; background:none; color:#8B6AAE; font-size:18px; padding:4px}
+  .csBox{max-height:56vh; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; border-radius:14px; padding:2px 2px 8px}
+  .csGrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(102px,1fr)); gap:8px}
+  .csCard{display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 6px 10px; border-radius:14px; background:#fff; border:1.5px solid #EADCF7;
+    box-shadow:0 2px 8px rgba(75,18,114,.08); color:#2A0F45; text-align:center; font:inherit}
+  .csCard:active{transform:scale(.97)}
+  .csAv{width:54px; height:54px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:900; font-size:19px; letter-spacing:.5px;
+    box-shadow:0 4px 12px rgba(60,20,100,.25)}
+  .csNm{font-weight:800; font-size:13px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+  .csN{font-size:11.5px; color:#8B6AAE; font-weight:700}
+  .csBack{border:1.5px solid #D9C6EE; background:#fff; color:#4B1272; border-radius:999px; padding:5px 12px; font-weight:800; font-size:12.5px; margin:0 0 8px}
   .row .tag.no{background:#EDE7F6; color:#4B1272; font-variant-numeric:tabular-nums}
   .row .tag.t-nam{background:#DCEBFF; color:#1740B5} .row .tag.t-nu{background:#FFE0F0; color:#B0135F} .row .tag.t-sc{background:#D7F7EA; color:#0B7A53} .row .tag.t-rx{background:#FFE5CF; color:#B34300} .row .tag.t-bt{background:#D4F4F9; color:#08677F}
   @keyframes tcPop{from{opacity:0; transform:scale(.7)} to{opacity:1; transform:scale(1)}}
@@ -1810,7 +1827,7 @@ async function renderKho(){
       }
       if(seq !== khoSeq) return 0;
       const HC = en ? hotCacheEn : hotCache;
-      if(!en && genreReady()){                                         // tab thể loại (chỉ kho Việt): hàng chọn mục → hàng thể loại → danh sách
+      if(!en && IDX){                                                  // tab Ca sĩ + thể loại (chỉ kho Việt): hàng chọn mục → hàng thể loại → danh sách (Ca sĩ chỉ cần danh mục, thể loại cần kho gửi bit)
         if(genreSel){
           const f = document.createDocumentFragment(), mb = modePlace(modeBar('vi')); if(mb) f.append(mb);
           f.append(genreBar()); box.replaceChildren(f);
@@ -2143,6 +2160,15 @@ async function prepIndex(d, en){
   }
   return { v: d.v, at: d.at, list, partial: !!d.partial, total: d.total || rows.length };
 }
+/* Danh mục kho Việt về sau khi bài hot đã vẽ (thường gặp: mở trang → bài hot hiện trước, danh mục đọc từ máy xong sau): chèn hàng Ca sĩ / thể loại
+   vào trên đầu mục bài hot, KHÔNG vẽ lại cả danh sách (khách đang cuộn bài hot không bị nhảy về đầu). Danh mục mới tải về ⇒ bỏ hàng cũ, chèn hàng mới. */
+function gnBarLate(){
+  try{
+    const box = $('khoSec'); if(!box || $('q').value.trim() || ngMode() || (enOk && hotLang === 'en') || genreSel) return;
+    const old = box.querySelector('.gnbar'), head = box.querySelector('.secHead'); if(!head) return;
+    const bar = genreBar(); if(old) old.replaceWith(bar); else box.insertBefore(bar, head);
+  }catch(e){}
+}
 function paintIdx(got){ /* không hiện dòng thông tin danh mục cho khách */ }
 const idxLoading = { vi:false, en:false };
 async function loadIndex(en){
@@ -2154,14 +2180,14 @@ async function loadIndex(en){
   try{
     let saved = null; try{ saved = await idb('readonly', st => st.get(KEY)); }catch(e){}
     if(saved && (!saved.got || Date.now() - saved.got > IDX_MAX_AGE)){ try{ await idb('readwrite', st => st.delete(KEY)); }catch(e){} saved = null; }
-    if(saved && !(en ? IDX_EN : IDX)){ setIx(await prepIndex(saved.d, en)); if(!en) paintIdx(saved.got); if($('q').value.trim()) renderKho(); }
+    if(saved && !(en ? IDX_EN : IDX)){ setIx(await prepIndex(saved.d, en)); if(!en){ paintIdx(saved.got); gnBarLate(); } if($('q').value.trim()) renderKho(); }
     if(saved && saved.d.v === vnDay(Date.now())) return;                       // hôm nay đã tải
     const res = await fetch(base + '/api/kho/index', { headers: Object.assign({}, khoAuth(), saved && saved.etag ? { 'If-None-Match': saved.etag } : {}) });
     if(res.status === 304 && saved){ saved.got = Date.now(); try{ await idb('readwrite', st => st.put(saved, KEY)); }catch(e){} if(!en) paintIdx(saved.got); return; }
     if(!res.ok){ if(!en && res.status === 401 && cfg.pass && guestTok && !passBad){ passBad = true; setTimeout(loadIndex, 0); } return; }
     const d = await res.json(), rec = { d, etag: res.headers.get('ETag') || '', got: Date.now() };
     try{ await idb('readwrite', st => st.put(rec, KEY)); }catch(e){}
-    setIx(await prepIndex(d, en)); if(!en) paintIdx(rec.got);
+    setIx(await prepIndex(d, en)); if(!en){ paintIdx(rec.got); gnBarLate(); }
     if($('q').value.trim()) renderKho();
   }catch(e){}
   finally{ idxLoading[L] = false; }
@@ -2433,15 +2459,16 @@ let genreSel = '';
 const genreReady = () => !!(IDX && IDX.list.some(g => g.gn));
 function genreBar(){
   const bar = el('div', 'tfbar gnbar');
-  [{ k:'', t:'🔥 Bài hot' }].concat(GENRES).forEach(c => {
-    const b = el('button', 'tf gn' + (genreSel === c.k ? ' on' : ''), c.t); b.type = 'button';
-    b.onclick = () => { if(genreSel !== c.k){ genreSel = c.k; renderKho(); } };
+  [{ k:'', t:'🔥 Bài hot' }, { k:'cs', t:'🎙️ Ca sĩ' }].concat(genreReady() ? GENRES : []).forEach(c => {
+    const b = el('button', 'tf gn' + (c.k === 'cs' ? ' gn-cs' : '') + (genreSel === c.k ? ' on' : ''), c.t); b.type = 'button';
+    b.onclick = () => { if(genreSel !== c.k || (c.k === 'cs' && csSel)){ genreSel = c.k; csSel = null; renderKho(); } };
     bar.append(b);
   });
   return bar;
 }
 function genreList(box, seq){
-  const c = GENRES.filter(x => x.k === genreSel)[0]; if(!c) return false;
+  if(genreSel === 'cs') return artistView(box, seq);
+  const c = genreReady() && GENRES.filter(x => x.k === genreSel)[0]; if(!c) return false;
   const seen = new Set(), rows = [];
   for(const g of IDX.list){ if(!c.ok(g.gn) || seen.has(g.key)) continue; seen.add(g.key); rows.push(g); }      // mỗi bài một dòng (bản tốt nhất)
   rows.sort((a, b) => b.hot - a.hot || b.picks - a.picks || b.views - a.views);
@@ -2456,6 +2483,110 @@ function genreList(box, seq){
   };
   more();
   if('IntersectionObserver' in window){ feedIO = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting) && i < rows.length) more(); }, { rootMargin:'600px 0px' }); feedIO.observe(sent); }
+  return true;
+}
+
+/* ---------- Ca sĩ (26/12/2026) ----------
+   Khách hay gõ tên ca sĩ rồi không chọn được bài (bảng tìm hụt 12/2026: Mỹ Tâm, Sơn Tùng, Jack, Bùi Anh Tuấn…). Mục này cho khách bấm thẳng vào ca sĩ.
+   Danh sách ca sĩ soạn tay (tên có dấu cho đẹp), số bài đếm NGAY TRÊN MÁY từ danh mục kho Việt: bài có tên ca sĩ trong tiêu đề bản tốt nhất.
+   Ca sĩ dưới CS_MIN bài trên máy thì ẩn. Thứ tự: tổng lượt chọn 30 ngày của các bài → số bài. Không gọi Worker, không tốn lượt YouTube. */
+const CS_MIN = 3;
+const ARTISTS = [
+  ['Mỹ Tâm','my tam'], ['Sơn Tùng M-TP','son tung'], ['Jack','jack|j97'], ['Đàm Vĩnh Hưng','dam vinh hung'], ['Bùi Anh Tuấn','bui anh tuan'], ['Bảo Anh','bao anh'],
+  ['AMEE','amee'], ['B Ray','b ray|bray'], ['Khởi My','khoi my'], ['Hương Tràm','huong tram'], ['Soobin Hoàng Sơn','soobin'], ['MIN','min'], ['MCK','mck'],
+  ['Hà Nhi','ha nhi'], ['Đạt G','dat g'], ['Hoàng Tôn','hoang ton'], ['Tiên Tiên','tien tien'], ['Khắc Việt','khac viet'], ['Hiền Hồ','hien ho'], ['Trúc Nhân','truc nhan'],
+  ['Noo Phước Thịnh','noo phuoc thinh|noo'], ['Lâm Chấn Khang','lam chan khang'], ['HKT','hkt'], ['Mr. Siro','mr siro|siro'], ['Hoàng Dũng','hoang dung'], ['Tuấn Hưng','tuan hung'],
+  ['Thanh Hưng','thanh hung'], ['Quốc Thiên','quoc thien'], ['Miu Lê','miu le'], ['Bích Phương','bich phuong'], ['Bùi Trường Linh','bui truong linh'], ['Erik','erik'],
+  ['Phương Mỹ Chi','phuong my chi'], ['Hồ Quang Hiếu','ho quang hieu'], ['Chi Dân','chi dan'], ['Châu Khải Phong','chau khai phong'], ['Trịnh Thăng Bình','trinh thang binh'],
+  ['Phan Mạnh Quỳnh','phan manh quynh'], ['Obito','obito'], ['Lệ Quyên','le quyen'], ['Lâm Bảo Ngọc','lam bao ngoc'], ['Đình Dũng','dinh dung'], ['Hương Giang','huong giang'],
+  ['Hoài Lâm','hoai lam'], ['Hồ Ngọc Hà','ho ngoc ha'], ['Hà Anh Tuấn','ha anh tuan'], ['Đức Phúc','duc phuc'], ['Hòa Minzy','hoa minzy|minzy'], ['Lê Bảo Bình','le bao binh'],
+  ['Lam Trường','lam truong'], ['Bằng Kiều','bang kieu'], ['Đan Trường','dan truong'], ['Cẩm Ly','cam ly'], ['Quang Lê','quang le'], ['Như Quỳnh','nhu quynh'],
+  ['Trường Vũ','truong vu'], ['Đan Nguyên','dan nguyen'], ['Ngọc Sơn','ngoc son'], ['Duy Mạnh','duy manh'], ['Minh Tuyết','minh tuyet'], ['Phi Nhung','phi nhung'],
+  ['Mạnh Quỳnh','manh quynh'], ['Tuấn Vũ','tuan vu'], ['Chế Linh','che linh'], ['Dương Hồng Loan','duong hong loan'], ['Thiên Quang','thien quang'], ['Quỳnh Trang','quynh trang'],
+  ['Phương Thanh','phuong thanh'], ['Văn Mai Hương','van mai huong'], ['Tóc Tiên','toc tien'], ['Đông Nhi','dong nhi'], ['Hoàng Thùy Linh','hoang thuy linh'],
+  ['Tăng Duy Tân','tang duy tan'], ['HIEUTHUHAI','hieuthuhai'], ['Quang Hùng MasterD','quang hung'], ['Ưng Hoàng Phúc','ung hoang phuc'], ['Cao Thái Sơn','cao thai son'],
+  ['Hồ Việt Trung','ho viet trung'], ['Phát Huy T4','phat huy t4'], ['Lê Hiếu','le hieu'], ['Trịnh Công Sơn','trinh cong son']
+].map(([t, q]) => ({ t, q:q.split('|').map(x => ' ' + x + ' ') }));
+/* Tên ngắn nằm trong tên dài hơn của ca sĩ khác (Mạnh Quỳnh ⊂ Phan Mạnh Quỳnh): bỏ tên dài trước rồi mới so, kẻo bài của người kia bị tính sang */
+ARTISTS.forEach(a => { a.ex = []; ARTISTS.forEach(b => { if(b !== a) b.q.forEach(z => { if(a.q.some(x => z !== x && z.includes(x))) a.ex.push(z); }); }); });
+const CS_COLORS = [['#8B2FBE','#4B1272'], ['#F59E0B','#B45309'], ['#C03AC7','#6B1FA3'], ['#27C6DA','#0A7F9C'], ['#FF5D8F','#B0135F'], ['#22C38E','#0B7A53'], ['#FFA23A','#F0520F']];
+let csSel = null, csQ = '';
+/* Gom bài cho mọi ca sĩ: một lượt qua danh mục, nhường máy mỗi 2.000 dòng (máy tính bảng yếu không đứng hình). Nhớ theo danh mục đang dùng. */
+async function artistsOf(ix){
+  if(ix.cs) return ix.cs;
+  if(ix.csP) return ix.csP;
+  ix.csP = (async () => {
+    const acc = ARTISTS.map(a => ({ t:a.t, q:a.q, ex:a.ex, keys:new Set(), rows:[], picks:0 }));
+    const L = ix.list;
+    for(let i = 0; i < L.length; i++){
+      const g = L[i];
+      for(const a of acc){
+        if(a.keys.has(g.key) || !a.q.some(x => g.hay.includes(x))) continue;
+        if(a.ex.length){ let h = g.hay; a.ex.forEach(z => { h = h.split(z).join(' '); }); if(!a.q.some(x => h.includes(x))) continue; }
+        a.keys.add(g.key); a.rows.push(g); a.picks += g.picks || 0;
+      }
+      if(i % 2000 === 1999) await new Promise(r => setTimeout(r, 0));
+    }
+    const out = acc.filter(a => a.rows.length >= CS_MIN).sort((x, y) => y.picks - x.picks || y.rows.length - x.rows.length);
+    out.forEach(a => a.rows.sort((x, y) => (y.picks || 0) - (x.picks || 0) || (y.hot || 0) - (x.hot || 0) || (y.views || 0) - (x.views || 0)));
+    ix.cs = out; ix.csP = null;
+    return out;
+  })();
+  return ix.csP;
+}
+function csInit(t){ const w = asc(t).split(' ').filter(Boolean); return (w.length > 1 ? w[0][0] + w[w.length - 1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); }
+function csCard(a, i, onPick){
+  const b = el('button', 'csCard'); b.type = 'button';
+  const av = el('span', 'csAv', csInit(a.t)), c = CS_COLORS[i % CS_COLORS.length];
+  av.style.background = 'linear-gradient(135deg,' + c[0] + ',' + c[1] + ')';
+  b.append(av, el('span', 'csNm', a.t), el('span', 'csN', a.rows.length + ' bài'));
+  b.onclick = () => onPick(a);
+  return b;
+}
+function artistView(box, seq){
+  const ix = IDX; if(!ix) return false;
+  if(csSel){                                                     // đã chọn một ca sĩ: danh sách bài của người đó
+    const a = csSel;
+    const back = el('button', 'csBack', '‹ Tất cả ca sĩ'); back.type = 'button';
+    back.onclick = () => { csSel = null; renderKho(); };
+    box.append(back, khoHead(a.t + ' (' + a.rows.length + ' bài)'));
+    feedReset();
+    const sent = el('div', 'feedEnd', ''); box.append(sent); let i = 0;
+    const more = () => {
+      if(seq !== khoSeq) return;
+      a.rows.slice(i, i + 25).forEach(g => box.insertBefore(khoRow({ id:g.id, title:g.title, channel:g.channel, tone:g.tone, views:g.views, picks:g.picks }, { versions:g.versions, key:g.key, tone:null, chips:true }), sent));
+      i += 25; sent.textContent = i < a.rows.length ? '' : '— hết danh sách —';
+    };
+    more();
+    if('IntersectionObserver' in window){ feedIO = new IntersectionObserver(es => { if(es.some(e => e.isIntersecting) && i < a.rows.length) more(); }, { rootMargin:'600px 0px' }); feedIO.observe(sent); }
+    return true;
+  }
+  const head = khoHead('Ca sĩ'), wait = el('div', 'hint', 'Đang gom bài theo ca sĩ…');
+  box.append(head, wait);
+  artistsOf(ix).then(list => {
+    if(seq !== khoSeq || IDX !== ix) return;
+    wait.remove();
+    head.replaceWith(khoHead('Ca sĩ (' + list.length + ')'));
+    const find = el('label', 'csFind'), inp = document.createElement('input'), x = el('button', 'x', '✕');
+    inp.type = 'search'; inp.placeholder = 'Tìm ca sĩ…'; inp.value = csQ; inp.setAttribute('enterkeyhint', 'search'); inp.autocomplete = 'off';
+    x.type = 'button'; x.setAttribute('aria-label', 'Xoá chữ');
+    find.append(el('span', null, '🔎'), inp, x);
+    const sbox = el('div', 'csBox'), grid = el('div', 'csGrid'); sbox.append(grid);
+    const pick = a => { csSel = a; renderKho(); try{ $('khoSec').scrollIntoView({ block:'start' }); }catch(e){} };
+    const paint = () => {
+      const q = asc(inp.value); csQ = inp.value; x.style.visibility = q ? 'visible' : 'hidden';
+      const shown = q ? list.filter(a => (' ' + asc(a.t) + ' ').includes(' ' + q) || a.q.some(z => z.includes(' ' + q))) : list;
+      grid.replaceChildren();
+      shown.forEach((a, i) => grid.append(csCard(a, list.indexOf(a), pick)));
+      if(!shown.length) grid.append(el('div', 'msg', 'Chưa có ca sĩ này trong danh sách. Gõ tên ca sĩ vào ô tìm bài ở trên để tìm trong cả kho.'));
+    };
+    inp.addEventListener('input', paint);
+    inp.addEventListener('keydown', e => { if(e.key === 'Enter') inp.blur(); });
+    x.onclick = () => { inp.value = ''; paint(); inp.focus(); };
+    box.append(find, sbox);
+    if(!list.length) grid.append(el('div', 'msg', 'Danh mục bài trên máy chưa tải xong, bạn chờ một chút nhé.'));
+    else paint();
+  }).catch(() => { if(seq === khoSeq) wait.textContent = 'Chưa gom được danh sách ca sĩ, bạn thử lại sau.'; });
   return true;
 }
 
