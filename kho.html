@@ -426,6 +426,18 @@
   @media (max-width:400px){ .subnav button{padding:6px 8px; font-size:12.5px} .nggrid{grid-template-columns:1fr 1fr} }
   @media (max-width:340px){ .ov{grid-template-columns:1fr} .nggrid{grid-template-columns:1fr} }
   @media (prefers-reduced-motion:reduce){ .ov > *, div[data-view], .fbody{animation:none!important} .meter i, .stack i{transition:none!important} }
+
+  /* ----- 26/12/2026: mở bên trong trang quản trị chung (quantri.html, ?nhung=1): đầu trang gọn, thanh mục nằm trên vì thanh dưới là của trang chung ----- */
+  html.nhung .logo, html.nhung header > div:not(.right):not(.logo){display:none}
+  html.nhung header{padding-top:8px; padding-bottom:8px}
+  @media (max-width:700px){
+    html.nhung .top{position:static}
+    html.nhung #khoSeg{order:1; width:auto; flex:1}
+    html.nhung #tabs, html.nhung body.nghe #ngTabs{position:static; display:flex; box-shadow:none; border-top:none; border-bottom:1px solid var(--line); padding:2px 4px}
+    html.nhung body:not(.nghe) #ngTabs, html.nhung body.nghe #tabs{display:none}
+    html.nhung .tabs button{min-height:46px}
+    html.nhung main{padding-bottom:20px}
+  }
 </style>
 </head>
 <body>
@@ -917,6 +929,9 @@ const K = { vi: lsGet('kho_api') || DEFAULT_KHO, en: lsGet('kho_api_en') || DEFA
 const DEFAULT_KHO_NGHE = 'https://kho-nghe.vumanhhung85.workers.dev';
 K.nghe = lsGet('kho_api_nghe') || DEFAULT_KHO_NGHE; K.passNghe = lsGet('kho_pass_nghe') || '';
 /* Kho thứ ba "🎧 Kho nghe" (Worker riêng kho-nghe): giao diện riêng ở cuối trang (khối KHO NGHE), mở thẳng bằng kho.html#nghe */
+const NHUNG = new URLSearchParams(location.search).get('nhung') === '1' && window.parent !== window;   // đang nằm trong quantri.html
+if(NHUNG) document.documentElement.classList.add('nhung');
+{ const m = /^#kho:(vi|en):/.exec(location.hash); if(NHUNG && m) lsSet('kho_cur', m[1]); }                  // quantri.html mở thẳng đúng kho: #kho:en:hot/web
 let CUR = location.hash === '#nghe' ? 'nghe' : (['en', 'nghe'].includes(lsGet('kho_cur')) ? lsGet('kho_cur') : 'vi');
 const cfg = { get kho(){ return CUR === 'en' ? K.en : K.vi; }, get pass(){ return CUR === 'en' ? (K.passEn || K.pass) : K.pass; } };
 const CLEAN_DEF = { vi:{ keep:8, tone:2 }, en:{ keep:4, tone:1 } };
@@ -1939,7 +1954,15 @@ async function loadAll(){
 }
 fillCfg(); paintKho();     // địa chỉ Worker điền sẵn, chỉ cần nhập mật khẩu
 if(!(CUR === 'nghe' ? (K.passNghe || K.pass) : cfg.pass)) $('settings').style.display = '';
-{ const h = HASH[location.hash.replace('#', '')], old = lsGet('kho_tab'); go(h || (old === 'grow' ? 'hot/miss' : old) || 'home'); }
+/* Lệnh từ trang quản trị chung (chỉ nhận từ cùng tên miền): 'hot/web' hoặc 'kho:en:hot/web' = đổi kho rồi mở đúng mục */
+const nhungDen = d => { const m = /^(?:kho:(vi|en):)?([a-z]+(?:\/[a-z]+)?)$/.exec(String(d || '')); return m && TABS.includes(m[2].split('/')[0]) && (!m[2].includes('/') || (SUBS[m[2].split('/')[0]] || []).includes(m[2].split('/')[1])) ? { kho:m[1] || '', den:m[2] } : null; };
+if(NHUNG) window.addEventListener('message', e => {
+  if(e.source !== window.parent || e.origin !== location.origin || !e.data || e.data.bmbqt !== 'go') return;
+  const x = nhungDen(e.data.den); if(!x) return;
+  if(CUR !== (x.kho || CUR) || CUR === 'nghe') document.querySelector('#khoSeg [data-k="' + (x.kho || 'vi') + '"]').click();
+  go(x.den);
+});
+{ const nh = NHUNG && nhungDen(location.hash.slice(1)), h = nh ? nh.den : HASH[location.hash.replace('#', '')], old = lsGet('kho_tab'); go(h || (old === 'grow' ? 'hot/miss' : old) || 'home'); }
 </script>
 <script>
 /* ======================= 🎧 KHO NGHE — giao diện quản trị (Worker riêng kho-nghe, mật khẩu APP_PASS của kho-nghe) =======================

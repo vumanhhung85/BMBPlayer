@@ -310,7 +310,8 @@ const ACTION_HE_THONG = {
   // BMBPlayer Lite: admin BMB (khi bật công tắc) xem phòng/mã, tạo mã cho phòng mới, lượt mới, gỡ TV; đổi chế độ chi nhánh, ngưỡng lượt khách, đổi mã = chỉ chủ hệ thống
   'admin.lite': 'lite', 'admin.liteCn': 'lite', 'admin.liteMa': 'lite', 'admin.liteLuot': 'lite', 'admin.liteGoTv': 'lite', 'admin.liteCheDo': 'he', 'admin.liteCfg': 'he',
   'admin.ngheGet': 'he', 'admin.ngheSet': 'he', 'admin.libGet': 'he', 'admin.libSet': 'he', 'admin.nasTt': 'he',
-  'admin.nhomTinGet': 'he', 'admin.nhomTinSet': 'he'
+  'admin.nhomTinGet': 'he', 'admin.nhomTinSet': 'he',
+  'admin.tongQuan': 'he'                                               // 26/12/2026: Tổng quan BMBPlayer (quantri.html)
 };
 /** null = cho qua; ngược lại là Response lỗi. Chỉ chặn khi phiên là admin (quyền admin vẫn do từng hàm kiểm). */
 async function chanHeThong(env, body, nhom) {
@@ -460,6 +461,7 @@ async function handleApi(request, env, ctx) {
         case 'quay.nhatKy':              res = await quayNhatKy(env, body); break;
         case 'admin.knTongQuan':         res = await adminKnTongQuan(env, body); break;
         case 'admin.knNhatKy':           res = await adminKnNhatKy(env, body); break;
+        case 'admin.tongQuan':           res = await adminTongQuan(env, body); break;     // 26/12: trang quản trị chung quantri.html
         case 'admin.knIp':               res = await adminKnIp(env, body); break;
         case 'admin.knIpLs':             res = await adminKnIpLs(env, body); break;
         case 'admin.knMay':              res = await adminKnMay(env, body); break;
@@ -2788,6 +2790,146 @@ async function adminBaiChon(env, body) {
   const rows = (ds.results || []).map(r => ({ id: r.id, ten: r.ten || '', n: +r.n || 0, soCn: +r.soCn || 0, dau: r.dau, cuoi: r.cuoi }));
   const phu = rows.reduce((a, r) => a + r.n, 0);
   return ok({ ds: rows, luot: +tong.luot || 0, bai: +tong.bai || 0, phu, tuNgay: (dau && dau.dau) || '', ky, top });
+}
+/* ---------- 26/12/2026: TỔNG QUAN BMBPLAYER (trang quantri.html, chỉ chủ hệ thống) ----------
+   Gom số liệu của ba nơi trước đây phải mở riêng: quầy → Kết nối (D1 bmb_data), Tải Video (D1 taivideo-db, binding TVDB, CHỈ ĐỌC) và hai kho (Service Binding).
+   Trang hỏi từng phần, lần lượt: may = chi nhánh + thiết bị · nguon = bài phát từ đâu · r2 = video đã tải, độ phủ, cần tải thêm · kho = hai kho + lối thoát YouTube.
+   Mỗi phần nhớ sẵn trong kn_cfg (khoá tq:<phần>, TQ_NHO phút) nên mở nhiều lần không quét lại D1; moi:1 = tính lại ngay.
+   Bốn khoảng 1/7/30/90 ngày trả về cùng lúc, đổi khoảng trên trang không phải hỏi lại. Mốc ngày = ngày kinh doanh (6h sáng); khoảng 1 = từ 6h sáng hôm qua. */
+const TQ_KY = [1, 7, 30, 90], TQ_NHO = { may: 5, nguon: 10, r2: 15, kho: 10 };
+const tqMoc = (now = Date.now()) => TQ_KY.map(k => ngayKinhDoanh(now - k * 86400000));
+const tqJson = x => { try { return JSON.parse(x || '{}') || {}; } catch (e) { return {}; } };
+async function adminTongQuan(env, body) {
+  const [, loi] = await knPhien(env, body);
+  if (loi) return loi;
+  const phan = s(body.phan, 10), tinh = { may: tqMay, nguon: tqNguon, r2: tqR2, kho: tqKho }[phan];
+  if (!tinh) return fail('bad_phan', 400, 'Không có phần này.');
+  const khoa = 'tq:' + phan, now = Date.now();
+  const r = await env.DB.prepare('SELECT gia_tri FROM kn_cfg WHERE khoa = ?').bind(khoa).first().catch(() => null);
+  const cu = r ? tqJson(r.gia_tri) : null;
+  if (cu && cu.luc && !body.moi && now - cu.luc < TQ_NHO[phan] * 60000) return ok(Object.assign(cu, { now }));
+  let v;
+  try { v = await tinh(env, now); }
+  catch (e) {
+    console.error('tongQuan', phan, e && e.message);
+    if (cu && cu.luc) return ok(Object.assign(cu, { now, cuVi: 'Chưa đọc được số mới, đang hiện số lần trước.' }));
+    return fail('tq_loi', 503, 'Chưa đọc được phần này, thử lại sau ít giây.');
+  }
+  v.luc = now;
+  if (!v.loi) await env.DB.prepare('INSERT INTO kn_cfg (khoa, gia_tri) VALUES (?, ?) ON CONFLICT(khoa) DO UPDATE SET gia_tri = excluded.gia_tri').bind(khoa, JSON.stringify(v)).run().catch(() => {});
+  return ok(Object.assign(v, { now }));
+}
+/* Tổng theo bốn khoảng trong một câu: SUM(CASE WHEN ngay >= mốc THEN cột ELSE 0 END) AS cột_1, cột_7… (mốc là ngày do máy chủ tính, không phải chữ người dùng gõ) */
+const tqSum = (cot, moc) => TQ_KY.map((k, i) => `SUM(CASE WHEN ngay >= '${moc[i]}' THEN ${cot} ELSE 0 END) AS ${cot}_${k}`).join(', ');
+const tqBon = (r, cot) => TQ_KY.map(k => +(r && r[cot + '_' + k]) || 0);
+async function tqMay(env, now) {
+  const moc = tqMoc(now);
+  await liteBang(env).catch(() => {});
+  const co = (sql, ...b) => env.DB.prepare(sql).bind(...b).all().then(r => r.results || []);
+  const [cns, phong, cheDo, lite, may, rot, phat, kd] = await Promise.all([
+    co(`SELECT id, COALESCE(NULLIF(ten_ngan,''), ten, id) AS ten FROM chi_nhanh WHERE trang_thai = 'hoat_dong' ORDER BY thu_tu, id`),
+    co(`SELECT id, chi_nhanh_id AS cn, ten_phong AS ten, dang_mo FROM order_phong`),
+    co(`SELECT cn, che_do FROM bmbl_cn`).catch(() => []),
+    co(`SELECT phong_id, tv, khach FROM bmbl_tt`).catch(() => []),
+    co(`SELECT phong_id, role, cn, phong, isp, ua, lan_noi, lan_rot FROM kn_may WHERE role IN ('tv','tablet')`),
+    co(`SELECT cn, phong_id, role, ${tqSum('rot', moc)}, ${tqSum('noi', moc)} FROM kn_ngay WHERE ngay >= ? AND role IN ('tv','tablet') GROUP BY phong_id, role`, moc[3]),
+    co(`SELECT cn, phong_id, ${tqSum('n', moc)}, ${tqSum('xau', moc)} FROM kn_phat_ngay WHERE ngay >= ? GROUP BY phong_id`, moc[3]),
+    // máy (model, RAM, Android, mạng) nằm trong lần khởi động gần nhất của từng TV, giữ 30 ngày
+    co(`SELECT phong_id, MAX(t) AS t, dg FROM kn_sk WHERE ev = 'kd' AND t >= ? AND dg LIKE '%"md":%' GROUP BY phong_id`, now - 30 * 86400000)
+  ]);
+  const by = (ds, f) => { const m = {}; for (const x of ds) m[f(x)] = x; return m; };
+  const P = by(phong, x => x.id), CD = by(cheDo, x => x.cn), L = by(lite, x => x.phong_id), R = by(rot, x => x.phong_id + '|' + x.role), F = by(phat, x => x.phong_id), K = by(kd, x => x.phong_id);
+  const tb = [];
+  for (const m of may) {
+    if (!P[m.phong_id]) continue;                                                   // phòng đã xoá
+    const r = R[m.phong_id + '|' + m.role], f = m.role === 'tv' ? F[m.phong_id] : null, g = m.role === 'tv' && K[m.phong_id] ? tqJson(K[m.phong_id].dg) : {}, nt = g.nt || {};
+    const la = L[m.phong_id];
+    tb.push({ cn: P[m.phong_id].cn, id: m.phong_id, ph: P[m.phong_id].ten, vai: m.role, ua: m.ua || '', isp: m.isp || '', noi: m.lan_noi || 0, rot: m.lan_rot || 0,
+      on: (m.lan_noi || 0) > (m.lan_rot || 0) && now - (m.lan_noi || 0) < 14 * 86400000 || (m.role === 'tv' && la && la.tv) ? 1 : 0, mo: P[m.phong_id].dang_mo ? 1 : 0,
+      soRot: tqBon(r, 'rot'), soNoi: tqBon(r, 'noi'), bai: tqBon(f, 'n'), xau: tqBon(f, 'xau'),
+      may: g.md ? ((g.mf ? g.mf + ' ' : '') + g.md).slice(0, 60) : '', an: g.an || '', ram: +g.ram || 0, ramf: +g.ramf || 0, th: g.th == null ? null : +g.th, st: +g.st || 0,
+      net: nt.t || '', song: nt.r == null ? null : +nt.r });
+  }
+  tb.sort((a, b) => a.cn < b.cn ? -1 : a.cn > b.cn ? 1 : sapPhong({ ten_phong: a.ph }, { ten_phong: b.ph }) || (a.vai < b.vai ? 1 : -1));
+  const soP = {}; for (const p of phong) soP[p.cn] = (soP[p.cn] || 0) + 1;
+  return { cns: cns.map(c => ({ cn: c.id, ten: c.ten, lite: (CD[c.id] || {}).che_do === 'du_phong' ? 1 : 0, phong: soP[c.id] || 0 })), tb };
+}
+async function tqNguon(env, now) {
+  await libBang(env);
+  const moc = tqMoc(now);
+  const [cn, ngay, dau] = await Promise.all([
+    env.DB.prepare(`SELECT cn, src, ${tqSum('n', moc)} FROM lib_dem WHERE ngay >= ? GROUP BY cn, src`).bind(moc[3]).all(),
+    env.DB.prepare(`SELECT ngay, src, SUM(n) AS n FROM lib_dem WHERE ngay >= ? GROUP BY ngay, src ORDER BY ngay`).bind(moc[3]).all(),
+    env.DB.prepare('SELECT MIN(ngay) AS d FROM lib_dem').first()
+  ]);
+  const o0 = () => ({ nas: [0, 0, 0, 0], r2: [0, 0, 0, 0], r2hd: [0, 0, 0, 0], yt: [0, 0, 0, 0], loi: [0, 0, 0, 0] }), C = {}, tong = o0(), N = {};
+  for (const r of cn.results || []) { const c = C[r.cn] = C[r.cn] || o0(); if (!(r.src in tong)) continue; tqBon(r, 'n').forEach((v, i) => { c[r.src][i] += v; tong[r.src][i] += v; }); }
+  for (const r of ngay.results || []) { const d = N[r.ngay] = N[r.ngay] || { ngay: r.ngay, nas: 0, r2: 0, r2hd: 0, yt: 0 }; if (['nas', 'r2', 'r2hd', 'yt'].includes(r.src)) d[r.src] += +r.n || 0; }
+  return { cn: C, tong, ngay: Object.values(N), tuNgay: (dau && dau.d) || '' };
+}
+/* Độ phủ R2 = phần trăm LƯỢT khách bấm chọn (bảng bai_chon) mà đúng bản đó đã có file trên R2 (sổ r2f của Tải Video).
+   Khác bảng "Top N" của Tải Video (đếm file có / file cần). Bài thiếu xếp theo lượt chọn 90 ngày chính là danh sách nên tải thêm. */
+async function tqR2(env, now) {
+  if (!env.TVDB) return { loi: 'Worker chưa nối tới dữ liệu Tải Video (binding TVDB).' };
+  const moc = tqMoc(now), tv = (sql, ...b) => env.TVDB.prepare(sql).bind(...b).all().then(r => r.results || []);
+  const chon = (await env.DB.prepare(`SELECT id, MAX(ten) AS ten, ${tqSum('n', moc)} FROM bai_chon WHERE ngay >= ? GROUP BY id`).bind(moc[3]).all()).results || [];
+  const dau = await env.DB.prepare('SELECT MIN(ngay) AS d FROM bai_chon').first();
+  const coR2 = new Set((await tv(`SELECT DISTINCT vid FROM r2f WHERE vid <> '' AND size > 0`)).map(r => r.vid));
+  const mocT = TQ_KY.map(k => now - k * 86400000);
+  const kho = (await tv(`SELECT COUNT(*) AS n, COUNT(DISTINCT vid) AS vid, COALESCE(SUM(size),0) AS bytes, SUM(sub = '1080') AS hd, ${mocT.map((t, i) => `SUM(up >= ${t}) AS m${TQ_KY[i]}`).join(', ')} FROM r2f`))[0] || {};
+  const [viec, may, cfg, scan] = [await tv('SELECT status, SUM(n) AS n FROM stats WHERE n <> 0 GROUP BY status'), await tv('SELECT name, slots, active, last_seen FROM agents ORDER BY name'),
+    await tv('SELECT kho, top, per, last_at, report FROM kho_cfg'), (await tv(`SELECT v FROM r2meta WHERE k = 'scan'`))[0]];
+  const phu = TQ_KY.map(() => ({ luot: 0, co: 0, ban: 0, banCo: 0 })), thieu = [];
+  for (const r of chon) {
+    const n = tqBon(r, 'n'), c = coR2.has(r.id);
+    n.forEach((v, i) => { if (!v) return; const p = phu[i]; p.luot += v; p.ban++; if (c) { p.co += v; p.banCo++; } });
+    if (!c) thieu.push({ id: r.id, ten: r.ten || '', n });
+  }
+  thieu.sort((a, b) => b.n[3] - a.n[3] || b.n[2] - a.n[2]);
+  const ids = JSON.stringify(thieu.map(x => x.id)), tt = {};
+  for (const r of await tv(`SELECT vid FROM kho_bad WHERE vid IN (SELECT value FROM json_each(?))`, ids)) tt[r.vid] = 'hong';
+  for (const r of await tv(`SELECT vid, MAX(status <> 'queued') AS chay FROM jobs WHERE status NOT IN ('done','skipped','error','cancelled') AND vid IN (SELECT value FROM json_each(?)) GROUP BY vid`, ids)) tt[r.vid] = r.chay ? 'dang' : 'cho';
+  for (const r of await tv(`SELECT vid FROM kho_skip WHERE vid IN (SELECT value FROM json_each(?))`, ids)) tt[r.vid] = 'loai';
+  // Độ phủ sẽ lên bao nhiêu: (1) khi hàng chờ tải xong, (2) tải thêm N bản thiếu được chọn nhiều nhất (bỏ bản hỏng và bản anh đã loại)
+  const cong = (goc, ds) => goc.map((v, i) => v + ds.reduce((a, x) => a + x.n[i], 0));
+  const doi = thieu.filter(x => tt[x.id] === 'cho' || tt[x.id] === 'dang'), duoc = thieu.filter(x => !tt[x.id]);
+  const sauCho = { ban: doi.length, co: cong(phu.map(p => p.co), doi) };
+  const them = [100, 300, 1000].filter((k, i, a) => duoc.length > (i ? a[i - 1] : 0)).map(k => ({ them: Math.min(k, duoc.length), co: cong(sauCho.co, duoc.slice(0, k)) }));
+  const dem = {}; for (const v of viec) dem[v.status] = +v.n || 0;
+  const xong = ['done', 'skipped', 'error', 'cancelled'], chay = Object.keys(dem).filter(k => !xong.includes(k) && k !== 'queued').reduce((a, k) => a + dem[k], 0);
+  return {
+    phu, thieu: thieu.slice(0, 150).map(x => Object.assign(x, { tt: tt[x.id] || '' })), soThieu: thieu.length, sauCho, them, themIds: duoc.slice(0, 1000).map(x => x.id), tuNgay: (dau && dau.d) || '',
+    file: { n: +kho.n || 0, vid: +kho.vid || 0, bytes: +kho.bytes || 0, hd: +kho.hd || 0, moi: TQ_KY.map(k => +kho['m' + k] || 0) },
+    hang: { cho: dem.queued || 0, chay, loi: dem.error || 0 },
+    may: may.map(a => ({ ten: a.name, o: +a.slots || 0, chay: +a.active || 0, luc: +a.last_seen || 0 })),
+    top: cfg.map(c => { const r = tqJson(c.report); return { kho: c.kho, luc: +c.last_at || 0, bai: +r.songs || 0, can: +r.files || 0, co: +r.have || 0, thieu: +r.missing || 0, hong: +r.bad || 0, muc: (r.tiers || []).map(t => ({ top: t.top, can: t.files, co: t.have, pct: t.pct })) }; }),
+    quet: scan ? +(tqJson(scan.v).end || 0) : 0
+  };
+}
+async function tqKho(env, now) {
+  const out = [];
+  for (const [k, ten] of [['VI', 'Kho Việt'], ['EN', 'Kho quốc tế']]) {               // lần lượt từng kho, từng câu: không dồn vào D1 của kho
+    const x = { k: k.toLowerCase(), ten };
+    const w = await webTtKho(env, k);
+    if (!w || w.loi) x.webLoi = w ? w.loi : 'chưa nối kho';
+    else x.web = { on: !!w.on, nghi: w.pausedUntil || 0, chuoi: w.streak || 0, loai: w.failKind || '', muc: (w.limits || {}).day || 0, ngay: (w.byDay || []).map(d => ({ d: d.day, dung: +d.used || 0, ok: +d.ok || 0, ra: +d.found || 0, chan: +d.blocked || 0, sai: +d.format || 0, trong: +d.empty || 0 })),
+      gan: (w.log || []).slice(0, 12).map(l => ({ q: String(l.q || '').slice(0, 80), n: +l.n || 0, ra: +l.found || 0, t: +l.at || 0 })) };
+    const s = await tqKhoGoi(env, k, '/api/kho/stats');
+    if (s.loi) x.loi = s.loi;
+    else x.s = { ban: s.videos || 0, bai: s.songs || 0, nguon: s.channels || 0, nguonBat: s.channelsOn || 0, chon30: s.picks30 || 0, baiMoi7: s.newSongs7 || 0, banMoi7: s.newVersions7 || 0, tim7: s.q7 || 0, hut7: s.miss7 || 0,
+      cron: s.last ? s.last.at || 0 : 0, dv: s.unitsToday || 0, dvMax: s.budget || 0, tim: s.searchesToday || 0, timMax: s.searchLimit || 0, khoaHong: (s.keys || []).filter(y => y.set && y.bad).length, khoa: (s.keys || []).filter(y => y.set).length };
+    out.push(x);
+  }
+  return { ds: out };
+}
+async function tqKhoGoi(env, k, p) {
+  const bind = env['KHO_' + k] && typeof env['KHO_' + k].fetch === 'function' ? env['KHO_' + k] : null, pass = String(env['KHO_' + k + '_PASS'] || ''), url = String(env['KHO_' + k + '_URL'] || '').replace(/\/+$/, '');
+  if ((!bind && !url) || !pass) return { loi: 'chưa nối kho (thiếu KHO_' + k + '_PASS)' };
+  try {
+    const init = { headers: { 'x-pass': pass, 'Origin': 'https://bmb.id.vn' }, signal: AbortSignal.timeout(12000) };
+    const r = bind ? await bind.fetch('https://kho.internal' + p, init) : await fetch(url + p, init);
+    return r.ok ? await r.json() : { loi: 'kho trả mã ' + r.status };
+  } catch (e) { return { loi: 'kho đang bận hoặc không gọi được' }; }
 }
 /* ---------- Lượt tìm hụt (12/2026) ----------
    Máy khách (điện thoại QR / máy tính bảng) gửi 1 dòng khi khách tìm mà kho ra 0–2 bài, hoặc tìm xong không chọn bài nào.

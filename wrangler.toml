@@ -60,6 +60,12 @@ binding = "DB"
 database_name = "bmb_data"
 database_id = "fecac75f-35ab-47df-85c4-caca0e3ca409"
 
+# D1 của app Tải Video (12/2026): Worker này CHỈ ĐỌC (sổ file trên R2, hàng chờ, máy tải) để tính Tổng quan BMBPlayer ở quantri.html. Không ghi gì vào đây.
+[[d1_databases]]
+binding = "TVDB"
+database_name = "taivideo-db"
+database_id = "0182954b-c4c6-4435-96a8-693dbdd584db"
+
 # R2 riêng cho BMBPlayer (tách khỏi MHPlayer): chứa file APK phát hành từ quay.html → Cài đặt.
 # Bật R2 trong Dash → R2 → tạo bucket "bmbplayer-files" TRƯỚC khi deploy, nếu không deploy sẽ lỗi.
 [[r2_buckets]]
