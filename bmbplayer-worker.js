@@ -2874,7 +2874,7 @@ async function canhBaoLoiThoatWeb(env, now = Date.now()) {
           tin.push(kind === 'blocked'
             ? '🚫 <b>' + nhan + ': YouTube đang chặn đường tìm qua trang web</b> (mã ' + escHtml(w.last || '403/429') + ', ' + (w.streak || 1) + ' lần liên tiếp)'
               + (w.pausedUntil > now ? '\nWorker tự nghỉ tới ' + new Date(w.pausedUntil + VN_MS).toISOString().slice(11, 16) + '.' : '')
-              + '\nKhách vẫn tìm bằng kho + API như cũ. Xem: kho.html → Mở rộng → Lối thoát YouTube. Nếu hay lặp lại nên chuyển sang APK đọc bằng mạng quán.'
+              + '\nKhách vẫn tìm bằng kho + API như cũ. Xem: kho.html → Khách tìm → YouTube. Nếu hay lặp lại nên chuyển sang APK đọc bằng mạng quán.'
             : '⚠️ <b>' + nhan + ': đọc trang YouTube trả 200 nhưng không có video</b> (' + w.streak + ' lần liên tiếp)\nCó thể YouTube đã đổi giao diện trang kết quả: cần sửa phần đọc trang (ytWebItems trong kho-worker.js, repo kho-karaoke) rồi push. Khách vẫn hát bằng bài có sẵn trong kho; tìm mới qua YouTube tạm không ra bài.');
           ghi.push([khoa, now]);
         }

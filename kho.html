@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Kho BMB Karaoke — Quản trị</title>
 <style>
-  /* Bố cục 5 thẻ: Tổng quan (xem + chạy việc hằng ngày) · Nguồn · Mở rộng (bài tìm hụt…) · Bài hot · Xuất & dọn.
+  /* Bố cục 5 mục: Tổng quan (tỉ lệ + việc cần xem) · Nguồn · Khách tìm · Chạy việc · Dữ liệu. Điện thoại: thanh mục ở đáy.
      Cùng bộ màu với Tải Video BMB: nền xanh nhạt, thẻ trắng, đầu trang xanh navy, nút chính màu cam. Kho quốc tế đổi sang xanh ngọc. */
   :root{ --bg:#f2f6fc; --panel:#fff; --line:#d3deee; --ink:#14213f; --quiet:#5d6b92; --navy:#1c3b8c; --navy2:#142a66; --teal:#0e7490; --teal2:#134e63;
     --accent:#f2701a; --accent2:#e85a0c; --good:#11845b; --goodbg:#e6f6ef; --warn:#9a6200; --warnbg:#fff4dc; --bad:#c62f2f; --badbg:#fdecec; --run:#1d5fd1; --runbg:#e8f0fe;
@@ -303,6 +303,129 @@
     .ngbulk{top:96px}
   }
   @media (max-width:380px){ .nggrid{grid-template-columns:1fr} }
+
+  /* ======================= Bố cục 5 mục (12/2026): Tổng quan · Nguồn · Khách tìm · Chạy việc · Dữ liệu ======================= */
+  :root{ --topH:108px; --acc-blue:#257de0; --acc-orange:#f47230; --warn-fill:#fbb315; --crit-fill:#dc3c3d; }
+  .tabs button{position:relative}
+  /* thanh mục con trong mỗi mục: chỉ hiện một nhóm việc, khỏi cuộn dài */
+  .subnav{display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; position:sticky; top:var(--topH); z-index:20; background:var(--bg); padding:10px 0 8px; margin-bottom:-4px}
+  .subnav::-webkit-scrollbar{display:none}
+  .subnav button{flex:1 0 auto; background:#fff; border:1px solid var(--line); color:var(--quiet); font-weight:600; border-radius:999px; min-height:40px; padding:6px 14px; font-size:13.5px; white-space:nowrap}
+  .subnav button[aria-selected=true]{background:linear-gradient(135deg,var(--navy),var(--navy2)); border-color:var(--navy); color:#fff; box-shadow:0 4px 12px rgba(20,42,102,.22)}
+  .subnav button[aria-selected=true] .tb{background:var(--accent); color:#fff}
+  .sub[data-view][hidden]{display:none}
+  div[data-view]{animation:rise .22s ease-out}
+  div[data-view][hidden]{display:none}
+
+  #bkFile{max-width:100%; min-width:0; flex:1 1 100%}
+  button[hidden]{display:none}
+  /* ----- Tổng quan ----- */
+  .ov{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px}
+  .ov > *{margin-top:0; animation:pop .35s ease-out backwards}
+  .ov > :nth-child(2){animation-delay:.05s} .ov > :nth-child(3){animation-delay:.1s} .ov > :nth-child(4){animation-delay:.15s}
+  .ov > :nth-child(5){animation-delay:.2s} .ov > :nth-child(6){animation-delay:.25s} .ov > :nth-child(7){animation-delay:.3s}
+  @keyframes pop{from{opacity:0; transform:translateY(10px) scale(.98)} to{opacity:1; transform:none}}
+  .ov .wide{grid-column:1/-1}
+  .card-go{cursor:pointer; transition:transform .15s, box-shadow .15s}
+  .card-go:hover{transform:translateY(-2px); box-shadow:0 8px 22px rgba(20,33,63,.12)}
+  .card-go:active{transform:scale(.985)}
+  .ovh{display:flex; align-items:center; gap:8px; margin-bottom:8px}
+  .ovh b{font-size:14px; min-width:0}
+  .go{margin-left:auto; background:var(--soft2); color:var(--navy); border:none; border-radius:999px; min-height:30px; padding:2px 11px; font-size:12px; font-weight:700; white-space:nowrap}
+  .hero .go{background:rgba(255,255,255,.16); color:#fff}
+  .hero-ov{padding:16px}
+  .ovbig{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+  .ovbig b{font-size:52px; line-height:1; font-weight:800; letter-spacing:-.5px}
+  .ovbig span{font-size:13px; color:rgba(255,255,255,.85); flex:1 1 150px; line-height:1.35}
+  .meter{height:9px; border-radius:99px; background:#d9e8fa; overflow:hidden}
+  .meter i{display:block; height:100%; width:0; border-radius:99px; background:var(--acc-blue); transition:width .7s cubic-bezier(.2,.8,.2,1)}
+  .meter.warn{background:#fdeecb} .meter.warn i{background:var(--warn-fill)}
+  .meter.bad{background:#f8dada} .meter.bad i{background:var(--crit-fill)}
+  .hero .meter{background:rgba(255,255,255,.2); margin-top:10px}
+  .hero .meter i{background:linear-gradient(90deg,#ffb347,#f2701a)}
+  .hero .hnums{margin-top:12px}
+  .mrow{padding:7px 0}
+  .mrow + .mrow{border-top:1px solid #edf1f9}
+  .mrow .ml{display:flex; justify-content:space-between; gap:8px; font-size:13px; margin-bottom:5px; flex-wrap:wrap}
+  .mrow .ml b{font-weight:700; font-variant-numeric:tabular-nums}
+  .mrow .ml em{font-style:normal; font-weight:700; color:var(--bad); font-size:12px}
+  .stack{display:flex; gap:2px; height:16px; border-radius:99px; overflow:hidden; background:#eef1f7}
+  .stack i{display:block; height:100%; width:0; transition:width .7s cubic-bezier(.2,.8,.2,1); min-width:0}
+  .legend{display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:9px; font-size:12.5px}
+  .legend span{display:inline-flex; align-items:center; gap:6px}
+  .legend s{width:10px; height:10px; border-radius:3px; text-decoration:none; flex:none}
+  .legend b{font-variant-numeric:tabular-nums}
+  .tile-go{display:flex; flex-direction:column; gap:2px; border-left:5px solid var(--c,var(--navy))}
+  .tile-go .v{font-size:24px; font-weight:800; line-height:1.15; color:var(--c,var(--navy)); overflow-wrap:anywhere}
+  .tile-go .l{font-size:13px; font-weight:700}
+  .tile-go .s{font-size:12px; color:var(--quiet)}
+  .todo{display:flex; flex-direction:column; gap:6px}
+  .todo button{display:flex; align-items:center; gap:10px; width:100%; text-align:left; justify-content:flex-start; background:var(--soft); border:1px solid var(--line); color:var(--ink); font-weight:500; font-size:13px; min-height:44px; padding:8px 12px; line-height:1.35}
+  .todo button::before{content:""; width:9px; height:9px; border-radius:50%; background:var(--accent); flex:none; box-shadow:0 0 0 4px rgba(242,112,26,.18)}
+  .todo button::after{content:"›"; margin-left:auto; font-size:20px; color:var(--quiet); flex:none}
+  .todo .none{color:var(--good); font-weight:600; font-size:13px}
+  .note{font-size:12px; color:var(--quiet); margin-top:8px; text-align:center}
+
+  /* ----- Dòng gọn: bấm mới mở chi tiết và nút thao tác ----- */
+  .row.fold{display:block; padding:10px 0}
+  .fhead{display:flex; gap:10px; align-items:flex-start; cursor:pointer; min-width:0}
+  .fhead .meta{flex:1; min-width:0}
+  .fold .chev{flex:none; width:40px; min-height:40px; padding:0; background:var(--soft); border:1px solid var(--line); color:var(--navy); border-radius:12px}
+  .fold .chev::before{content:""; width:8px; height:8px; border-right:2.5px solid currentColor; border-bottom:2.5px solid currentColor; transform:translateY(-2px) rotate(45deg); transition:transform .18s}
+  .fold.open .chev{background:var(--navy); border-color:var(--navy); color:#fff}
+  .fold.open .chev::before{transform:translateY(2px) rotate(-135deg)}
+  .fbody{display:none; padding-top:8px; animation:rise .18s ease-out}
+  .fold.open .fbody{display:block}
+  .row.fold .acts, .ngrow.fold .acts{max-width:100%; justify-content:flex-start; margin-top:8px}
+  .ngrow.fold{display:block}
+
+  @media (max-width:760px){
+    .ov{grid-template-columns:1fr 1fr; gap:10px}
+    .ov .half-m{grid-column:1/-1}
+  }
+  /* ----- Điện thoại: thanh mục chuyển xuống đáy (bấm bằng ngón cái), đầu trang gọn và cuộn đi ----- */
+  @media (max-width:700px){
+    :root{ --topH:0px }
+    html{scroll-padding-top:64px}
+    .top{position:static; box-shadow:none}
+    header{padding:8px 12px; gap:6px 8px}
+    header > div:not(.right):not(.logo){flex:1; min-width:0}
+    header .logo, header .sub{display:none}
+    header .ttl{font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block}
+    header .right{order:2; flex-wrap:nowrap}
+    #khoSeg{order:3; display:flex; width:100%}
+    #khoSeg button{flex:1; min-height:36px; padding:6px 4px; font-size:13px}
+    #gear span{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
+    #gear{width:40px; padding:0}
+    .chipst{padding:5px 10px; font-size:12px}
+    #tabs, body.nghe #ngTabs{position:fixed; left:0; right:0; bottom:0; z-index:40; gap:0; padding:4px 4px calc(4px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); border-bottom:none; box-shadow:0 -4px 16px rgba(20,33,63,.12); overflow:visible}
+    .tabs button{flex:1 1 0; min-width:0; flex-direction:column; justify-content:center; gap:2px; padding:4px 1px; min-height:52px; font-size:11px; border-bottom:none; border-radius:14px}
+    .tabs button svg.i{width:21px; height:21px}
+    .tabs button[aria-selected=true]{background:var(--soft2); color:var(--navy)}
+    .tabs button[aria-selected=true] svg.i{color:var(--accent)}
+    .tabs .ngeq{height:21px; align-items:center}
+    .tabs .tb{position:absolute; top:2px; left:calc(50% + 7px); font-size:10px; line-height:15px; min-width:15px; padding:0 4px}
+    main{padding:2px 10px calc(84px + env(safe-area-inset-bottom))}
+    .subnav{top:0; margin:0 -10px; padding:8px 10px}
+    section, details.acc{margin-top:10px; border-radius:16px}
+    .ovbig b{font-size:44px}
+    .hero .hnums{grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px}
+    .hero .hn{padding:8px} .hero .hn b{font-size:19px} .hero .hn b.sm{font-size:15px} .hero .hn:last-child{grid-column:auto}
+    .hero .hn span{font-size:11px; line-height:1.3; display:block}
+    #tbSrc{display:none!important}
+    input[type=file]{max-width:100%; min-width:0} label.chk{max-width:100%; flex-wrap:wrap}
+    .ngtool select{flex:1 1 45%; min-width:0}
+    .jobs{grid-template-columns:1fr}
+    .jobgrp .btns button{flex:1 1 45%}
+    .runbar button{flex:1 1 100%}
+    .line > button{flex:1 1 auto}
+    .ngbulk{top:54px}
+    textarea, input, select{font-size:16px}           /* iPhone không tự phóng to khi bấm vào ô */
+    th, td{padding:6px 5px; font-size:12.5px}
+  }
+  @media (max-width:400px){ .subnav button{padding:6px 8px; font-size:12.5px} .nggrid{grid-template-columns:1fr 1fr} }
+  @media (max-width:340px){ .ov{grid-template-columns:1fr} .nggrid{grid-template-columns:1fr} }
+  @media (prefers-reduced-motion:reduce){ .ov > *, div[data-view], .fbody{animation:none!important} .meter i, .stack i{transition:none!important} }
 </style>
 </head>
 <body>
@@ -331,21 +454,21 @@
   <span class="seg" id="khoSeg" title="Chọn kho đang quản trị — hai kho chạy riêng, cài đặt chung một trang"><button data-k="vi">Kho Việt</button><button data-k="en">Kho quốc tế</button><button data-k="nghe">🎧 Kho nghe</button></span>
   <div class="right">
     <button class="chipst" id="chip" type="button" title="Bấm để xem cảnh báo">Đang kiểm…</button>
-    <button class="ghost" id="gear" type="button"><svg class="i"><use href="#i-gear"/></svg>Kết nối</button>
+    <button class="ghost" id="gear" type="button"><svg class="i"><use href="#i-gear"/></svg><span>Kết nối</span></button>
   </div>
 </header>
 <nav class="tabs" id="tabs" role="tablist" aria-label="Các mục quản trị">
   <button role="tab" data-tab="home" aria-selected="true"><svg class="i"><use href="#i-home"/></svg>Tổng quan</button>
   <button role="tab" data-tab="src" aria-selected="false"><svg class="i"><use href="#i-src"/></svg>Nguồn <span class="tb soft" id="tbSrc" style="display:none"></span></button>
-  <button role="tab" data-tab="grow" aria-selected="false"><svg class="i"><use href="#i-grow"/></svg>Mở rộng <span class="tb" id="tbGrow" style="display:none"></span></button>
-  <button role="tab" data-tab="hot" aria-selected="false"><svg class="i"><use href="#i-hot"/></svg>Bài hot</button>
-  <button role="tab" data-tab="tool" aria-selected="false"><svg class="i"><use href="#i-tool"/></svg>Xuất &amp; dọn</button>
+  <button role="tab" data-tab="hot" aria-selected="false"><svg class="i"><use href="#i-search"/></svg>Khách tìm <span class="tb" id="tbGrow" style="display:none"></span></button>
+  <button role="tab" data-tab="run" aria-selected="false"><svg class="i"><use href="#i-bolt"/></svg>Chạy việc</button>
+  <button role="tab" data-tab="tool" aria-selected="false"><svg class="i"><use href="#i-db"/></svg>Dữ liệu</button>
 </nav>
 <nav class="tabs" id="ngTabs" role="tablist" aria-label="Các mục Kho nghe">
-  <button role="tab" data-ng="cho" aria-selected="true"><span class="ngeq" aria-hidden="true"><i></i><i></i><i></i></span>Chờ duyệt <span class="tb" id="tbCho" style="display:none"></span></button>
+  <button role="tab" data-ng="st" aria-selected="true"><svg class="i"><use href="#i-home"/></svg>Tổng quan <span class="tb" id="tbNgBad" style="display:none"></span></button>
+  <button role="tab" data-ng="cho" aria-selected="false"><span class="ngeq" aria-hidden="true"><i></i><i></i><i></i></span>Chờ duyệt <span class="tb" id="tbCho" style="display:none"></span></button>
   <button role="tab" data-ng="ok" aria-selected="false"><svg class="i"><use href="#i-play"/></svg>Danh sách <span class="tb soft" id="tbOk" style="display:none"></span></button>
   <button role="tab" data-ng="src" aria-selected="false"><svg class="i"><use href="#i-src"/></svg>Nguồn <span class="tb soft" id="tbNgSrc" style="display:none"></span></button>
-  <button role="tab" data-ng="st" aria-selected="false"><svg class="i"><use href="#i-home"/></svg>Tình trạng <span class="tb" id="tbNgBad" style="display:none"></span></button>
 </nav>
 </div>
 
@@ -364,7 +487,7 @@
   <div class="hint">Lưu trong trình duyệt này, dùng chung với remote.html nếu cùng địa chỉ trang.</div>
 </section>
 
-<!-- ============ 1. TỔNG QUAN: xem tình trạng + chạy việc hằng ngày ============ -->
+<!-- ============ 1. TỔNG QUAN: tỉ lệ chính, việc cần xem; bấm vào ô nào thì sang đúng chỗ đó ============ -->
 <div class="panel kpanel" id="p-home" role="tabpanel">
   <div id="alerts">
     <div class="alert bad" id="cronWarn" style="display:none"></div>
@@ -372,16 +495,196 @@
     <div class="alert bad" id="writeWarn" style="display:none"></div>
     <div class="alert bad" id="lagWarn" style="display:none"></div>
   </div>
+  <div id="ovErr"></div>
 
-  <section class="hero">
-    <h2>Tình trạng kho <button class="ghost sp" id="reloadStats" type="button" title="Tải lại số liệu"><svg class="i"><use href="#i-refresh"/></svg>Làm mới số liệu</button></h2>
-    <div class="hint" id="heroLast">Đang tải…</div>
-    <div class="langNote" id="langNote" style="display:none"></div>
-    <div class="hnums" id="heroStats"></div>
+  <div class="ov">
+    <section class="hero hero-ov wide card-go" data-go="hot/miss">
+      <div class="ovh"><b>Khách tìm ra bài · 7 ngày</b><button class="go" type="button">Bài còn thiếu ›</button></div>
+      <div class="ovbig"><b id="ovFound">…</b><span id="ovFoundSub">Đang tải…</span></div>
+      <div class="meter" id="ovFoundBar"><i></i></div>
+      <div class="langNote" id="langNote" style="display:none"></div>
+      <div class="hnums" id="heroStats"></div>
+    </section>
+
+    <section class="wide">
+      <div class="ovh"><b>Cần xem</b></div>
+      <div class="todo" id="ovTodo"><div class="hint">Đang tải…</div></div>
+    </section>
+
+    <section class="wide card-go" data-go="run">
+      <div class="ovh"><b>Hạn mức hôm nay</b><button class="go" type="button">Chạy việc ›</button></div>
+      <div id="ovLimits"><div class="hint">Đang tải…</div></div>
+    </section>
+
+    <section class="wide card-go" data-go="src/list">
+      <div class="ovh"><b id="ovSrcTitle">Nguồn bài</b><button class="go" type="button">Danh sách ›</button></div>
+      <div id="ovSrc"><div class="hint">Đang tải…</div></div>
+    </section>
+
+    <section class="card-go tile-go" data-go="hot/hot" style="--c:#d9580a"><span class="l">🔥 Bài hot</span><span class="v" id="ovHot">…</span><span class="s" id="ovHotSub"></span></section>
+    <section class="card-go tile-go" data-go="tool/backup" style="--c:#0e7490"><span class="l">🛟 Sao lưu</span><span class="v" id="ovBk">…</span><span class="s" id="ovBkSub"></span></section>
+    <section class="card-go tile-go" data-go="run" style="--c:#6d28d9"><span class="l">⏱ Lượt chạy gần nhất</span><span class="v" id="ovRun">…</span><span class="s" id="heroLast"></span></section>
+    <section class="card-go tile-go" data-go="run" style="--c:#11845b"><span class="l">♻️ Chờ làm mới</span><span class="v" id="ovRefresh">…</span><span class="s" id="ovRefreshSub"></span></section>
+  </div>
+
+  <details class="acc">
+    <summary>Tất cả số liệu</summary>
     <div class="grid" id="stats"></div>
-    <details class="more-stats"><summary>Chi tiết số liệu</summary><div class="grid" id="statsMore"></div></details>
+    <div class="grid" id="statsMore" style="margin-top:10px"></div>
+  </details>
+  <div class="line" style="justify-content:center"><button class="ghost" id="reloadStats" type="button"><svg class="i"><use href="#i-refresh"/></svg>Làm mới số liệu</button></div>
+  <div class="note" id="ovAt"></div>
+</div>
+
+<!-- ============ 2. NGUỒN: đang dùng · thêm mới · tự mở rộng ============ -->
+<div class="panel kpanel" id="p-src" role="tabpanel" hidden>
+  <div class="subnav" data-panel="src" role="tablist" aria-label="Nguồn">
+    <button type="button" role="tab" data-sub="list" aria-selected="true">Đang dùng <span class="tb soft" id="tbSubSrc" style="display:none"></span></button>
+    <button type="button" role="tab" data-sub="add" aria-selected="false">Thêm mới</button>
+    <button type="button" role="tab" data-sub="auto" aria-selected="false">Tự mở rộng</button>
+  </div>
+  <div data-view="list">
+  <section>
+    <h2>Nguồn đang dùng <span class="hint" id="chCount"></span>
+      <select id="chSort" class="sp" aria-label="Sắp xếp nguồn">
+        <option value="added">Thứ tự thêm</option><option value="uniq">Bài riêng: ít → nhiều</option>
+        <option value="picks">Lượt chọn: nhiều → ít</option><option value="star">⭐ trước</option><option value="auto">Tự thêm trước</option><option value="dl">⬇ Được phép tải trước</option></select>
+      <button class="ghost" id="reloadCh" type="button" title="Tải lại danh sách nguồn"><svg class="i"><use href="#i-refresh"/></svg></button></h2>
+    <div class="line" style="margin:0"><input id="chFilter" type="search" placeholder="Lọc theo tên kênh / playlist…" autocomplete="off" aria-label="Lọc nguồn"></div>
+    <div class="chips" id="chChips"></div>
+    <div id="channels"><div class="hint">Đang tải…</div></div>
+    <div class="line" style="justify-content:center"><button class="ghost" id="chMore" type="button" hidden>Xem thêm</button></div>
+    <details class="help"><summary>Giải thích các mục</summary>
+      <div class="hint"><b>Bài riêng</b> = số bài kho CHỈ có từ nguồn đó. Nguồn đã quét hết mà bài riêng gần 0 thì chỉ thêm bản trùng, có thể tắt để đỡ lượt quét.</div>
+      <div class="hint"><b>⬇ Được phép tải</b>: nguồn anh đã có thoả thuận cho tải bản sao. App Tải Video chỉ lấy bài do kênh có cờ này đăng (cờ đặt ở playlist thì tính cho kênh chủ playlist).</div>
+      <div class="hint"><b>⭐ Tin dùng</b>: khi các bản của cùng một bài hoà lượt chọn, bản của nguồn ⭐ được đưa lên trước (kênh nhỏ ít lượt xem không bị chìm).</div>
+      <div class="hint"><b>Nhịp kiểm</b>: nguồn đã quét hết được kiểm bài mới mỗi ngày nếu vừa đăng trong 14 ngày, 3 ngày nếu trong 60 ngày, 7 ngày nếu lâu hơn; playlist 3 ngày.</div>
+      <div class="hint"><b>Kiểu tiêu đề</b>: hầu hết kênh đặt “Karaoke <i>Tên bài</i> – Ca sĩ”. Nếu kênh đặt “Ca sĩ – <i>Tên bài</i>”, bấm <b>Xem mẫu</b> (trong nút ⋯) rồi đổi sang <b>Ca sĩ trước</b>.</div>
+    </details>
+  </section>
+  </div>
+  <div data-view="add" hidden>
+  <section>
+    <h2>Thêm nguồn karaoke <span class="hint">kênh hoặc playlist YouTube</span></h2>
+    <textarea id="chInput" class="links" placeholder="Dán link kênh hoặc playlist, mỗi dòng một link&#10;youtube.com/@ten-kenh&#10;youtube.com/playlist?list=PL…"></textarea>
+    <div class="line"><button id="chPreview" type="button"><svg class="i"><use href="#i-search"/></svg>Xem trước</button><button class="ghost" id="chAdd" type="button">＋ Thêm ngay</button>
+      <span class="hint">Xem trước ≈ 3 đơn vị/link, không tốn lượt tìm, chưa lưu gì vào kho.</span></div>
+    <div class="hint">Kênh hỗn hợp (ca sĩ, nhiều loại video) thì dán link playlist karaoke của kênh thay vì cả kênh.</div>
+    <div id="preview"></div>
+    <details class="acc" id="discBox" style="margin-top:12px;box-shadow:none;background:var(--soft)">
+      <summary>Gợi ý từ kho <span class="badge" id="discCount">0</span> <span class="hint">không tốn lượt tìm</span></summary>
+      <div class="hint">Kênh chưa thêm nhưng đã có bản karaoke vào kho (qua tìm YouTube, tìm bài hot, dán link). Xếp theo lượt anh chọn, rồi số bài kho chỉ có từ kênh đó.</div>
+      <div id="discover"><div class="hint">Đang tải…</div></div>
+    </details>
+    <details class="acc" style="margin-top:10px;box-shadow:none;background:var(--soft)">
+      <summary>Tìm kênh trên YouTube <span class="hint">tốn 1 lượt tìm/lần</span></summary>
+      <div class="line"><input id="sgInput" value="karaoke" placeholder="Từ khoá tìm kênh"><button class="ghost" id="sgBtn" type="button">Tìm kênh</button></div>
+      <div id="suggest"></div>
+    </details>
+  </section>
+  </div>
+  <div data-view="auto" hidden>
+  <details class="acc">
+    <summary>Ca sĩ / nhạc sĩ để tìm playlist <span class="hint" id="artHint"></span></summary>
+    <div class="hint">Tự lấy từ tiêu đề trong kho; người có bài anh hay chọn được ưu tiên. Muốn ưu tiên ai thì dán tên vào đây (mỗi dòng một người, có dấu hay không đều được). Lỡ thêm nhầm thì bấm ✕ ở dòng đó.</div>
+    <textarea id="artInput" class="links" placeholder="Đàm Vĩnh Hưng&#10;Trịnh Công Sơn&#10;Lam Trường"></textarea>
+    <div class="line"><button id="artSave" type="button">Ưu tiên tìm các tên này</button></div>
+    <div class="tbl"><table id="artTable"></table></div>
+  </details>
+
+  <details class="acc">
+    <summary>Kênh vừa khám phá <span class="hint" id="candHint"></span></summary>
+    <div class="tbl"><table id="candTable"></table></div>
+  </details>
+
+  <details class="acc">
+    <summary>Tiêu đề bị loại vì thiếu chữ “karaoke/beat”</summary>
+    <div class="hint">Nhiều bản tự làm chỉ ghi “Tone Nữ”, “Song ca”, “MR”… Xem mẫu bên dưới; dấu hiệu nào đúng là karaoke thì tick rồi bấm Lưu: kho nhận các bài đó ngay và từ nay nhận thêm. Dấu hiệu hay lẫn MV/bản cover thì để trống.</div>
+    <div class="line" id="kwBox"></div>
+    <div class="line"><button id="kwSave" type="button">Lưu dấu hiệu được nhận</button></div>
+    <div class="samples" id="nearBox" style="max-height:260px; overflow:auto"></div>
+  </details>
+  </div>
+</div>
+
+<!-- ============ 3. KHÁCH TÌM: tìm hụt · bài hot · chọn nhiều · tìm YouTube ============ -->
+<div class="panel kpanel" id="p-hot" role="tabpanel" hidden>
+  <div class="subnav" data-panel="hot" role="tablist" aria-label="Khách tìm">
+    <button type="button" role="tab" data-sub="miss" aria-selected="true">Tìm hụt <span class="tb soft" id="tbSubMiss" style="display:none"></span></button>
+    <button type="button" role="tab" data-sub="hot" aria-selected="false">Bài hot</button>
+    <button type="button" role="tab" data-sub="top" aria-selected="false">Hay chọn</button>
+    <button type="button" role="tab" data-sub="web" aria-selected="false">YouTube</button>
+  </div>
+  <div data-view="miss">
+  <section>
+    <h2>Bài khách tìm mà kho chưa có <span class="hint" id="missHint"></span>
+      <button class="ghost sp" id="reloadGrow" type="button" title="Tải lại"><svg class="i"><use href="#i-refresh"/></svg></button></h2>
+    
+    <div class="line" style="margin-top:12px">
+      <button class="ghost" id="mergePrev" type="button"><svg class="i"><use href="#i-merge"/></svg>Gộp dòng gần giống: xem trước</button>
+      <button id="mergeGo" type="button" disabled>Gộp thật…</button>
+      <span class="hint">Khách gõ sai chính tả thì các dòng gần giống nhau được gom làm một (kho cũng tự gộp mỗi giờ).</span>
+    </div>
+    <div class="samples" id="mergeOut" style="display:none; max-height:240px; overflow:auto"></div>
+    <div class="tbl"><table id="missTable"></table></div>
+    <details class="help">
+      <summary>Lượt tự tìm hôm nay</summary>
+      <div class="grid" id="growStats" style="margin:8px 0"></div>
+    </details>
+    <details class="help"><summary>Kho tự mở rộng như thế nào</summary>
+      <div class="hint">Kho tự đi tìm bài còn thiếu theo 3 cách, xen kẽ trong các lượt chạy 10 phút: <b>lấp bài tìm hụt</b> (bài anh bấm Tìm mà kho chưa có),
+        <b>khám phá kênh</b> (kênh chưa thêm nhưng đã có bản karaoke trong kho → thêm cả kênh nếu chuyên karaoke, hoặc chỉ các playlist karaoke của kênh),
+        <b>tìm playlist theo ca sĩ/nhạc sĩ</b>. Nguồn do kho tự thêm có nhãn <span class="pill auto">Tự thêm</span>, quét 1 lần, mang về dưới 5 bản mới thì tự tắt.
+        Luôn chừa lại một phần lượt tìm cho anh tìm tay trên remote.</div>
+    </details>
+  </section>
+  </div>
+  <div data-view="hot" hidden>
+  <section>
+    <h2>Bài hot <button class="ghost sp" id="reloadHot" type="button" title="Tải lại"><svg class="i"><use href="#i-refresh"/></svg></button></h2>
+    <div class="hint">Điểm = thịnh hành (hạng 1 → 100 điểm) + tốc độ tăng lượt xem của bản karaoke + số lần anh chọn trong 30 ngày. Mỗi bài dùng bản được chọn nhiều nhất (hoà thì bản nhiều lượt xem hơn).</div>
+    <div class="tbl"><table id="hotTable"></table></div>
   </section>
 
+  <section>
+    <h2>Nguồn thịnh hành &amp; danh sách tay</h2>
+    <div class="hint">Dán danh sách bài từ bảng xếp hạng bất kỳ (Zing, Spotify, TikTok…), mỗi dòng một bài, ví dụ “Hãy Trao Cho Anh – Sơn Tùng M-TP”. Bài chưa có trong kho sẽ được tự tìm bản karaoke dần dần (tối đa số lượt tìm tự động mỗi ngày).</div>
+    <textarea id="manual" placeholder="1. Tên bài – Ca sĩ&#10;2. Tên bài – Ca sĩ"></textarea>
+    <div class="line"><label class="hint"><input type="checkbox" id="manualReplace"> Thay toàn bộ danh sách tay cũ</label><button id="manualSave" class="sp" type="button">Lưu danh sách</button></div>
+    <details class="help"><summary>Danh sách nguồn thịnh hành hiện có</summary>
+      <div class="tbl"><table id="rawTable"></table></div>
+    </details>
+  </section>
+  </div>
+  <div data-view="top" hidden>
+  <section>
+    <h2>Bài được chọn nhiều nhất
+      <select id="topDays" class="sp" aria-label="Khoảng thời gian"><option value="30">30 ngày</option><option value="90" selected>90 ngày</option><option value="365">1 năm (tối đa kho giữ)</option></select>
+      <button class="ghost" id="reloadTop" type="button"><svg class="i"><use href="#i-refresh"/></svg>Xem bảng</button>
+      <button class="ghost" id="topCsv" type="button"><svg class="i"><use href="#i-dl"/></svg>Tải top 5000 (CSV)</button></h2>
+    <div class="hint" id="topNote">Bấm “Xem bảng” để đọc (không tự tải cho đỡ tốn lượt đọc D1). Bảng hiện 50 bài đầu.</div>
+    <div class="tbl"><table id="topTable"></table></div>
+    <details class="help"><summary>Cách đếm</summary>
+      <div class="hint">Đếm mỗi lần khách bấm Chọn hoặc Ưu tiên trên điện thoại / máy tính bảng. <b>Các bản karaoke của cùng một bài được gộp</b>, mỗi bài hiện bản được chọn nhiều nhất (hoà thì bản của nguồn ⭐, rồi bản nhiều lượt xem). Kho chỉ giữ lịch sử <b>365 ngày</b> nên cần tải danh sách trước khi quá hạn. Lượt chọn của bản đã bị xoá khỏi kho không gộp được (có ghi số lượt ở dưới bảng).</div>
+    </details>
+  </section>
+  </div>
+  <div data-view="web" hidden>
+  <section>
+    <h2>Lối thoát YouTube (thử nghiệm) <span class="hint" id="webHint"></span>
+      <button class="ghost sp" id="reloadWeb" type="button" title="Làm mới số liệu"><svg class="i"><use href="#i-refresh"/></svg> Làm mới</button></h2>
+    <div class="hint">Khi kho + API không ra bài, Worker đọc trang tìm kiếm youtube.com để lấy mã video. “Bị chặn” = YouTube từ chối (429/403). “Trang đổi” = không thấy khung kết quả quen thuộc (YouTube đổi giao diện). “Không có kết quả” = trang bình thường nhưng không có video (câu gõ lộn xộn), không phải lỗi. Bài khách chọn qua đây tự được thêm vào kho.</div>
+    <div class="grid" id="webStats"></div>
+    <div class="tbl"><table id="webDays"></table></div>
+    <details style="margin-top:10px"><summary>Từ khoá đã thử + bài khách chọn</summary>
+      <div class="tbl"><table id="webLog"></table></div><div class="tbl"><table id="webCand"></table></div>
+    </details>
+  </section>
+  </div>
+</div>
+
+<!-- ============ 4. CHẠY VIỆC ============ -->
+<div class="panel kpanel" id="p-run" role="tabpanel" hidden>
   <section>
     <h2>Chạy việc</h2>
     <div class="runbar">
@@ -404,134 +707,23 @@
     <h2>Kết quả lượt chạy gần nhất</h2>
     <pre id="last">—</pre>
   </section>
-</div>
 
-<!-- ============ 2. NGUỒN: thêm nguồn, gợi ý, danh sách đang dùng ============ -->
-<div class="panel kpanel" id="p-src" role="tabpanel" hidden>
-  <section>
-    <h2>Thêm nguồn karaoke <span class="hint">kênh hoặc playlist YouTube</span></h2>
-    <textarea id="chInput" class="links" placeholder="Dán link kênh hoặc playlist, mỗi dòng một link&#10;youtube.com/@ten-kenh&#10;youtube.com/playlist?list=PL…"></textarea>
-    <div class="line"><button id="chPreview" type="button"><svg class="i"><use href="#i-search"/></svg>Xem trước</button><button class="ghost" id="chAdd" type="button">＋ Thêm ngay</button>
-      <span class="hint">Xem trước ≈ 3 đơn vị/link, không tốn lượt tìm, chưa lưu gì vào kho.</span></div>
-    <div class="hint">Kênh hỗn hợp (ca sĩ, nhiều loại video) thì dán link playlist karaoke của kênh thay vì cả kênh.</div>
-    <div id="preview"></div>
-    <details class="acc" id="discBox" style="margin-top:12px;box-shadow:none;background:var(--soft)">
-      <summary>Gợi ý từ kho <span class="badge" id="discCount">0</span> <span class="hint">không tốn lượt tìm</span></summary>
-      <div class="hint">Kênh chưa thêm nhưng đã có bản karaoke vào kho (qua tìm YouTube, tìm bài hot, dán link). Xếp theo lượt anh chọn, rồi số bài kho chỉ có từ kênh đó.</div>
-      <div id="discover"><div class="hint">Đang tải…</div></div>
-    </details>
-    <details class="acc" style="margin-top:10px;box-shadow:none;background:var(--soft)">
-      <summary>Tìm kênh trên YouTube <span class="hint">tốn 1 lượt tìm/lần</span></summary>
-      <div class="line"><input id="sgInput" value="karaoke" placeholder="Từ khoá tìm kênh"><button class="ghost" id="sgBtn" type="button">Tìm kênh</button></div>
-      <div id="suggest"></div>
-    </details>
-  </section>
-
-  <section>
-    <h2>Nguồn đang dùng <span class="hint" id="chCount"></span>
-      <select id="chSort" class="sp" aria-label="Sắp xếp nguồn">
-        <option value="added">Thứ tự thêm</option><option value="uniq">Bài riêng: ít → nhiều</option>
-        <option value="picks">Lượt chọn: nhiều → ít</option><option value="star">⭐ trước</option><option value="auto">Tự thêm trước</option><option value="dl">⬇ Được phép tải trước</option></select>
-      <button class="ghost" id="reloadCh" type="button" title="Tải lại danh sách nguồn"><svg class="i"><use href="#i-refresh"/></svg></button></h2>
-    <div class="line" style="margin:0"><input id="chFilter" type="search" placeholder="Lọc theo tên kênh / playlist…" autocomplete="off" aria-label="Lọc nguồn"></div>
-    <div class="chips" id="chChips"></div>
-    <div id="channels"><div class="hint">Đang tải…</div></div>
-    <details class="help"><summary>Giải thích các mục</summary>
-      <div class="hint"><b>Bài riêng</b> = số bài kho CHỈ có từ nguồn đó. Nguồn đã quét hết mà bài riêng gần 0 thì chỉ thêm bản trùng, có thể tắt để đỡ lượt quét.</div>
-      <div class="hint"><b>⬇ Được phép tải</b>: nguồn anh đã có thoả thuận cho tải bản sao. App Tải Video chỉ lấy bài do kênh có cờ này đăng (cờ đặt ở playlist thì tính cho kênh chủ playlist).</div>
-      <div class="hint"><b>⭐ Tin dùng</b>: khi các bản của cùng một bài hoà lượt chọn, bản của nguồn ⭐ được đưa lên trước (kênh nhỏ ít lượt xem không bị chìm).</div>
-      <div class="hint"><b>Nhịp kiểm</b>: nguồn đã quét hết được kiểm bài mới mỗi ngày nếu vừa đăng trong 14 ngày, 3 ngày nếu trong 60 ngày, 7 ngày nếu lâu hơn; playlist 3 ngày.</div>
-      <div class="hint"><b>Kiểu tiêu đề</b>: hầu hết kênh đặt “Karaoke <i>Tên bài</i> – Ca sĩ”. Nếu kênh đặt “Ca sĩ – <i>Tên bài</i>”, bấm <b>Xem mẫu</b> (trong nút ⋯) rồi đổi sang <b>Ca sĩ trước</b>.</div>
-    </details>
+  <section id="lySec">
+    <h2>Gom lời bài hát <span class="pill">để khách tìm bài theo lời · kho Việt và kho Anh</span></h2>
+    <div class="hint">Worker tự lấy lời từ LRCLIB (kho cộng đồng), ưu tiên bài khách chọn nhiều. Chỉ dùng để <b>tìm</b>, không hiện lên TV. Mặc định tắt. Làm lần lượt: <b>1) Lập hàng chờ</b> (một lần) → <b>2) Bật gom</b>. Sau đó cứ để yên, mỗi phút gom khoảng 10 bài.</div>
+    <div class="line"><button class="ghost" id="lyQ" type="button">1) Lập hàng chờ</button> <button class="ghost" id="lyOn" type="button">2) Bật gom</button> <button class="ghost" id="lyRun" type="button">Chạy thử 1 lượt</button> <button class="ghost" id="lyRef" type="button">Xem số liệu</button></div>
+    <div class="hint" id="lyOut">Chưa xem.</div>
   </section>
 </div>
 
-<!-- ============ 3. MỞ RỘNG: bài tìm hụt, ca sĩ, kênh khám phá, dấu hiệu karaoke ============ -->
-<div class="panel kpanel" id="p-grow" role="tabpanel" hidden>
-  <section>
-    <h2>Lối thoát YouTube (thử nghiệm) <span class="hint" id="webHint"></span>
-      <button class="ghost sp" id="reloadWeb" type="button" title="Làm mới số liệu"><svg class="i"><use href="#i-refresh"/></svg> Làm mới</button></h2>
-    <div class="hint">Khi kho + API không ra bài, Worker đọc trang tìm kiếm youtube.com để lấy mã video. “Bị chặn” = YouTube từ chối (429/403). “Trang đổi” = không thấy khung kết quả quen thuộc (YouTube đổi giao diện). “Không có kết quả” = trang bình thường nhưng không có video (câu gõ lộn xộn), không phải lỗi. Bài khách chọn qua đây tự được thêm vào kho.</div>
-    <div class="grid" id="webStats"></div>
-    <table id="webDays"></table>
-    <details style="margin-top:10px"><summary>Từ khoá đã thử + bài khách chọn</summary>
-      <table id="webLog"></table><table id="webCand" style="margin-top:10px"></table>
-    </details>
-  </section>
-  <section>
-    <h2>Bài khách tìm mà kho chưa có <span class="hint" id="missHint"></span>
-      <button class="ghost sp" id="reloadGrow" type="button" title="Tải lại"><svg class="i"><use href="#i-refresh"/></svg></button></h2>
-    <div class="grid" id="growStats"></div>
-    <div class="line" style="margin-top:12px">
-      <button class="ghost" id="mergePrev" type="button"><svg class="i"><use href="#i-merge"/></svg>Gộp dòng gần giống: xem trước</button>
-      <button id="mergeGo" type="button" disabled>Gộp thật…</button>
-      <span class="hint">Khách gõ sai chính tả thì các dòng gần giống nhau được gom làm một (kho cũng tự gộp mỗi giờ).</span>
-    </div>
-    <div class="samples" id="mergeOut" style="display:none; max-height:240px; overflow:auto"></div>
-    <div class="tbl"><table id="missTable"></table></div>
-    <details class="help"><summary>Kho tự mở rộng như thế nào</summary>
-      <div class="hint">Kho tự đi tìm bài còn thiếu theo 3 cách, xen kẽ trong các lượt chạy 10 phút: <b>lấp bài tìm hụt</b> (bài anh bấm Tìm mà kho chưa có),
-        <b>khám phá kênh</b> (kênh chưa thêm nhưng đã có bản karaoke trong kho → thêm cả kênh nếu chuyên karaoke, hoặc chỉ các playlist karaoke của kênh),
-        <b>tìm playlist theo ca sĩ/nhạc sĩ</b>. Nguồn do kho tự thêm có nhãn <span class="pill auto">Tự thêm</span>, quét 1 lần, mang về dưới 5 bản mới thì tự tắt.
-        Luôn chừa lại một phần lượt tìm cho anh tìm tay trên remote.</div>
-    </details>
-  </section>
-
-  <details class="acc">
-    <summary>Ca sĩ / nhạc sĩ để tìm playlist <span class="hint" id="artHint"></span></summary>
-    <div class="hint">Tự lấy từ tiêu đề trong kho; người có bài anh hay chọn được ưu tiên. Muốn ưu tiên ai thì dán tên vào đây (mỗi dòng một người, có dấu hay không đều được). Lỡ thêm nhầm thì bấm ✕ ở dòng đó.</div>
-    <textarea id="artInput" class="links" placeholder="Đàm Vĩnh Hưng&#10;Trịnh Công Sơn&#10;Lam Trường"></textarea>
-    <div class="line"><button id="artSave" type="button">Ưu tiên tìm các tên này</button></div>
-    <div class="tbl"><table id="artTable"></table></div>
-  </details>
-
-  <details class="acc">
-    <summary>Kênh vừa khám phá <span class="hint" id="candHint"></span></summary>
-    <div class="tbl"><table id="candTable"></table></div>
-  </details>
-
-  <details class="acc">
-    <summary>Tiêu đề bị loại vì thiếu chữ “karaoke/beat”</summary>
-    <div class="hint">Nhiều bản tự làm chỉ ghi “Tone Nữ”, “Song ca”, “MR”… Xem mẫu bên dưới; dấu hiệu nào đúng là karaoke thì tick rồi bấm Lưu: kho nhận các bài đó ngay và từ nay nhận thêm. Dấu hiệu hay lẫn MV/bản cover thì để trống.</div>
-    <div class="line" id="kwBox"></div>
-    <div class="line"><button id="kwSave" type="button">Lưu dấu hiệu được nhận</button></div>
-    <div class="samples" id="nearBox" style="max-height:260px; overflow:auto"></div>
-  </details>
-</div>
-
-<!-- ============ 4. BÀI HOT ============ -->
-<div class="panel kpanel" id="p-hot" role="tabpanel" hidden>
-  <section>
-    <h2>Bài hot <button class="ghost sp" id="reloadHot" type="button" title="Tải lại"><svg class="i"><use href="#i-refresh"/></svg></button></h2>
-    <div class="hint">Điểm = thịnh hành (hạng 1 → 100 điểm) + tốc độ tăng lượt xem của bản karaoke + số lần anh chọn trong 30 ngày. Mỗi bài dùng bản được chọn nhiều nhất (hoà thì bản nhiều lượt xem hơn).</div>
-    <div class="tbl"><table id="hotTable"></table></div>
-  </section>
-
-  <section>
-    <h2>Bài được chọn nhiều nhất
-      <select id="topDays" class="sp" aria-label="Khoảng thời gian"><option value="30">30 ngày</option><option value="90" selected>90 ngày</option><option value="365">1 năm (tối đa kho giữ)</option></select>
-      <button class="ghost" id="reloadTop" type="button"><svg class="i"><use href="#i-refresh"/></svg>Xem bảng</button>
-      <button class="ghost" id="topCsv" type="button"><svg class="i"><use href="#i-dl"/></svg>Tải top 5000 (CSV)</button></h2>
-    <div class="hint" id="topNote">Bấm “Xem bảng” để đọc (không tự tải cho đỡ tốn lượt đọc D1). Bảng hiện 50 bài đầu.</div>
-    <div class="tbl"><table id="topTable"></table></div>
-    <details class="help"><summary>Cách đếm</summary>
-      <div class="hint">Đếm mỗi lần khách bấm Chọn hoặc Ưu tiên trên điện thoại / máy tính bảng. <b>Các bản karaoke của cùng một bài được gộp</b>, mỗi bài hiện bản được chọn nhiều nhất (hoà thì bản của nguồn ⭐, rồi bản nhiều lượt xem). Kho chỉ giữ lịch sử <b>365 ngày</b> nên cần tải danh sách trước khi quá hạn. Lượt chọn của bản đã bị xoá khỏi kho không gộp được (có ghi số lượt ở dưới bảng).</div>
-    </details>
-  </section>
-
-  <section>
-    <h2>Nguồn thịnh hành &amp; danh sách tay</h2>
-    <div class="hint">Dán danh sách bài từ bảng xếp hạng bất kỳ (Zing, Spotify, TikTok…), mỗi dòng một bài, ví dụ “Hãy Trao Cho Anh – Sơn Tùng M-TP”. Bài chưa có trong kho sẽ được tự tìm bản karaoke dần dần (tối đa số lượt tìm tự động mỗi ngày).</div>
-    <textarea id="manual" placeholder="1. Tên bài – Ca sĩ&#10;2. Tên bài – Ca sĩ"></textarea>
-    <div class="line"><label class="hint"><input type="checkbox" id="manualReplace"> Thay toàn bộ danh sách tay cũ</label><button id="manualSave" class="sp" type="button">Lưu danh sách</button></div>
-    <details class="help"><summary>Danh sách nguồn thịnh hành hiện có</summary>
-      <div class="tbl"><table id="rawTable"></table></div>
-    </details>
-  </section>
-</div>
-
-<!-- ============ 5. XUẤT & DỌN ============ -->
+<!-- ============ 5. DỮ LIỆU: xuất · sao lưu · sửa và dọn ============ -->
 <div class="panel kpanel" id="p-tool" role="tabpanel" hidden>
+  <div class="subnav" data-panel="tool" role="tablist" aria-label="Dữ liệu">
+    <button type="button" role="tab" data-sub="export" aria-selected="true">Xuất danh sách</button>
+    <button type="button" role="tab" data-sub="backup" aria-selected="false">Sao lưu</button>
+    <button type="button" role="tab" data-sub="clean" aria-selected="false">Sửa &amp; dọn</button>
+  </div>
+  <div data-view="export">
   <section>
     <h2>Xuất danh sách cho app Tải Video</h2>
     <div class="hint">Danh sách bài nên tải về R2; app Tải Video tự lấy mỗi đêm (nếu bật tự đồng bộ ở app đó), ở đây chỉ để xem trước hoặc tải file CSV. <span id="exDl"></span></div>
@@ -551,14 +743,8 @@
       <div class="hint">Điểm của bài = lượt xem của bản nhiều xem nhất; một phần số chỗ (mặc định 20%) dành cho bài <b>đang lên</b> (tốc độ tăng lượt xem) để không bỏ sót bài mới. Mỗi bài lấy tối đa N bản: bản <b>nam</b> tốt nhất, bản <b>nữ</b> tốt nhất, bản <b>song ca</b>, rồi các bản tiếp theo.</div>
     </details>
   </section>
-
-  <section id="lySec">
-    <h2>Gom lời bài hát <span class="pill">để khách tìm bài theo lời · kho Việt và kho Anh</span></h2>
-    <div class="hint">Worker tự lấy lời từ LRCLIB (kho cộng đồng), ưu tiên bài khách chọn nhiều. Chỉ dùng để <b>tìm</b>, không hiện lên TV. Mặc định tắt. Làm lần lượt: <b>1) Lập hàng chờ</b> (một lần) → <b>2) Bật gom</b>. Sau đó cứ để yên, mỗi phút gom khoảng 10 bài.</div>
-    <div class="line"><button class="ghost" id="lyQ" type="button">1) Lập hàng chờ</button> <button class="ghost" id="lyOn" type="button">2) Bật gom</button> <button class="ghost" id="lyRun" type="button">Chạy thử 1 lượt</button> <button class="ghost" id="lyRef" type="button">Xem số liệu</button></div>
-    <div class="hint" id="lyOut">Chưa xem.</div>
-  </section>
-
+  </div>
+  <div data-view="backup" hidden>
   <section>
     <h2>Sao lưu kho</h2>
     <div class="line"><button class="ghost" id="dumpBtn" type="button"><svg class="i"><use href="#i-dl"/></svg>Tải toàn bộ kho (CSV)</button> <span class="hint" id="dumpOut">Nên tải trước khi dọn thật (dọn xong không hoàn tác được). Tải lại sau khi dọn để so trước/sau.</span></div>
@@ -575,7 +761,8 @@
       <pre id="bkOut">Chưa xem trước.</pre>
     </div>
   </section>
-
+  </div>
+  <div data-view="clean" hidden>
   <section>
     <h2>Sửa tên bài rác <span class="pill">thủ công — không xoá bản nào</span></h2>
     <div class="hint">Có bản karaoke bị kho lấy nhầm chữ đầu tiêu đề làm tên bài (LK, Guitar, MP4, hợp âm (Am), tên kênh TVCHH, ACV…), nên hàng trăm bài khác nhau bị gom vào một dòng và khách không tìm thấy trên điện thoại. Bấm <b>Xem trước</b> (chưa ghi gì) để xem bản nào sẽ đổi tên bài; <b>Sửa thật</b> chỉ đổi tên bài, mỗi lần 400 bản rồi tự gọi tiếp.</div>
@@ -596,12 +783,13 @@
       <div class="hint">Xếp hạng: bản anh từng chọn trước, rồi kênh gắn ⭐, rồi lượt xem. <b>Không bao giờ dọn</b> bản anh từng chọn, bản của kênh ⭐ và bản ưu tiên của bài hot. Bản đã dọn được nhớ lại nên lần quét sau không nạp lại. Tốn khoảng 10 dòng ghi D1 cho mỗi bản.</div>
     </details>
   </section>
+  </div>
 </div>
 <!-- ======================= 🎧 KHO NGHE ======================= -->
 <div id="ngApp" hidden>
   <div class="alert bad" id="ngWarn" style="display:none"></div>
   <!-- Chờ duyệt -->
-  <div class="panel" id="n-cho" role="tabpanel">
+  <div class="panel" id="n-cho" role="tabpanel" hidden>
     <section class="hero">
       <h2>🎧 Mix chờ duyệt <button class="ghost sp" id="ngGom" type="button"><svg class="i"><use href="#i-bolt"/></svg><span id="ngGomLbl">Gom ngay</span></button></h2>
       <div class="hint" id="ngChoHint">Kho tự gom mix từ các nguồn anh thêm (chỉ video nhúng được, không bị chặn ở Việt Nam, dài trong khoảng đã đặt). Anh duyệt tay: chọn nhóm rồi bấm ✓, mix không hợp thì ✕ (không gợi ý lại).</div>
@@ -665,12 +853,20 @@
     </section>
   </div>
   <!-- Tình trạng -->
-  <div class="panel" id="n-st" role="tabpanel" hidden>
+  <div class="panel" id="n-st" role="tabpanel">
     <section class="hero">
       <h2>Tình trạng Kho nghe <button class="ghost sp" id="ngStReload" type="button"><svg class="i"><use href="#i-refresh"/></svg>Làm mới</button></h2>
       <div class="hint" id="ngLast">Đang tải…</div>
       <div class="hnums" id="ngHero"></div>
-      <div class="grid" id="ngStats" style="margin-top:12px"></div>
+      
+    </section>
+    <section>
+      <div class="ovh"><b>Mix trong kho đang ở đâu</b></div>
+      <div id="ngComp"><div class="hint">Đang tải…</div></div>
+    </section>
+    <section>
+      <div class="ovh"><b>Hạn mức hôm nay</b></div>
+      <div id="ngLimits"><div class="hint">Đang tải…</div></div>
     </section>
     <section>
       <h2>Chạy việc</h2>
@@ -682,20 +878,24 @@
       <div class="hint" style="margin-top:8px">Kho tự chạy 15 phút/lần (Cron Trigger của Worker kho-nghe): kiểm nhúng các mix đã duyệt mỗi ngày (mix hỏng tự ẩn khỏi khách), rồi gom mix mới. Không dùng lệnh tìm YouTube (100 đơn vị/lần).</div>
       <pre id="ngLastRep">—</pre>
     </section>
-    <section>
-      <h2>Độ dài mix được gom</h2>
+    <details class="acc">
+      <summary>Tất cả số liệu</summary>
+      <div class="grid" id="ngStats"></div>
+    </details>
+    <details class="acc">
+      <summary>Độ dài mix được gom</summary>
       <div class="ngdur">
         <label>Ngắn nhất (phút)<input type="number" id="ngMin" min="1" max="600" step="1"></label>
         <label>Dài nhất (phút)<input type="number" id="ngMax" min="2" max="1440" step="1"></label>
         <button id="ngDurSave" type="button">Lưu</button>
       </div>
       <div class="hint" id="ngDurOut" style="margin-top:6px">Mặc định 20–150 phút. Nới khoảng (giảm ngắn nhất / tăng dài nhất) thì kho xét lại các video từng bị loại vì độ dài: các nguồn được quét lại từ đầu (tốn ≈ 2 đơn vị / 50 video). Thu hẹp chỉ áp dụng cho video gom sau này.</div>
-    </section>
-    <section>
-      <h2>Nhóm <span class="hint">thứ tự khách thấy trên điện thoại</span></h2>
+    </details>
+    <details class="acc">
+      <summary>Nhóm <span class="hint">thứ tự khách thấy trên điện thoại</span></summary>
       <div class="nggrps" id="ngGroups"></div>
       <div class="line"><input id="ngGrpNew" placeholder="Tên nhóm mới (Bolero, Acoustic, EDM…)" maxlength="30" autocomplete="off"><button class="ghost" id="ngGrpAdd" type="button"><svg class="i"><use href="#i-plus"/></svg>Thêm nhóm</button></div>
-    </section>
+    </details>
   </div>
 </div>
 <dialog id="ngDlg"><div class="vw"><iframe id="ngIfr" title="Xem thử mix" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>
@@ -721,18 +921,48 @@ let CUR = location.hash === '#nghe' ? 'nghe' : (['en', 'nghe'].includes(lsGet('k
 const cfg = { get kho(){ return CUR === 'en' ? K.en : K.vi; }, get pass(){ return CUR === 'en' ? (K.passEn || K.pass) : K.pass; } };
 const CLEAN_DEF = { vi:{ keep:8, tone:2 }, en:{ keep:4, tone:1 } };
 
-/* ---------- Thẻ (tab) ---------- */
-const TABS = ['home', 'src', 'grow', 'hot', 'tool'], HASH = { nguon:'src', mo:'grow', hot:'hot', xuat:'tool', home:'home' };
+/* ---------- Mục chính + mục con ---------- */
+const TABS = ['home', 'src', 'hot', 'run', 'tool'], SUBS = { src:['list', 'add', 'auto'], hot:['miss', 'hot', 'top', 'web'], tool:['export', 'backup', 'clean'] };
+const HASH = { home:'home', nguon:'src/list', mo:'hot/miss', hot:'hot/hot', xuat:'tool/export', chay:'run' };
+let curTab = 'home', READY = false, LOADED = {}, loadSeq = 0, STATSP = null, OV = {};
+const curSub = p => { const v = lsGet('kho_sub_' + p); return SUBS[p].includes(v) ? v : SUBS[p][0]; };
+function paintSub(p){
+  const k = curSub(p);
+  document.querySelectorAll('#p-' + p + ' > [data-view]').forEach(v => { v.hidden = v.dataset.view !== k; });
+  document.querySelectorAll('.subnav[data-panel="' + p + '"] button').forEach(b => { const on = b.dataset.sub === k; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
+    if(on){ const bar = b.parentNode; if(b.offsetLeft + b.offsetWidth > bar.clientWidth + bar.scrollLeft) bar.scrollLeft = b.offsetLeft; } });
+}
 function showTab(name, focus){
   if(!TABS.includes(name)) name = 'home';
+  curTab = name;
   TABS.forEach(t => { const on = t === name; $('p-' + t).hidden = !on; const b = document.querySelector('#tabs [data-tab="' + t + '"]'); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; if(on && focus) b.focus(); });
+  if(SUBS[name]) paintSub(name);
   lsSet('kho_tab', name);
   window.scrollTo({ top:0 });
+  needView();
 }
+function go(dest){ const [t, k] = String(dest).split('/'); if(k && SUBS[t]) lsSet('kho_sub_' + t, k); showTab(t); }
 document.querySelectorAll('#tabs [data-tab]').forEach((b, i, all) => {
   b.onclick = () => showTab(b.dataset.tab);
   b.onkeydown = e => { if(e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ e.preventDefault(); showTab(all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length].dataset.tab, true); } };
 });
+document.querySelectorAll('.subnav').forEach(bar => bar.querySelectorAll('button').forEach((b, i, all) => {
+  b.onclick = () => go(bar.dataset.panel + '/' + b.dataset.sub);
+  b.onkeydown = e => { if(e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ e.preventDefault(); const n = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; go(bar.dataset.panel + '/' + n.dataset.sub); n.focus(); } };
+}));
+{ const top = document.querySelector('.top'); new ResizeObserver(() => document.documentElement.style.setProperty('--topH', top.offsetHeight + 'px')).observe(top); }
+document.querySelectorAll('.card-go').forEach(c => {
+  c.onclick = e => { if(!e.target.closest('a,input,select')) go(c.dataset.go); };
+  if(!c.querySelector('.go')){ c.tabIndex = 0; c.setAttribute('role', 'button'); c.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(c.dataset.go); } }; }
+});
+/* Chỉ đọc phần nào đang xem, lần lượt: mở trang không bắn cả loạt câu nặng vào D1 cùng lúc */
+const NEEDS = { 'src/list':['channels'], 'src/add':['channels'], 'src/auto':['grow'], 'hot/miss':['grow'], 'hot/hot':['hot'], 'hot/web':['web'], 'run':['ly'], 'tool/export':['channels'], 'tool/backup':['backup'] };
+const viewNeeds = () => NEEDS[SUBS[curTab] ? curTab + '/' + curSub(curTab) : curTab] || [];
+function need(k){
+  if(!LOADED[k]) LOADED[k] = Promise.resolve({ channels:loadChannels, grow:loadGrow, hot:loadHot, web:loadWeb, ly:loadLy, backup:loadBackup }[k]());
+  return LOADED[k];
+}
+function needView(){ if(READY && CUR !== 'nghe') viewNeeds().forEach(need); }
 function setBadge(id, n){ const e = $(id); e.textContent = n ? String(n) : ''; e.style.display = n ? '' : 'none'; }
 /* Chấm trạng thái ở đầu trang: nhìn được ở mọi thẻ */
 function setChip(kind, text){ const c = $('chip'); c.className = 'chipst ' + kind; c.textContent = text; }
@@ -742,13 +972,13 @@ function syncAlerts(){
   const t = n + (lnBad ? 1 : 0);
   if(t) setChip('bad', t + ' cảnh báo'); else setChip('ok', 'Kho ổn');
 }
-$('chip').onclick = () => { if(CUR === 'nghe'){ ngTab('st'); return; } showTab('home'); const a = document.querySelector('#alerts .alert.bad:not([style*="none"])'); (a || $('stats')).scrollIntoView({ behavior:'smooth', block:'center' }); };
+$('chip').onclick = () => { if(CUR === 'nghe'){ ngTab('st'); return; } showTab('home'); const a = document.querySelector('#alerts .alert.bad:not([style*="none"])') || $('ovErr').firstChild; if(a) a.scrollIntoView({ behavior:'smooth', block:'center' }); };
 
 function paintKho(){
   document.querySelectorAll('#khoSeg button').forEach(b => b.classList.toggle('on', b.dataset.k === CUR));
   document.body.classList.toggle('en', CUR === 'en');
   document.body.classList.toggle('nghe', CUR === 'nghe');
-  document.querySelector('header .ttl').textContent = CUR === 'nghe' ? 'Kho BMB Nghe nhạc' : 'Kho BMB Karaoke';
+  document.querySelector('header .ttl').textContent = CUR === 'nghe' ? 'Kho Nghe nhạc' : 'Kho BMB Karaoke';
   document.title = (CUR === 'en' ? 'Kho quốc tế' : CUR === 'nghe' ? '🎧 Kho nghe' : 'Kho Việt') + ' · Kho BMB';
   if(CUR === 'nghe') return;
   if(typeof exModeUi === 'function') exModeUi();
@@ -764,7 +994,8 @@ document.querySelectorAll('#khoSeg button').forEach(b => b.onclick = () => {
   $('topNote').textContent = 'Bấm “Xem bảng” để đọc.'; $('chCount').textContent = ''; $('heroLast').textContent = 'Đang tải…';
   $('mergeOut').style.display = 'none'; $('mergeGo').disabled = true; mergePlanOk = false;
   $('last').textContent = '—'; $('clOut').textContent = 'Chưa xem trước.'; $('clGo').disabled = true; $('langNote').style.display = 'none';
-  setChip('', 'Đang kiểm…'); setBadge('tbSrc', 0); setBadge('tbGrow', 0);
+  setChip('', 'Đang kiểm…'); ['tbSrc', 'tbSubSrc', 'tbGrow', 'tbSubMiss'].forEach(id => setBadge(id, 0));
+  chData = []; chShown = CH_PAGE; OPEN.clear(); $('chMore').hidden = true;
   loadAll();
 });
 const fmt = n => (+n || 0).toLocaleString('vi-VN');
@@ -782,7 +1013,7 @@ $('saveCfg').onclick = () => {
   $('settings').style.display = 'none'; if(CUR === 'nghe') ngEnter(); else loadAll();
 };
 
-async function api(path, body){
+async function api(path, body, tries){
   if(!cfg.kho || !cfg.pass){ fillCfg(); $('settings').style.display = ''; throw new Error(cfg.kho ? 'Chưa nhập mật khẩu (ô Mật khẩu ở trên)' : 'Chưa nhập địa chỉ Worker kho và mật khẩu'); }
   const opt = body ? { method:'POST', headers:{ 'x-pass':cfg.pass, 'content-type':'application/json' }, body:JSON.stringify(body) } : { headers:{ 'x-pass':cfg.pass } };
   let res;
@@ -792,6 +1023,10 @@ async function api(path, body){
   if(at !== CUR) throw Object.assign(new Error('Đã chuyển kho'), { switched: true });     // trả lời của kho cũ về sau khi đã bấm sang kho kia → bỏ
   if(!res.ok){
     if(res.status === 401) $('settings').style.display = '';
+    if(/overloaded|too many requests/i.test(d.error || '')){
+      if(!body && (tries || 0) < 2){ await sleep(4000 * ((tries || 0) + 1)); if(at !== CUR) throw Object.assign(new Error('Đã chuyển kho'), { switched: true }); return api(path, body, (tries || 0) + 1); }
+      throw new Error('Kho đang bận (cơ sở dữ liệu quá tải). Đợi vài giây rồi bấm Làm mới.');
+    }
     throw new Error(d.reason === 'origin' ? 'Worker kho chưa cho phép địa chỉ ' + location.origin + ' (biến ALLOWED_ORIGINS)' : (d.error || 'Lỗi ' + res.status));
   }
   return d;
@@ -801,8 +1036,8 @@ function fail(boxId, e){ if(e && e.switched) return; const b = $(boxId); b.repla
 /* ---------- Tình trạng ---------- */
 const JOB = { scan:'Quét kênh', refresh:'Làm mới', hot:'Cập nhật bài hot', hotsearch:'Tìm bài hot còn thiếu', rehot:'Ghép lại bài hot', gap:'Lấp bài tìm hụt', discover:'Khám phá kênh', plsearch:'Tìm playlist ca sĩ', idle:'Nghỉ', busy:'Đang bận', error:'Lỗi' };
 function showReport(r){
-  if(!r){ $('last').textContent = '—'; $('heroLast').textContent = 'Chưa có lượt chạy nào.'; return; }
-  $('heroLast').textContent = 'Lượt chạy gần nhất: ' + (JOB[r.job] || r.job) + ' · ' + ago(r.at);
+  if(!r){ $('last').textContent = '—'; $('ovRun').textContent = 'Chưa chạy'; $('heroLast').textContent = ''; return; }
+  $('ovRun').textContent = JOB[r.job] || r.job; $('heroLast').textContent = ago(r.at) + (r.added != null ? ' · thêm ' + fmt(r.added) + ' bài' : '') + (r.error ? ' · có lỗi' : '');
   const parts = [(JOB[r.job] || r.job) + ' · ' + ago(r.at)];
   if(r.idle) parts.push('không có việc cần làm' + (r.reason ? ' (' + r.reason + ')' : ''));
   if(r.job === 'scan' && r.list){
@@ -845,9 +1080,78 @@ function tile(label, v, ratio, hiBad, tone){
   if(lvl) d.classList.add(lvl);
   return d;
 }
+/* ---------- Tổng quan ---------- */
+function ovMeter(r, kind){
+  const m = el('div', 'meter' + (kind ? ' ' + kind : '')), i = el('i'); m.append(i);
+  requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = Math.round(Math.max(0, Math.min(1, r || 0)) * 100) + '%'; }));
+  return m;
+}
+/* một dòng "đã dùng / trần": thanh đổi vàng từ 70%, đỏ từ 90% (kèm chữ, không chỉ dựa vào màu) */
+function mrow(label, used, lim){
+  const r = lim ? (used || 0) / lim : 0, lv = r >= .9 ? 'bad' : r >= .7 ? 'warn' : '';
+  const d = el('div', 'mrow'), l = el('div', 'ml'); l.append(el('span', null, label));
+  if(lv) l.append(el('em', null, lv === 'bad' ? '⚠ gần hết' : '▲ sắp đầy'));
+  l.append(el('b', null, fmt(used) + ' / ' + fmt(lim) + ' · ' + Math.round(r * 100) + '%')); d.append(l, ovMeter(r, lv));
+  return d;
+}
+/* một tổng chia thành các phần: thanh ghép + chú thích có số và % */
+function ovStack(parts){
+  const total = parts.reduce((a, p) => a + p[1], 0) || 1, box = el('div'), bar = el('div', 'stack'), lg = el('div', 'legend');
+  bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', parts.map(p => p[0] + ' ' + p[1]).join(', '));
+  parts.forEach(([label, n, color]) => {
+    if(n > 0){ const i = el('i'); i.style.background = color; i.style.minWidth = '3px'; i.title = label + ': ' + fmt(n); bar.append(i); requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = (n * 100 / total) + '%'; })); }
+    const sp = el('span'), sw = el('s'); sw.style.background = color;
+    sp.append(sw, document.createTextNode(label + ' '), el('b', null, fmt(n)), document.createTextNode('(' + Math.round(n * 100 / total) + '%)')); lg.append(sp);
+  });
+  box.append(bar, lg); return box;
+}
+function ovReset(){
+  OV = {};
+  ['ovFound', 'ovHot', 'ovBk', 'ovRun', 'ovRefresh'].forEach(id => { $(id).textContent = '…'; });
+  ['ovHotSub', 'ovBkSub', 'heroLast', 'ovRefreshSub', 'ovAt'].forEach(id => { $(id).textContent = ''; });
+  $('ovFoundSub').textContent = 'Đang tải…'; $('ovFoundBar').firstElementChild.style.width = '0'; $('ovSrcTitle').textContent = 'Nguồn bài'; $('ovErr').replaceChildren();
+  ['ovTodo', 'ovLimits', 'ovSrc'].forEach(id => $(id).replaceChildren(el('div', 'hint', 'Đang tải…')));
+}
+function renderOverview(){
+  const s = OV.s, g = OV.g, b = OV.b;
+  if(s){
+    const q = s.q7 || 0, miss = s.miss7 || 0, f = q ? Math.floor((q - miss) * 100 / q) : null;
+    $('ovFound').textContent = f == null ? '—' : f + '%';
+    $('ovFoundSub').textContent = q ? fmt(miss) + ' lượt không ra bài trên ' + fmt(q) + ' lượt khách tìm' : 'Chưa có lượt tìm nào trong 7 ngày';
+    $('ovFoundBar').firstElementChild.style.width = (f || 0) + '%';
+    const lim = $('ovLimits'), kl = keyLabel(s.keys), kbad = /hỏng|chưa đặt/.test(kl);
+    lim.replaceChildren(mrow('Đơn vị YouTube', s.unitsToday, s.budget), mrow('Lượt tìm', s.searchesToday, s.searchLimit || 100));
+    if(s.writeLimit) lim.append(mrow('Dòng ghi D1', s.writesToday, s.writeLimit));
+    lim.append(el('div', 'hint ' + (kbad ? 'err' : 'ok'), (kbad ? '⚠ ' : '✓ ') + 'Khoá YouTube: ' + kl));
+    const off = Math.max(0, (s.channels || 0) - (s.channelsOn || 0)), scan = s.pendingFull || 0, run = Math.max(0, (s.channelsOn || 0) - scan);
+    $('ovSrcTitle').textContent = fmt(s.channels) + ' nguồn bài' + (s.playlists ? ' · ' + fmt(s.playlists) + ' playlist' : '');
+    $('ovSrc').replaceChildren(ovStack([['Đang chạy', run, 'var(--acc-blue)'], ['Đang quét lần đầu', scan, 'var(--acc-orange)'], ['Đã tắt', off, '#b9c3d8']]));
+    if(s.maxVideos) $('ovSrc').append(mrow('Số bản so với trần', s.videos, s.maxVideos));
+    $('ovHot').textContent = fmt(s.hotSongs) + ' bài'; $('ovHotSub').textContent = s.hotPending ? fmt(s.hotPending) + ' bài chờ tìm bản' : 'không còn bài chờ tìm';
+    $('ovRefresh').textContent = fmt(s.refreshDue) + ' bản'; $('ovRefreshSub').textContent = s.refreshDue && s.refreshOldest ? 'cũ nhất ' + ago(s.refreshOldest) : 'không có bản quá hạn';
+    $('ovAt').textContent = s.countedAt ? 'Số bản, số bài đếm lúc ' + new Date(s.countedAt).toLocaleTimeString('vi-VN', { hour:'2-digit', minute:'2-digit' }) + ' (tính lại mỗi 15 phút)' : '';
+  }
+  if(b){
+    $('ovBk').textContent = !b.r2 ? 'Chưa bật' : b.last ? ago(b.last) : 'Chưa có';
+    $('ovBkSub').textContent = !b.r2 ? 'Worker chưa gắn R2' : fmt((b.files || []).length) + ' bản đang giữ';
+  }
+  if(!s && !g && !b) return;
+  const t = [];
+  if(g && g.missWait) t.push([fmt(g.missWait) + ' bài khách tìm mà kho chưa có, đang chờ tìm', 'hot/miss']);
+  if(s && s.hotPending) t.push([fmt(s.hotPending) + ' bài hot chưa có bản trong kho', 'hot/hot']);
+  if(s && (s.dueNow || 0) + (s.pendingFull || 0) > 0) t.push([fmt((s.dueNow || 0) + (s.pendingFull || 0)) + ' nguồn đang chờ quét', 'run']);
+  const dup = chData.filter(c => c.enabled && c.fullDone && c.videos > 0 && c.uniq === 0 && !c.picks30).length;
+  if(dup) t.push([fmt(dup) + ' nguồn đang bật chỉ thêm bản trùng, có thể tắt', 'src/list']);
+  if(b && !b.r2) t.push(['Kho chưa bật sao lưu tự động', 'tool/backup']);
+  else if(b && Date.now() - (b.last || 0) > 36 * 3600000) t.push([b.last ? 'Bản sao lưu gần nhất đã ' + ago(b.last) : 'Chưa có bản sao lưu nào', 'tool/backup']);
+  $('ovTodo').replaceChildren(...(t.length ? t.map(([text, dest]) => btn(text, null, () => go(dest))) : [el('div', 'none', '✓ Không có việc gì cần làm ngay')]));
+}
 async function loadStats(){
+  const at = CUR;
   try{
-    const s = await api('/api/kho/stats');
+    STATSP = api('/api/kho/stats');
+    const s = await STATSP;
+    OV.s = s; $('ovErr').replaceChildren(); setBadge('tbSrc', s.channels); setBadge('tbSubSrc', s.channels);
     const hero = $('heroStats'), g = $('stats'), more = $('statsMore'); hero.replaceChildren(); g.replaceChildren(); more.replaceChildren();
     const ln = $('langNote'), sl = s.lang || 'vi';
     if(sl !== CUR){
@@ -860,8 +1164,8 @@ async function loadStats(){
       ln.style.display = '';
     } else ln.style.display = 'none';
 
-    [['Bản karaoke', fmt(s.videos)], ['Bài (đã gom)', fmt(s.songs)], ['Nguồn đang bật', [s.channelsOn + '/' + s.channels, s.playlists ? '· ' + s.playlists + ' playlist' : '']]]
-      .forEach(([l, v]) => { const d = el('div', 'hn'), b = el('b', null, Array.isArray(v) ? v[0] : v); if(Array.isArray(v) && v[1]) b.append(el('small', null, v[1])); d.append(b, el('span', null, l)); hero.append(d); });
+    [['Bản karaoke', fmt(s.videos)], ['Bài (đã gom)', fmt(s.songs)], ['Bài mới 7 ngày', fmt(s.newSongs7 || 0)]]
+      .forEach(([l, v]) => { const d = el('div', 'hn'); d.append(el('b', null, v), el('span', null, l)); hero.append(d); });
 
     const kl = keyLabel(s.keys), keyBad = /hỏng|chưa đặt/.test(kl);
     g.append(
@@ -905,13 +1209,18 @@ async function loadStats(){
       lw.textContent = s.late + ' nguồn trễ hạn kiểm bài mới hơn 3 ngày (trễ nhất ' + ago(s.oldestDue) + '). Thường do quá nhiều nguồn so với số lượt chạy, hoặc hết đơn vị mỗi ngày. Bấm Quét nhanh để kiểm bù; nếu lặp lại thì tắt bớt nguồn có “bài riêng” thấp.';
       lw.style.display = '';
     } else lw.style.display = 'none';
-    syncAlerts();
-  }catch(e){ if(!(e && e.switched)) setChip('bad', 'Chưa đọc được kho'); fail('stats', e); }
+    syncAlerts(); renderOverview();
+  }catch(e){
+    if((e && e.switched) || at !== CUR) return;
+    setChip('bad', 'Chưa đọc được kho'); fail('ovErr', e); $('ovFoundSub').textContent = 'Chưa đọc được số liệu';
+    ['ovTodo', 'ovLimits', 'ovSrc'].forEach(id => $(id).replaceChildren(el('div', 'hint', 'Chưa đọc được số liệu.')));
+    $('ovErr').firstChild.className = 'alert bad'; $('ovErr').firstChild.append(' ', btn('Thử lại', 'ghost', () => loadAll()));
+  }
 }
 async function runJob(job, b){
   const all = document.querySelectorAll('[data-job], #runAuto'); all.forEach(x => x.disabled = true);
   $('last').textContent = 'Đang chạy ' + (JOB[job] || 'một lượt') + '…';
-  try{ const d = await api('/api/kho/run', { job }); showReport(d.report); loadStats(); if(['scan', 'auto', 'discover', 'plsearch'].includes(job)) loadChannels(); if(job !== 'scan') loadHot(); if(['gap', 'discover', 'plsearch', 'auto'].includes(job)) loadGrow(); }
+  try{ const d = await api('/api/kho/run', { job }); showReport(d.report); loadStats(); if(['scan', 'auto', 'discover', 'plsearch'].includes(job) && LOADED.channels) loadChannels(); if(job !== 'scan' && LOADED.hot) loadHot(); if(['gap', 'discover', 'plsearch', 'auto'].includes(job)) loadGrow(); }
   catch(e){ $('last').textContent = 'Lỗi: ' + e.message; }
   finally{ all.forEach(x => x.disabled = false); }
 }
@@ -921,9 +1230,20 @@ $('reloadStats').onclick = loadStats;
 
 /* ---------- Nguồn (kênh & playlist) ---------- */
 let chData = [], chSort = lsGet('kho_chsort') || 'added', chF = 'all', chQ = '';
+const CH_PAGE = 40, OPEN = new Set();
+let chShown = CH_PAGE;
+/* dòng gọn: phần đầu luôn hiện, phần thân (chi tiết + nút) mở khi bấm; nhớ dòng đang mở khi vẽ lại */
+function foldRow(key, cls, head, body){
+  const row = el('div', cls + ' fold' + (OPEN.has(key) ? ' open' : '')), h = el('div', 'fhead'), chev = el('button', 'chev'), fb = el('div', 'fbody');
+  chev.type = 'button'; chev.setAttribute('aria-label', 'Chi tiết và thao tác'); chev.setAttribute('aria-expanded', OPEN.has(key) ? 'true' : 'false');
+  h.append(...head, chev); fb.append(...body);
+  h.onclick = e => { if(e.target.closest('a,select,input,img')) return; const on = !row.classList.contains('open'); row.classList.toggle('open', on); chev.setAttribute('aria-expanded', on ? 'true' : 'false'); if(on) OPEN.add(key); else OPEN.delete(key); };
+  row.append(h, fb); return row;
+}
 $('chSort').value = chSort;
-$('chSort').onchange = () => { chSort = $('chSort').value; lsSet('kho_chsort', chSort); renderChannels(); };
-$('chFilter').oninput = () => { chQ = fold($('chFilter').value.trim()); renderChannels(); };
+$('chSort').onchange = () => { chSort = $('chSort').value; lsSet('kho_chsort', chSort); chShown = CH_PAGE; renderChannels(); };
+$('chFilter').oninput = () => { chQ = fold($('chFilter').value.trim()); chShown = CH_PAGE; renderChannels(); };
+$('chMore').onclick = () => { chShown += CH_PAGE; renderChannels(); };
 const CH_FILTERS = [['all', 'Tất cả'], ['on', 'Bật'], ['off', 'Tắt'], ['star', '⭐ Tin dùng'], ['dl', '⬇ Được tải'], ['auto', 'Tự thêm'], ['run', 'Đang quét']];
 const chPass = (c, f) => f === 'on' ? !!c.enabled : f === 'off' ? !c.enabled : f === 'star' ? !!c.star : f === 'dl' ? !!c.dl : f === 'auto' ? !!c.auto : f === 'run' ? !c.fullDone : true;
 const ytLink = c => c.kind === 'playlist' ? 'https://www.youtube.com/playlist?list=' + c.id : 'https://www.youtube.com/channel/' + c.id;
@@ -931,21 +1251,21 @@ document.addEventListener('click', e => { document.querySelectorAll('details.mor
 async function loadChannels(){
   try{
     const d = await api('/api/kho/channels');
-    chData = d.channels; renderChannels(); renderDiscover(d.discover || []); exDlCount();
-  }catch(e){ fail('channels', e); }
+    chData = d.channels; renderChannels(); renderDiscover(d.discover || []); exDlCount(); renderOverview();
+  }catch(e){ if(!(e && e.switched)) delete LOADED.channels; fail('channels', e); }
 }
 function renderChannels(){
-  const box = $('channels'); box.replaceChildren();
-  setBadge('tbSrc', chData.length);
+  const box = $('channels'); box.replaceChildren(); $('chMore').hidden = true;
+  setBadge('tbSrc', chData.length); setBadge('tbSubSrc', chData.length);
   const chips = $('chChips'); chips.replaceChildren();
   CH_FILTERS.forEach(([k, t]) => {
     const n = chData.filter(c => chPass(c, k)).length;
     if(k !== 'all' && k !== chF && !n) return;
-    const b = el('button', chF === k ? 'on' : '', t + ' '); b.type = 'button'; b.append(el('small', null, String(n))); b.onclick = () => { chF = k; renderChannels(); }; chips.append(b);
+    const b = el('button', chF === k ? 'on' : '', t + ' '); b.type = 'button'; b.append(el('small', null, String(n))); b.onclick = () => { chF = k; chShown = CH_PAGE; renderChannels(); }; chips.append(b);
   });
   if(!chData.length){ $('chCount').textContent = ''; box.append(el('div', 'hint', 'Chưa có nguồn nào. Dán link kênh/playlist karaoke ở trên, hoặc thêm từ Gợi ý từ kho.')); return; }
   let list = chData.filter(c => chPass(c, chF) && (!chQ || fold(c.title + ' ' + (c.handle || '')).includes(chQ)));
-  $('chCount').textContent = 'hiện ' + list.length + '/' + chData.length;
+  $('chCount').textContent = fmt(list.length) + '/' + fmt(chData.length);
   if(!list.length){ box.append(el('div', 'hint', 'Không có nguồn nào khớp bộ lọc.')); return; }
   list = list.slice();
   if(chSort === 'uniq') list.sort((a, b) => (a.fullDone ? 0 : 1) - (b.fullDone ? 0 : 1) || (a.uniq || 0) - (b.uniq || 0) || (a.picks30 || 0) - (b.picks30 || 0));
@@ -953,29 +1273,32 @@ function renderChannels(){
   else if(chSort === 'star') list.sort((a, b) => (b.star ? 1 : 0) - (a.star ? 1 : 0) || (a.addedAt || 0) - (b.addedAt || 0));
   else if(chSort === 'auto') list.sort((a, b) => (b.auto ? 1 : 0) - (a.auto ? 1 : 0) || (b.addedAt || 0) - (a.addedAt || 0));
   else if(chSort === 'dl') list.sort((a, b) => (b.dl ? 1 : 0) - (a.dl ? 1 : 0) || (a.addedAt || 0) - (b.addedAt || 0));
-  list.forEach(c => {
-    const row = el('div', 'row'), meta = el('div', 'meta');
+  $('chMore').hidden = list.length <= chShown; $('chMore').textContent = 'Xem thêm (còn ' + fmt(list.length - chShown) + ' nguồn)';
+  const nv = v => v == null ? '—' : fmt(v);
+  list.slice(0, chShown).forEach(c => {
+    const meta = el('div', 'meta'), body = el('div');
     const name = el('div', 'name'), a = el('a', null, (c.star ? '⭐ ' : '') + c.title);
     a.href = ytLink(c); a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit';
     name.append(a); if(c.handle) name.append(document.createTextNode('  ' + (c.kind === 'playlist' ? '· ' : '') + c.handle));
     const st = el('div', 'sub');
+    if(!c.enabled) st.append(el('span', 'pill off', 'Đã tắt'));
     if(c.kind === 'playlist') st.append(el('span', 'pill pl', 'Playlist'));
     if(c.auto) st.append(el('span', 'pill auto', 'Tự thêm'));
     if(c.dl) st.append(el('span', 'pill dl', '⬇ Được phép tải'));
     st.append(el('span', 'pill ' + (c.fullDone ? '' : 'run'), c.fullDone ? 'Đã quét hết' : 'Đang quét toàn bộ'));
     const l1 = el('div', 'sub');
-    l1.append(document.createTextNode(fmt(c.videos) + ' bản · ' + fmt(c.songs) + ' bài · '), el('b', null, fmt(c.uniq) + ' bài riêng'),
-      document.createTextNode(' · ' + fmt(c.picks30) + ' lượt chọn 30 ngày'));
-    const l2 = el('div', 'sub', fmt(c.ytCount) + ' video trên ' + (c.kind === 'playlist' ? 'playlist' : 'kênh') +
+    l1.append(document.createTextNode(fmt(c.videos) + ' bản · '), el('b', null, nv(c.uniq) + ' bài riêng'),
+      document.createTextNode(' · ' + nv(c.picks30) + ' lượt chọn'));
+    const l2 = el('div', 'sub', nv(c.songs) + ' bài · ' + fmt(c.ytCount) + ' video trên ' + (c.kind === 'playlist' ? 'playlist' : 'kênh') +
       ' · bài mới nhất ' + (c.newestAt ? ago(c.newestAt) : '—') + ' · ' + (c.fullDone ? (c.enabled ? 'kiểm bài mới ' + until(c.nextScan) : 'đã tắt') : 'quét lần đầu ' + ago(c.lastScan)));
-    meta.append(name, st, l1, l2);
+    meta.append(name, st, l1); body.append(l2);
     if(c.rej && c.rej.seen){
       const n = c.rej.seen, pc = k => Math.round((c.rej[k] || 0) * 100 / n) + '%';
       const parts = [['noembed','không cho nhúng'],['region','chặn vùng'],['dur','sai thời lượng'],['kw','thiếu chữ karaoke'],['other','loại khác'],['gone','đã xoá/riêng tư'],['views','ít lượt xem']].filter(x => c.rej[x[0]]).map(x => x[1] + ' ' + pc(x[0]));
       const okp = Math.round((c.rej.ok || 0) * 100 / n);
-      meta.append(el('div', 'sub' + (okp < 20 && n >= 50 ? ' warn' : ''), 'Đã xét ' + fmt(n) + ' video mới: nhận ' + okp + '%' + (parts.length ? ' · loại: ' + parts.join(', ') : '')));
+      body.append(el('div', 'sub' + (okp < 20 && n >= 50 ? ' warn' : ''), 'Đã xét ' + fmt(n) + ' video mới: nhận ' + okp + '%' + (parts.length ? ' · loại: ' + parts.join(', ') : '')));
     }
-    if(c.fullDone && c.videos > 0 && !c.uniq && !c.picks30) meta.append(el('div', 'sub warn', 'Không có bài riêng, chưa được chọn — nguồn này chỉ thêm bản trùng.'));
+    if(c.fullDone && c.videos > 0 && c.uniq === 0 && !c.picks30) meta.append(el('div', 'sub warn', 'Không có bài riêng, chưa được chọn — nguồn này chỉ thêm bản trùng.'));
     if(c.note) meta.append(el('div', 'sub err', c.note));
     const acts = el('div', 'acts');
     const sb = btn(c.star ? '⭐ Tin dùng' : '☆ Tin dùng', 'star' + (c.star ? ' on' : ''), async () => {
@@ -992,7 +1315,7 @@ function renderChannels(){
     sel.value = c.order;
     sel.onchange = async () => { try{ await api('/api/kho/channel/update', { id:c.id, order:sel.value }); c.order = sel.value; showSamples(); }catch(e){ alert(e.message); } };
     const showSamples = async () => {
-      let s = meta.querySelector('.samples'); if(!s){ s = el('div', 'samples'); meta.append(s); }
+      let s = body.querySelector('.samples'); if(!s){ s = el('div', 'samples'); body.append(s); }
       s.replaceChildren(el('div', null, 'Đang tải…'));
       try{
         const r = await api('/api/kho/channel/samples?id=' + encodeURIComponent(c.id));
@@ -1022,7 +1345,8 @@ function renderChannels(){
       }));
     more.append(sm, menu);
     acts.append(sw, sb, db, sel, more);
-    row.append(meta, acts); box.append(row);
+    body.prepend(acts);
+    box.append(foldRow('ch:' + c.id, 'row', [meta], [body]));
   });
 }
 function renderDiscover(items){
@@ -1149,7 +1473,9 @@ function table(id, heads, rows){
 const td = (text, cls) => el('td', cls || null, text);
 async function loadGrow(){
   try{
-    const [g, s] = await Promise.all([api('/api/kho/grow'), api('/api/kho/stats')]);
+    const g = await api('/api/kho/grow');
+    const s = await (STATSP || api('/api/kho/stats')).catch(() => ({}));     // dùng lại số vừa đọc, khỏi hỏi Worker hai lần
+    OV.g = g; setBadge('tbSubMiss', g.missWait || 0); renderOverview();
     const box = $('growStats'); box.replaceChildren();
     const c = s.cat || {}, L = s.catLimit || {};
     const qt = (l, used, lim) => tile(l, [String(used || 0), '/ ' + (lim || 0)], lim ? (used || 0) / lim : null);
@@ -1186,7 +1512,7 @@ async function loadGrow(){
     const nb = $('nearBox'); nb.replaceChildren();
     if(!g.near.length) nb.append(el('div', null, 'Chưa có tiêu đề nào bị loại theo kiểu này.'));
     g.near.forEach(x => { const d = el('div'); d.append(el('b', null, '[' + ((g.kwOptions || {})[x.kw] || x.kw) + '] '), document.createTextNode(x.title + ' · ' + x.channel)); nb.append(d); });
-  }catch(e){ fail('growStats', e); }
+  }catch(e){ if(!(e && e.switched)) delete LOADED.grow; fail('growStats', e); }
 }
 
 async function loadWeb(){
@@ -1205,7 +1531,7 @@ async function loadWeb(){
       w.byDay.map(d => [td(d.day), td(String(d.used), 'n'), td(String(d.ok), 'n'), td(String(d.found), 'n'), td(String(d.empty || 0), 'n'), td(String(d.blocked), 'n'), td(String(d.format), 'n')]));
     table('webLog', [['Từ khoá'], ['Lần', 'n'], ['Ra bài', 'n'], ['Khi nào']], w.log.map(x => [td(x.q), td(String(x.n), 'n'), td(String(x.found), 'n'), td(ago(x.at), 'hint')]));
     table('webCand', [['Bài ra từ trang YouTube'], ['Kênh'], ['Từ khoá'], ['Khách chọn', 'n']], w.cand.map(x => [td(x.title), td(x.channel), td(x.kw), td(String(x.picks), 'n')]));
-  }catch(e){ fail('webStats', e); }
+  }catch(e){ if(!(e && e.switched)) delete LOADED.web; fail('webStats', e); }
 }
 $('reloadGrow').onclick = () => { loadGrow(); loadWeb(); };
 $('reloadWeb').onclick = async () => { const b = $('reloadWeb'); b.disabled = true; try{ await loadWeb(); }finally{ b.disabled = false; } };
@@ -1273,7 +1599,7 @@ async function loadHot(){
         el('td', x.song_key ? 'ok' : 'hint', x.song_key || (x.searched ? 'đã tìm, chưa có bản karaoke' : 'chờ tìm')));
       rt.append(tr);
     });
-  }catch(e){ fail('hotTable', e); }
+  }catch(e){ if(!(e && e.switched)) delete LOADED.hot; fail('hotTable', e); }
 }
 $('reloadHot').onclick = loadHot;
 /* ---------- Bài được chọn nhiều nhất (đọc pick_log của kho, gộp theo bài) ---------- */
@@ -1344,7 +1670,7 @@ $('fastScan').onclick = async () => {
         '\nKho hiện có ' + fmt(d.videos) + ' bản · còn ' + d.pending + ' nguồn chưa quét hết, ' + (d.due || 0) + ' nguồn đến hạn kiểm · đã thêm ' + fmt(addedTotal) + ' bài trong ' + min + ' phút' +
         '\nĐơn vị hôm nay: ' + fmt(d.units) + '/' + fmt(d.budget) + (d.writeLimit ? ' · dòng ghi D1: ' + fmt(d.writes) + '/' + fmt(d.writeLimit) : '');
       $('heroLast').textContent = 'Đang quét nhanh: lượt ' + rounds + ' · đã thêm ' + fmt(addedTotal) + ' bài';
-      if(r.done || rounds % 10 === 0){ loadStats(); loadChannels(); }
+      if(r.done || rounds % 10 === 0){ loadStats(); if(LOADED.channels) loadChannels(); }
       if(d.units >= d.budget){ endMsg = 'Dừng vì đã chạm trần đơn vị hôm nay.'; break; }
       if(d.writeLimit && d.writes >= d.writeLimit){ endMsg = 'Dừng vì đã chạm trần dòng ghi D1 hôm nay.'; break; }
       await sleep(300);
@@ -1354,7 +1680,7 @@ $('fastScan').onclick = async () => {
     fastRun = false; $('fastLbl').textContent = FAST_IDLE;
     document.querySelectorAll('[data-job], #runAuto').forEach(x => x.disabled = false);
     const sum = '⚡ Quét nhanh xong ' + rounds + ' lượt. ' + (endMsg || 'Đã dừng.') + '\nTổng thêm ' + fmt(addedTotal) + ' bài vào kho' + (addedTotal ? ', đã ghép lại bài hot.' : '.');
-    await loadStats(); loadChannels(); loadHot();
+    await loadStats(); if(LOADED.channels) loadChannels(); if(LOADED.hot) loadHot();
     $('last').textContent = sum;
   }
 };
@@ -1512,14 +1838,14 @@ async function loadBackup(){
   const info = $('bkInfo'), sel = $('bkFile'); sel.replaceChildren(); bkReset();
   try{
     const d = await api('/api/kho/backup/status');
-    BKS.r2 = !!d.r2;
+    BKS.r2 = !!d.r2; OV.b = d; renderOverview();
     info.className = 'hint ' + (d.r2 ? 'ok' : 'err');
     info.textContent = d.r2 ? ('R2 đã bật · sao lưu gần nhất: ' + (d.last ? bkFmtAt(d.last) + ' (' + ago(d.last) + ')' : 'chưa có') + ' · ' + d.files.length + ' bản')
                            : 'Chưa gắn R2: thêm biến BACKUP (R2 bucket) vào Worker kho để có sao lưu tự động. Vẫn tải file về được.';
     d.files.forEach(f => { const o = el('option', null, bkName(f.file) + ' · ' + (f.size / 1024 < 1024 ? Math.round(f.size / 1024) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB')); o.value = f.file; sel.append(o); });
     if(!d.files.length){ const o = el('option', null, d.r2 ? 'Chưa có bản sao lưu' : 'Chưa gắn R2'); o.value = ''; sel.append(o); }
     $('bkRun').disabled = !d.r2; $('bkPrev').disabled = false;
-  }catch(e){ if(e && e.switched) return; info.className = 'hint err'; info.textContent = 'Kho này chưa có tính năng sao lưu (cần dán kho-worker.js mới): ' + e.message; $('bkRun').disabled = true; $('bkPrev').disabled = true; }
+  }catch(e){ if(e && e.switched) return; delete LOADED.backup; $('ovBk').textContent = '—'; info.className = 'hint err'; info.textContent = 'Kho này chưa có tính năng sao lưu (cần dán kho-worker.js mới): ' + e.message; $('bkRun').disabled = true; $('bkPrev').disabled = true; }
 }
 function bkShowPlan(d){
   const rows = (d.plan || []).map(x => (BK_LABEL[x.table] || x.table) + ': file ' + fmt(x.inFile) + ' · hiện có ' + fmt(x.now) + ' · thiếu ' + fmt(x.missing) + (x.note ? ' (' + x.note + ')' : ''));
@@ -1602,17 +1928,25 @@ $('lyRef').onclick = e => lyDo(e.target, () => api('/api/kho/ly/status'));
 $('lyQ').onclick = e => { if(confirm('Lập hàng chờ gom lời cho cả kho đang chọn (Việt khoảng 60 nghìn bài, Anh khoảng 30 nghìn bài)? Chỉ ghi vào bảng ly_state, không đụng bảng bài.')) lyDo(e.target, async () => (await api('/api/kho/ly/queue', {})).status); };
 $('lyOn').onclick = e => lyDo(e.target, () => api('/api/kho/ly/switch', { on: !$('lyOn').dataset.on }));
 $('lyRun').onclick = e => lyDo(e.target, async () => { const r = await api('/api/kho/ly/run', {}); const s = await api('/api/kho/ly/status'); s.last = Object.assign({ at: Date.now() }, r); return s; });
-function loadAll(){ loadStats(); loadGrow(); loadWeb(); loadChannels(); loadHot(); loadBackup(); $('lySec').style.display = (CUR === 'vi' || CUR === 'en') ? '' : 'none'; if(CUR === 'vi' || CUR === 'en') api('/api/kho/ly/status').then(lyShow).catch(() => {}); }
+async function loadLy(){ if(CUR !== 'vi' && CUR !== 'en') return; try{ lyShow(await api('/api/kho/ly/status')); }catch(e){ if(!e.switched){ delete LOADED.ly; $('lyOut').textContent = e.message; } } }
+async function loadAll(){
+  const seq = ++loadSeq;
+  LOADED = {}; READY = false; STATSP = null; ovReset();
+  $('lySec').style.display = (CUR === 'vi' || CUR === 'en') ? '' : 'none';
+  await loadStats(); if(seq !== loadSeq || CUR === 'nghe') return;
+  READY = true;
+  for(const k of viewNeeds().concat('grow', 'backup')){ await need(k); if(seq !== loadSeq || CUR === 'nghe') return; }
+}
 fillCfg(); paintKho();     // địa chỉ Worker điền sẵn, chỉ cần nhập mật khẩu
 if(!(CUR === 'nghe' ? (K.passNghe || K.pass) : cfg.pass)) $('settings').style.display = '';
-showTab(HASH[location.hash.replace('#', '')] || lsGet('kho_tab') || 'home');
+{ const h = HASH[location.hash.replace('#', '')], old = lsGet('kho_tab'); go(h || (old === 'grow' ? 'hot/miss' : old) || 'home'); }
 </script>
 <script>
 /* ======================= 🎧 KHO NGHE — giao diện quản trị (Worker riêng kho-nghe, mật khẩu APP_PASS của kho-nghe) =======================
    Chờ duyệt: thẻ ảnh + xem thử + chọn nhiều → duyệt vào nhóm / bỏ (không gợi ý lại). Danh sách: đúng những gì khách thấy (ghim, ẩn, ⬇ lưu R2, ↺ cờ TV).
    Nguồn: kênh / playlist, nhóm mặc định, "được phép tải". Tình trạng: số liệu, chạy việc, độ dài mix, nhóm. */
 const NG_COL = ['#7c3aed', '#db2777', '#0891b2', '#ea580c', '#16a34a', '#4f46e5', '#ca8a04', '#be123c', '#0d9488', '#9333ea'];
-const NGK = { tab: ['cho', 'ok', 'src', 'st'].includes(lsGet('ng_tab')) ? lsGet('ng_tab') : 'cho', st: null, groups: [], srcs: [], cho: [], choTotal: 0, choOff: 0, ok: [], grpF: '', sel: new Set(), busy: false, dlgMix: null };
+const NGK = { tab: ['cho', 'ok', 'src', 'st'].includes(lsGet('ng_tab')) ? lsGet('ng_tab') : 'st', st: null, groups: [], srcs: [], cho: [], choTotal: 0, choOff: 0, ok: [], grpF: '', sel: new Set(), busy: false, dlgMix: null };
 const ngPass = () => K.passNghe || K.pass;
 const ngColor = g => NG_COL[Math.max(0, NGK.groups.indexOf(g)) % NG_COL.length];
 const ngDur = s => { s = Math.round(+s || 0); if(!s) return ''; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? h + ':' + String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') : m + ':' + String(s % 60).padStart(2, '0'); };
@@ -1637,7 +1971,7 @@ function ngChip(){ const s = NGK.st; if(!s) return; const w = ngWarns(s); if(w.l
 function ngEnter(){
   $('ngApp').hidden = false; document.body.classList.add('nghe');
   setChip('', 'Đang kiểm…'); ngTab(NGK.tab, false);
-  ngLoadStats(); ngLoadSrc(true);
+  if(NGK.tab !== 'st') ngLoadStats(); ngLoadSrc(true);
 }
 function ngLeave(){ $('ngApp').hidden = true; document.body.classList.remove('nghe'); try{ $('ngDlg').open && $('ngDlg').close(); }catch(e){} }
 function ngTab(name, focus){
@@ -1690,6 +2024,10 @@ async function ngLoadStats(){
     $('ngHero').replaceChildren(hn(fmt(mx.live), 'mix khách đang thấy'), hn(fmt(mx.cho), 'chờ duyệt' + (mx.cho7 ? ' (+' + mx.cho7 + ' trong 7 ngày)' : '')), hn(fmt(sr.on) + '/' + fmt(sr.n), 'nguồn đang gom'));
     $('ngHeroCho').replaceChildren(hn(fmt(mx.cho), 'mix đang chờ'), hn(fmt(mx.live), 'khách đang thấy'), hn(fmt(s.unitsToday) + '/' + fmt(s.budget), 'đơn vị YouTube hôm nay', true));
     const stat = (b, label, cls, bar) => { const d = el('div', 'stat' + (cls ? ' ' + cls : '')); d.append(el('b', b.length > 12 ? 'sm' : null, b), el('span', null, label)); if(bar != null){ const r = el('div', 'bar'), i = el('i', bar > .9 ? 'bad' : bar > .7 ? 'warn' : null); i.style.width = Math.min(100, bar * 100) + '%'; r.append(i); d.append(r); } return d; };
+    const comp = ovStack([['Khách thấy', mx.live || 0, 'var(--acc-blue)'], ['Chờ duyệt', mx.cho || 0, 'var(--acc-orange)'], ['Đang ẩn', mx.hidden || 0, '#b9c3d8'], ['⚠ Hỏng', mx.bad || 0, 'var(--crit-fill)']]);
+    const jump = el('div', 'line'); jump.append(btn('Duyệt ' + fmt(mx.cho) + ' mix đang chờ ›', null, () => ngTab('cho')), btn('Xem danh sách khách chọn ›', 'ghost', () => ngTab('ok')));
+    $('ngComp').replaceChildren(comp, jump);
+    $('ngLimits').replaceChildren(mrow('Đơn vị YouTube', s.unitsToday, s.budget), mrow('Dòng ghi D1', s.writesToday, s.writeLimit));
     const nb = (s.badNew || []);
     $('ngStats').replaceChildren(
       stat(fmt(mx.ok), 'mix đã duyệt'), stat(fmt(mx.bad), 'hỏng (tự ẩn khỏi khách)', mx.bad ? 'bad' : 'good'), stat(fmt(mx.hidden), 'đang ẩn'),
@@ -1953,8 +2291,8 @@ function ngRow(m){
   const more = el('details', 'more'), sm = el('summary'); sm.setAttribute('aria-label', 'Thêm'); sm.append(ico('more')); const menu = el('div', 'menu');
   menu.append(btn('↩ Trả về chờ duyệt', null, () => ngSet([m.id], { st:'cho' })), btn('🗑 Bỏ khỏi kho', 'danger', () => { if(confirm('Bỏ «' + m.title + '» khỏi kho? Khách không thấy nữa, kho không gợi ý lại.')) ngSet([m.id], { st:'bo' }); }));
   more.append(sm, menu); acts.append(more);
-  r.append(img, meta, acts);
-  return r;
+  const row = foldRow('mx:' + m.id, r.className, [img, meta], [acts]);
+  return row;
 }
 async function ngSet(ids, body){
   try{ const r = await ngApi('/api/nghe/mix/set', Object.assign({ ids }, body)); if(r.note) alert(r.note); ngToast('Đã lưu — BMBPlayer cập nhật trong khoảng 1 phút'); ngLoadOk(); }
@@ -1995,7 +2333,7 @@ function ngPaintSrc(){
   const box = $('ngSrcList'); box.replaceChildren();
   if(!NGK.srcs.length){ const e = el('div', 'ngempty'); e.append(el('b', null, 'Chưa có nguồn nào'), el('span', null, 'Thêm kênh / playlist chuyên nonstop, remix, chill… ở ô phía trên.')); box.append(e); return; }
   NGK.srcs.forEach(s => {
-    const r = el('div', 'row'), meta = el('div', 'meta');
+    const meta = el('div', 'meta');
     meta.append(el('div', 'name', s.title));
     const p = el('div');
     p.append(el('span', 'pill' + (s.kind === 'playlist' ? ' pl' : ''), s.kind === 'playlist' ? 'playlist' : 'kênh'));
@@ -2003,7 +2341,7 @@ function ngPaintSrc(){
     if(s.dl) p.append(el('span', 'pill dl', 'được phép tải'));
     const gp = el('span', 'pill'); gp.style.background = ngColor(s.grp); gp.style.color = '#fff'; gp.textContent = s.grp; p.append(gp);
     meta.append(p);
-    meta.append(el('div', 'sub', 'Đã xem ' + fmt(s.seen) + ' video · nhận ' + fmt(s.found) + ' · loại: ' + fmt(s.rej.dur) + ' vì độ dài, ' + fmt(s.rej.embed) + ' tắt nhúng, ' + fmt(s.rej.other) + ' lý do khác · chờ duyệt ' + s.cho + ' · đã duyệt ' + s.ok + (s.ytCount ? ' · kênh có ' + fmt(s.ytCount) + ' video' : '') + (s.lastScan ? ' · quét ' + ago(s.lastScan) : '')));
+    const info = el('div', 'sub', 'Đã xem ' + fmt(s.seen) + ' video · nhận ' + fmt(s.found) + ' · loại: ' + fmt(s.rej.dur) + ' vì độ dài, ' + fmt(s.rej.embed) + ' tắt nhúng, ' + fmt(s.rej.other) + ' lý do khác · chờ duyệt ' + s.cho + ' · đã duyệt ' + s.ok + (s.ytCount ? ' · kênh có ' + fmt(s.ytCount) + ' video' : '') + (s.lastScan ? ' · quét ' + ago(s.lastScan) : ''));
     if(s.note) meta.append(el('div', 'hint err', s.note));
     const acts = el('div', 'acts');
     const gs = el('select'); gs.setAttribute('aria-label', 'Nhóm mặc định'); ngFillGroupSel(gs, s.grp, true); ngNewGroup(gs); gs.title = 'Nhóm mặc định cho mix gom từ nguồn này';
@@ -2016,7 +2354,7 @@ function ngPaintSrc(){
       btn('🗑 Xoá nguồn', 'danger', async () => { if(!confirm('Xoá nguồn «' + s.title + '»?\nMix CHỜ DUYỆT của nguồn này bị bỏ; mix ĐÃ DUYỆT vẫn giữ.')) return; try{ const r = await ngApi('/api/nghe/source/remove', { id:s.id }); ngToast('Đã xoá nguồn, bỏ ' + r.droppedPending + ' mix chờ duyệt'); ngLoadSrc(); ngLoadStats(); }catch(e){ alert(e.message); } }));
     more.append(sm, menu);
     acts.append(gs, sw, dl, more);
-    r.append(meta, acts); box.append(r);
+    box.append(foldRow('ns:' + s.id, 'row', [meta], [info, acts]));
   });
 }
 async function ngSrcUpd(id, body){ try{ await ngApi('/api/nghe/source/update', Object.assign({ id }, body)); ngLoadSrc(); ngLoadStats(); }catch(e){ alert(e.message); } }
