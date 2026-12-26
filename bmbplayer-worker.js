@@ -504,6 +504,7 @@ async function handleApi(request, env, ctx) {
         case 'admin.scoreGet':           res = await adminScoreGet(env, body); break;
         case 'admin.scoreSet':           res = await adminScoreSet(env, body); break;
         case 'kho.hetluot':              res = await khoHetLuotGhi(env, body); break;          // máy khách báo âm thầm: kho hết lượt tìm YouTube hôm nay (chờ cron gửi Telegram)
+        case 'lib.ids':                  res = await libIds(env, body); break;             // khách / máy tính bảng: mã các bài đã có file trên R2 (để xếp bản đó lên trước)
         case 'tim.hut':                  res = await timHutGhi(env, body); break;              // khách / máy tính bảng: một lượt tìm hụt (không ghi danh tính)
         case 'admin.timHut':             res = await adminTimHut(env, body); break;
         case 'admin.knNguon':            res = await adminKnNguon(env, body); break;           // thống kê nguồn phát R2/NAS/YouTube theo ngày, tháng, chi nhánh (chỉ đọc lib_dem)
@@ -1694,6 +1695,30 @@ async function libSrc(env, u) {
   }
   if (b) return [200, Object.assign(await libLink(env, u, b.rel, nas), { size: b.size })];
   return [200, { rel: '' }];
+}
+/* action 'lib.ids' (26/12/2026): remote xếp bản ĐÃ CÓ TRÊN R2 lên trước các bản khác của cùng bài. Trả {ids: 'mã11kýtựmã11kýtự…'}.
+   Chỉ khách trong phòng / máy tính bảng, chi nhánh đang BẬT thư viện; chi nhánh tắt → chuỗi rỗng, remote xếp y như cũ.
+   Đọc sổ r2f của Tải Video (không liệt kê bucket; bài đã vào thùng rác không còn trong sổ). Chỉ tính bản thường (LIB_DIRS, TV nào cũng phát được),
+   không tính thư mục 1080; file phải đúng tên mà /api/lib/src đi tìm. Nhớ 10 phút trong Worker. */
+const LIB_IDS_MS = 10 * 60000;
+let libIdsMemo = { at: 0, v: null };
+async function libIds(env, body) {
+  const [kk, loi] = await kenhKhach(env, body);
+  if (loi) return loi;
+  if (!env.LIB || !env.TVDB || !libCn(await libCfg(env), kk.branch).on) return ok({ ids: '' });
+  if (libIdsMemo.v === null || Date.now() - libIdsMemo.at >= LIB_IDS_MS) {
+    const hd = libHd(env), dirs = libDirs(env).filter(d => d !== hd).map(d => d === '.' ? '' : d), pre = libPrefix(env) ? libPrefix(env) + '/' : '';
+    try {
+      const r = await env.TVDB.prepare(`SELECT group_concat(vid, '') AS s FROM (SELECT DISTINCT vid FROM r2f
+          WHERE sub IN (SELECT value FROM json_each(?1)) AND size > 0 AND length(vid) = 11
+            AND key = ?2 || CASE sub WHEN '' THEN '' ELSE sub || '/' END || vid || '.mp4')`).bind(JSON.stringify(dirs), pre).first();
+      libIdsMemo = { at: Date.now(), v: (r && r.s) || '' };
+    } catch (e) {
+      console.error('libIds:', e && e.message);
+      if (libIdsMemo.v === null) return fail('r2_loi', 503);           // chưa có gì để trả → remote thử lại sau, KHÔNG coi là "không bài nào có"
+    }
+  }
+  return ok({ ids: libIdsMemo.v });
 }
 /* GET|HEAD /lib/<thư mục>/<mã>.mp4?e=&s= — phát file R2, hỗ trợ tua (Range → 206) */
 async function libServe(req, env, u) {

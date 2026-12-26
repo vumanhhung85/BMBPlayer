@@ -1525,7 +1525,7 @@ async function openVers(it, opts){
   try{
     const d = await kapi('/api/kho/versions?key=' + encodeURIComponent(opts.key) + (opts.tone != null ? '&tone=' + encodeURIComponent(opts.tone) : ''), null, opts.en);
     box.replaceChildren();
-    const all = d.items || [], qs = qualitySplit(all), items = qs.good;
+    const all = d.items || [], qs = qualitySplit(all), items = r2Front(qs.good);
     $('vmN').textContent = all.length + ' bản' + (qs.low.length ? ' · đang ẩn ' + qs.low.length + ' bản ít lượt xem' : '');
     items.forEach(x => box.append(khoRow(x, { en:opts.en })));
     lowBtn(box, qs.low, v => khoRow(v, { en:opts.en }));
@@ -1570,6 +1570,8 @@ async function loadChips(wrap, box, it, opts, manual){
   if(!opts.noSwap && qraw && list.length > 1){                      // khách đang tìm: bản khớp nhất hiện ra ngoài
     let bv = null, bs = matchScore(it, qraw);
     list.forEach(v => { const s = matchScore(v, qraw); if(s > bs){ bs = s; bv = v; } });
+    const cur = bv || list.filter(v => v.id === it.id)[0];
+    if(cur){ const r2 = r2Swap(list, cur, qraw); if(r2) bv = r2; }
     if(bv && bv.id !== it.id && wrap.parentNode){
       const nw = khoRow(bv, Object.assign({}, opts, { noSwap:true, tone:null })); wrap.replaceWith(nw); return;
     }
@@ -1577,7 +1579,7 @@ async function loadChips(wrap, box, it, opts, manual){
   const qs = qualitySplit(list), items = qs.good, used = new Set();
   box.replaceChildren();
   TCH.forEach(c => {
-    const a = items.filter(v => tonesOf(v).indexOf(c.k) >= 0); if(!a.length) return;
+    const a = r2Front(items.filter(v => tonesOf(v).indexOf(c.k) >= 0)); if(!a.length) return;
     a.forEach(v => used.add(v.id));
     const b = el('button', 'tc tc-' + c.k); b.type = 'button'; b.append(document.createTextNode(c.ico + ' ' + c.t));
     if(a.length > 1) b.append(el('i', null, String(a.length)));
@@ -1589,7 +1591,7 @@ async function loadChips(wrap, box, it, opts, manual){
   box.append(mb);
   if(opts.open && list.length > 1 && !document.body.classList.contains('wide')){      // bài khớp nhất: mở sẵn danh sách các bản
     const vers = el('div', 'vers'); wrap.append(vers);
-    items.filter(v => v.id !== it.id).slice(0, 4).forEach(v => vers.append(khoRow(v, { en:opts.en })));
+    r2Front(items).filter(v => v.id !== it.id).slice(0, 4).forEach(v => vers.append(khoRow(v, { en:opts.en })));
     const tg = btn('▴ Thu gọn', 'tc tc-more', () => { const h = vers.style.display === 'none'; vers.style.display = h ? '' : 'none'; tg.textContent = h ? '▴ Thu gọn' : '▾ Mở các bản'; });
     box.append(tg);
   }
@@ -1691,6 +1693,50 @@ function lowBtn(box, low, mk, before){
   if(before) box.insertBefore(b, before); else box.append(b);
 }
 const FLAT_MAX_GROUPS = 6, FLAT_CAP = 150, versCache = new Map();
+/* ---------- Bản đã có trên R2 lên trước (26/12/2026, anh Hưng yêu cầu) ----------
+   TV chỉ phát từ thư viện khi trùng đúng mã video, nên trong CÙNG một bài: bản đã có trên R2 đứng đầu, bản khách chọn nhiều nhất đứng ngay sau
+   (ai quen ảnh bìa cũ khỏi vuốt xa). KHÔNG đổi thứ tự bài, không vượt bản khớp câu gõ hơn, không đổi loại (remix / song ca), lọc tone thì chỉ xét trong tone đó.
+   Danh sách mã do Worker phòng gửi (chỉ khách / máy tính bảng, chi nhánh bật thư viện). Chưa lấy được / chi nhánh tắt → xếp y như cũ. */
+const R2 = { ids:new Set(), next:0, busy:false };
+function r2Load(){
+  if(!GUEST || !bc.token || R2.busy || Date.now() < R2.next) return;
+  R2.busy = true;
+  fetch(phongApi() + '/api', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify({ action:'lib.ids', r:bc.token, role:bc.tablet ? 'tablet' : 'remote' }) })
+    .then(res => res.json())
+    .then(d => {
+      if(!d || !d.ok || typeof d.ids !== 'string') throw new Error('lib.ids');
+      const s = new Set(); for(let i = 0; i + 11 <= d.ids.length; i += 11) s.add(d.ids.substr(i, 11));
+      R2.ids = s; R2.next = Date.now() + 30 * 60000; R2.busy = false;
+    })
+    .catch(() => { R2.next = Date.now() + 3 * 60000; R2.busy = false; });          // lỗi mạng / Worker chưa cập nhật: thử lại sau, giữ danh sách cũ
+}
+const r2Kind = v => tonesOf(v).filter(k => k === 'rx' || k === 'sc').join();       // loại bản: thường / remix / song ca
+/* Nhận các bản của MỘT bài (đang xếp sẵn), trả mảng mới: bản R2 cùng loại với bản đầu → bản khách chọn nhiều nhất → phần còn lại giữ nguyên thứ tự */
+function r2Front(list){
+  if(!R2.ids.size || list.length < 2) return list;
+  const kind = r2Kind(list[0]), most = a => a.reduce((b, v) => (v.picks || 0) > (b.picks || 0) ? v : b, a[0]);
+  const on = list.filter(v => R2.ids.has(v.id) && r2Kind(v) === kind);
+  if(!on.length) return list;
+  const first = most(on), others = list.filter(v => v !== first), top = most(others);
+  const second = top && top.picks > 0 ? top : null;
+  return (second ? [first, second] : [first]).concat(others.filter(v => v !== second));
+}
+/* Danh sách phẳng nhiều bài xen nhau: mỗi bài giữ đúng các VỊ TRÍ của mình, chỉ đổi bản nào đứng ở vị trí đó, và chỉ giữa các bản khớp câu gõ ngang nhau */
+function r2Order(rows, songOf, score){
+  if(!R2.ids.size) return rows;
+  const groups = new Map();
+  rows.forEach((v, i) => { const k = songOf.get(v.id) + '|' + score.get(v.id); if(!groups.has(k)) groups.set(k, []); groups.get(k).push(i); });
+  const out = rows.slice();
+  groups.forEach(pos => { r2Front(pos.map(i => rows[i])).forEach((v, n) => { out[pos[n]] = v; }); });
+  return out;
+}
+/* Bản đang hiện ngoài (khi gom nhóm) chưa có trên R2 → tìm bản có trên R2 cùng tone, cùng loại, khớp câu gõ không kém; không có thì giữ nguyên */
+function r2Swap(list, cur, raw){
+  if(!R2.ids.size || R2.ids.has(cur.id)) return null;
+  const voice = v => tonesOf(v).filter(k => k === 'nam' || k === 'nu').join(), tone = voice(cur), kind = r2Kind(cur), min = matchScore(cur, raw);
+  const ok = qualitySplit(list).good.filter(v => R2.ids.has(v.id) && r2Kind(v) === kind && (!tone || voice(v) === tone) && matchScore(v, raw) >= min);
+  return ok.length ? ok.reduce((b, v) => (v.picks || 0) > (b.picks || 0) ? v : b, ok[0]) : null;
+}
 async function versionsOf(key, tone, en){
   const k = (en ? 'en|' : '') + key + '|' + tone; if(versCache.has(k)) return versCache.get(k);
   const d = await kapi('/api/kho/versions?key=' + encodeURIComponent(key) + (tone != null ? '&tone=' + encodeURIComponent(tone) : ''), null, en);
@@ -1743,10 +1789,11 @@ async function showGroups(box, groups0, seq, suffix){
     groups.forEach((x, i) => box.append(khoRow(x.best, { versions:x.versions, key:x.key, tone:null, en:x.en, open:i === 0, chips:true })));
   };
   const listOf = x => x.versions > 1 && x.key ? versionsOf(x.key, null, x.en) : Promise.resolve([x.en ? Object.assign({}, x.best, { en:true }) : x.best]);
+  const songOf = new Map(), sc = new Map();                  // bản nào thuộc bài nào, khớp câu gõ bao nhiêu → dùng khi đưa bản R2 lên trước
   const gather = async () => {
     const lists = await Promise.all(groups.map(listOf)), seen = new Set(), rows = [];
-    lists.forEach(l => l.forEach(v => { if(v && !seen.has(v.id)){ seen.add(v.id); rows.push(v); } }));
-    const raw = $('q').value.trim(), sc = new Map(rows.map(v => [v.id, matchScore(v, raw)]));
+    lists.forEach((l, g) => l.forEach(v => { if(v && !seen.has(v.id)){ seen.add(v.id); songOf.set(v.id, g); rows.push(v); } }));
+    const raw = $('q').value.trim(); rows.forEach(v => sc.set(v.id, matchScore(v, raw)));
     return rows.sort((a, b) => sc.get(b.id) - sc.get(a.id) || (b.views || 0) - (a.views || 0));          // khớp câu gõ nhất lên đầu, bằng nhau thì nhiều lượt xem trước
   };
   if(tfSel !== 'all'){                       // hàng lọc: trải phẳng MỌI bản đúng tone đã chọn
@@ -1755,7 +1802,7 @@ async function showGroups(box, groups0, seq, suffix){
     let all;
     try{ all = await gather(); }catch(e){ if(seq === khoSeq){ tfSel = 'all'; grouped(); } return; }
     if(seq !== khoSeq) return;
-    const qs = qualitySplit(all.filter(v => tonesOf(v).indexOf(tfSel) >= 0)), rows = qs.good.slice(0, FLAT_CAP);
+    const qs = qualitySplit(all.filter(v => tonesOf(v).indexOf(tfSel) >= 0)), rows = r2Order(qs.good, songOf, sc).slice(0, FLAT_CAP);
     if(!rows.length){ box.replaceChildren(head('0 bản ' + c.f), bar(), el('div', 'msg', 'Trong ' + n + ' bài này chưa có bản nào ghi rõ ' + c.f + '. Bấm “Tất cả” để xem các bản khác.')); return; }
     box.replaceChildren(head(rows.length + ' bản ' + c.f + ' · khớp nhất và nhiều lượt xem xếp trước'), bar());
     flatList(box, rows, seq, qs.low.slice(0, 60));
@@ -1766,7 +1813,7 @@ async function showGroups(box, groups0, seq, suffix){
   let all;
   try{ all = await gather(); }catch(e){ if(seq === khoSeq) grouped(); return; }
   if(seq !== khoSeq) return;
-  const qs = qualitySplit(all), rows = qs.good.slice(0, FLAT_CAP);
+  const qs = qualitySplit(all), rows = r2Order(qs.good, songOf, sc).slice(0, FLAT_CAP);
   box.replaceChildren(head(rows.length + ' bản phối · khớp nhất và nhiều lượt xem xếp trước'), bar());
   flatList(box, rows, seq, qs.low.slice(0, 60));
 }
@@ -1805,6 +1852,7 @@ async function renderKho(){
     return 0;
   }
   const raw = $('q').value.trim(), p = parseYT(raw), seq = ++khoSeq;
+  r2Load();                                                          // tự bỏ qua nếu danh sách còn mới (30 phút); không chờ
   chipReset();
   if(raw !== gateFor && gateFor){ gateFor = ''; if($('results').querySelector('.notice')) $('results').replaceChildren(); }
   if(raw){ feedReset(); modePlace(null); }
@@ -3132,7 +3180,7 @@ if(GUEST){
       BANNER.ended = 'Phòng đã sang lượt khách mới. Muốn hát tiếp, quét mã QR ở góc trái màn hình TV.';
     }
     if(m.branch && m.branch !== OD.branch){ OD.branch = m.branch; if(!liteRoom){ $('tabOrder').style.display = ''; if(curTab === 'order') odLoadMenu(); } }
-    if(m.gt){ const first = !guestTok; guestTok = m.gt; noTicket = false; if(first){ showQuota(); renderKho(); loadIndex(); probeEn(); } }
+    if(m.gt){ const first = !guestTok; guestTok = m.gt; noTicket = false; if(first){ showQuota(); renderKho(); loadIndex(); probeEn(); r2Load(); } }
     else if(m.open && !guestTok && !noTicket) setTimeout(() => { if(!guestTok && !noTicket){ noTicket = true; renderKho(); } }, 4000);   // chờ tin kèm vé tới (có thể tới sau tin phòng)
     window.__bmbOpen = !!m.open;   /* APK 2.4: chỉ hỏi cập nhật khi phòng đóng */
     if(typeof m.kp === 'string'){ try{ if(window.BMBNative && typeof BMBNative.setKioskPin === 'function') BMBNative.setKioskPin(m.kp); }catch(e){} }   /* APK 3.4: mã PIN menu nhân viên (đã băm) */
