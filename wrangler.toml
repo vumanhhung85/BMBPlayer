@@ -66,6 +66,17 @@ binding = "TVDB"
 database_name = "taivideo-db"
 database_id = "0182954b-c4c6-4435-96a8-693dbdd584db"
 
+# D1 của hai kho karaoke: CHỈ ĐỌC bộ đếm "lối thoát YouTube" theo ngày để trả lời câu hỏi bằng lời (lớp NoiBo). Không ghi gì vào đây.
+[[d1_databases]]
+binding = "KHO_VI_DB"
+database_name = "kho_karaoke"
+database_id = "da469a85-5eb9-48f0-b034-0112b2cc4cba"
+
+[[d1_databases]]
+binding = "KHO_EN_DB"
+database_name = "kho_karaoke_en"
+database_id = "4577f865-fb4f-49df-a12e-f1bd1bb08fb0"
+
 # R2 riêng cho BMBPlayer (tách khỏi MHPlayer): chứa file APK phát hành từ quay.html → Cài đặt.
 # Bật R2 trong Dash → R2 → tạo bucket "bmbplayer-files" TRƯỚC khi deploy, nếu không deploy sẽ lỗi.
 [[r2_buckets]]

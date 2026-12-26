@@ -54,7 +54,7 @@
      Bảng order_push_sub + order_meta (khoá VAPID — đừng xoá) tự tạo. Biến PUSH_LETAN=0 tắt đẩy (chuông WebSocket vẫn chạy). NHAC_PHUT (mặc định 3; 0 = tắt): đơn MỚI quá hạn chưa tiếp nhận thì đẩy thêm 1 thông báo nhắc.
    TELEGRAM: yêu cầu gọi lễ tân (mới / xác nhận / đã phục vụ / huỷ) báo cho quản lý + nhân viên quầy chi nhánh (xem tgDon: có nút Tiếp nhận / Đã xong / Huỷ / Đã nhập POS ngay trên Telegram). CHƯA CÓ: nhắc lại khi quá hạn (SLA); học IP chi nhánh
    ============================================================ */
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 
 const enc = new TextEncoder();
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;                                  // mã phòng = order_phong.id của Order (vd P1A2B3C4D5E6)
@@ -5790,6 +5790,81 @@ async function adminBaoCaoThu(env, body) {
   if (!tg || !tg.tg_chat_id) return fail('chua_ket_noi', 400, 'Tài khoản admin này chưa kết nối Telegram.');
   const r = await baoCaoSang(env, { thu: true, chat: tg.tg_chat_id });
   return r.gui ? ok({ guiDuoc: true }) : fail('gui_loi', 502, 'Telegram không nhận tin (đã chặn bot hoặc ngắt kết nối?).');
+}
+
+/* ---------- 26/12/2026: HỎI BẰNG LỜI (Claude/Duet) — cổng nội bộ cho Worker bmb-quanly-worker, CHỈ ĐỌC ----------
+   Worker quản lý gọi qua Service Binding (entrypoint "NoiBo"). Không có đường nào từ Internet vào lớp này.
+   phong = phòng nào đang mở, đang hát bài gì, nguồn nào · r2 = độ phủ và tỉ lệ phát từ R2 theo ngày · loiThoat = số lần kho tìm bằng trang YouTube. */
+async function hoiPhong(env, cn) {
+  await liteBang(env).catch(() => {});
+  const lite = await liteLa(env, cn);
+  const rs = await env.DB.prepare('SELECT id, ten_phong, dang_mo, mo_luc FROM order_phong WHERE chi_nhanh_id = ?').bind(cn).all();
+  const phong = await Promise.all((rs.results || []).sort(sapPhong).map(async r => {
+    let st = {};
+    try { st = await call(roomStub(env, r.id), '/status', { id: r.id, open: !!r.dang_mo, mo: r.mo_luc || 0 }); } catch (e) { console.error('hoiPhong', r.id, e); st = { err: 1 }; }
+    return { ten: r.ten_phong, mo: lite || !!r.dang_mo, moLuc: lite ? 0 : r.mo_luc || 0, tv: !!st.tv, ph: st.ph || null, loi: st.err ? 1 : 0 };
+  }));
+  return { lite, phong, now: Date.now() };
+}
+const hoiNgay = (o) => {                                                           // khoảng ngày được hỏi: kết thúc ở `den`, dài `soNgay`
+  const den = /^\d{4}-\d{2}-\d{2}$/.test(o && o.den || '') ? o.den : ngayKinhDoanh();
+  const soNgay = Math.max(1, Math.min(31, Math.round(+(o && o.soNgay)) || 1));
+  const cuoi = Date.parse(den + 'T00:00:00Z');
+  return Array.from({ length: soNgay }, (_, i) => new Date(cuoi - (soNgay - 1 - i) * 86400000).toISOString().slice(0, 10));
+};
+async function hoiR2(env, o) {
+  await libBang(env);
+  const ngay = hoiNgay(o), tu = ngay[0], den = ngay[ngay.length - 1], cn = s(o && o.cn, 40);
+  const w = cn ? ' AND cn = ?' : '', b = cn ? [tu, den, cn] : [tu, den];
+  const co = (sql, ...x) => env.DB.prepare(sql).bind(...x).all().then(r => r.results || []);
+  const [chon, phat, dauChon, dauPhat] = await Promise.all([
+    co(`SELECT ngay, id, SUM(n) AS n FROM bai_chon WHERE ngay >= ? AND ngay <= ?${w} GROUP BY ngay, id`, ...b),
+    co(`SELECT ngay, cn, src, SUM(n) AS n FROM lib_dem WHERE ngay >= ? AND ngay <= ?${w} GROUP BY ngay, cn, src`, ...b),
+    env.DB.prepare('SELECT MIN(ngay) AS d FROM bai_chon').first(),
+    env.DB.prepare('SELECT MIN(ngay) AS d FROM lib_dem').first()
+  ]);
+  let coR2 = null, top = [];
+  if (env.TVDB) try {
+    const tv = (sql, ...x) => env.TVDB.prepare(sql).bind(...x).all().then(r => r.results || []);
+    coR2 = new Set((await tv(`SELECT DISTINCT vid FROM r2f WHERE size > 0 AND vid IN (SELECT value FROM json_each(?))`, JSON.stringify([...new Set(chon.map(r => r.id))]))).map(r => r.vid));
+    top = (await tv('SELECT kho, last_at, report FROM kho_cfg')).map(c => ({ kho: c.kho, luc: +c.last_at || 0, muc: (tqJson(c.report).tiers || []).map(t => ({ top: t.top, can: t.files, co: t.have, pct: t.pct })) }));
+  } catch (e) { console.error('hoiR2 tvdb', e && e.message); coR2 = null; }
+  const theoNgay = {}, theoCn = {};
+  const o0 = () => ({ r2: 0, nas: 0, yt: 0 });
+  for (const d of ngay) theoNgay[d] = { ngay: d, luot: 0, co: coR2 ? 0 : null, phat: o0() };
+  for (const r of chon) { const x = theoNgay[r.ngay]; if (!x) continue; x.luot += +r.n || 0; if (coR2 && coR2.has(r.id)) x.co += +r.n || 0; }
+  for (const r of phat) {
+    if (!['r2', 'nas', 'yt'].includes(r.src)) continue;                            // r2hd/nashd đã nằm trong r2/nas, loi đã tính ở yt
+    const x = theoNgay[r.ngay]; if (!x) continue;
+    x.phat[r.src] += +r.n || 0;
+    (theoCn[r.cn] = theoCn[r.cn] || o0())[r.src] += +r.n || 0;
+  }
+  return { ngay: ngay.map(d => theoNgay[d]), cn: theoCn, top, tuNgayChon: (dauChon && dauChon.d) || '', tuNgayPhat: (dauPhat && dauPhat.d) || '', homNay: ngayKinhDoanh(), now: Date.now() };
+}
+/* Đọc thẳng bộ đếm trong D1 của hai kho (bảng meta, khoá web:<tên>:<ngày UTC> do kho-worker ghi) — kho Worker đang bận cũng vẫn trả lời được. */
+async function hoiLoiThoat(env, o) {
+  const homNay = new Date().toISOString().slice(0, 10);                            // kho đếm theo ngày UTC = từ 7h sáng giờ VN
+  const ngay = hoiNgay({ den: (o && o.den) || homNay, soNgay: o && o.soNgay });
+  const ten = { dung: 'web:', ra: 'web:found:', chan: 'web:blocked:', sai: 'web:format:', trong: 'web:empty:' };
+  const khoa = JSON.stringify(ngay.flatMap(d => Object.values(ten).map(t => t + d)));
+  const ds = [];
+  for (const [k, nhan, db] of [['vi', 'Kho Việt', env.KHO_VI_DB], ['en', 'Kho quốc tế', env.KHO_EN_DB]]) {
+    const x = { k, ten: nhan };
+    try {
+      if (!db) throw new Error('chưa nối D1');
+      const m = {};
+      for (const r of (await db.prepare(`SELECT k, v FROM meta WHERE k IN (SELECT value FROM json_each(?))`).bind(khoa).all()).results || []) m[r.k] = +r.v || 0;
+      x.ngay = ngay.map(d => Object.assign({ ngay: d }, Object.fromEntries(Object.entries(ten).map(([n, t]) => [n, m[t + d] || 0]))));
+    } catch (e) { console.error('hoiLoiThoat', k, e && e.message); x.loi = 'chưa đọc được'; }
+    ds.push(x);
+  }
+  return { ds, homNay };
+}
+export class NoiBo extends WorkerEntrypoint {
+  phong(cn) { return hoiPhong(this.env, s(cn, 40)); }
+  r2(o) { return hoiR2(this.env, o); }
+  loiThoat(o) { return hoiLoiThoat(this.env, o); }
+  async fetch() { return new Response('not found', { status: 404 }); }
 }
 
 export default {
