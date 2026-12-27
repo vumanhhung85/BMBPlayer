@@ -1212,13 +1212,15 @@ function reportDead(id, done){
 }
 function onError(e){
   if(listen){ mixError(e.data); return; }
-  swapOff();
+  if(e.data === 153) swapOff(); else { swapOn(); clearTimeout(wd); }   // 28/12: che màn lỗi của YouTube (vd «xác nhận không phải robot»), khách không nhìn thấy
   pqEnd('err', e.data);
   const it = queue[cur];
   if(it && [100, 101, 150].includes(e.data)) reportDead(it.id, () => { bc.postMessage({ type:'dead', id:it.id }); toast('Đã gỡ "' + it.title + '" khỏi kho karaoke (không còn phát được trên YouTube).'); });
-  toast('Không phát được "' + (it ? it.title : '') + '"\n' + (ERRMSG[e.data] || ('Mã lỗi ' + e.data)) +
-        (e.data === 153 ? '' : '\nTự chuyển bài kế sau 4 giây.'));
-  if(e.data !== 153) setTimeout(next, 4000);
+  if(e.data === 153){ toast('Không phát được "' + (it ? it.title : '') + '"\n' + ERRMSG[153]); return; }   // lỗi cài đặt trang: giữ nguyên, không tự chuyển
+  // 28/12/2026 (anh chốt): khách đang hát thì chỉ lướt qua bài; mã lỗi vẫn vào nhật ký, việc bị YouTube chặn báo qua Telegram
+  toast('Bài này chưa phát được, chuyển bài kế…'); flash('toast', 2500);
+  const seq = loadSeq;
+  setTimeout(() => { if(seq === loadSeq) next(); }, 1500);          // khách đã tự qua bài trong lúc chờ thì không qua thêm lần nữa
 }
 
 /* ---------- Lớp phủ ---------- */

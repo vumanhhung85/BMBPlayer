@@ -3250,7 +3250,7 @@ async function loiDo(env, cfg, now = Date.now()) {
   const [win, ma, nen] = await Promise.all([
     env.DB.prepare(`SELECT cn, SUM(1 + COALESCE(json_extract(dg, '$.sk'), 0)) AS n, SUM(CASE WHEN COALESCE(json_extract(dg, '$.err'), 0) > 0 THEN 1 ELSE 0 END) AS loi
       FROM kn_sk WHERE ev = 'phat' AND t >= ? GROUP BY cn`).bind(tu).all(),
-    env.DB.prepare(`SELECT cn, json_extract(dg, '$.err') AS ma, COUNT(*) AS so FROM kn_sk WHERE ev = 'phat' AND t >= ? AND COALESCE(json_extract(dg, '$.err'), 0) > 0 GROUP BY cn, ma`).bind(tu).all(),
+    env.DB.prepare(`SELECT cn, json_extract(dg, '$.err') AS ma, COUNT(*) AS so, COUNT(DISTINCT phong_id) AS ph FROM kn_sk WHERE ev = 'phat' AND t >= ? AND COALESCE(json_extract(dg, '$.err'), 0) > 0 GROUP BY cn, ma`).bind(tu).all(),
     env.DB.prepare(`SELECT cn, SUM(n) AS n, SUM(err) AS loi FROM kn_phat_ngay WHERE ngay >= ? AND ngay < ? GROUP BY cn`).bind(tuNen, ngayNay).all()
   ]);
   const nenCn = {}; let nenN = 0, nenL = 0;
@@ -3262,7 +3262,7 @@ async function loiDo(env, cfg, now = Date.now()) {
     const c = cfg.cn; o.vuot = o.n >= c.minBai && o.loi >= c.minLoi && o.tl >= o.nen * c.gap && o.tl - o.nen >= c.cong;
     out.he.n += r.n; out.he.loi += r.loi;
   }
-  for (const r of ma.results || []) { const o = out.cn[r.cn || '']; if (o) o.ma[r.ma] = r.so; out.he.ma[r.ma] = (out.he.ma[r.ma] || 0) + r.so; }
+  for (const r of ma.results || []) { const o = out.cn[r.cn || '']; if (o) { o.ma[r.ma] = r.so; if (+r.ma === 101 || +r.ma === 150) o.phChan = Math.max(o.phChan || 0, r.ph); } out.he.ma[r.ma] = (out.he.ma[r.ma] || 0) + r.so; }
   out.he.tl = out.he.n ? out.he.loi / out.he.n : 0;
   return out;
 }
@@ -3287,7 +3287,14 @@ async function loiTinHe(env, d, q, ten, gio) {
     '→ Nhiều chi nhánh cùng lúc thường là <b>YouTube đổi gì đó</b> (hoặc video bị chặn nhúng), không phải do từng quán. Nên thử vài bài ở 1–2 phòng.',
     '🕐 ' + gio + ' · xem: Quầy → 🔌 Kết nối → Chất lượng phát'].filter(Boolean).join('\n');
 }
+/* 28/12/2026: nhiều phòng cùng lỗi 101/150 và chiếm gần hết số lỗi = YouTube chặn địa chỉ mạng của quán («xác nhận bạn không phải robot»), khác hẳn video cấm nhúng lẻ tẻ */
+const loiChanMang = o => o.tl >= 0.3 && (o.phChan || 0) >= 3 && ((o.ma[101] || 0) + (o.ma[150] || 0)) >= o.loi * 0.8;
 function loiTinCn(o, ten, id, gio) {
+  if (loiChanMang(o)) return ['🚫 <b>YouTube đang chặn mạng — ' + escHtml(ten[id] || id) + '</b>',
+    loiPt(o.tl) + ' bài lỗi (' + o.loi + '/' + o.n + ' bài trong 2 giờ qua), ' + o.phChan + ' phòng cùng bị. ' + loiMa(o.ma) + '.',
+    '→ Nhiều khả năng YouTube đang đòi «xác nhận không phải robot» với địa chỉ mạng của quán, không phải do bài hát.',
+    '→ Làm lúc phòng trống: tắt modem khoảng 5 phút rồi bật lại để đổi IP, hoặc chuyển TV sang đường mạng khác. Sau đó thử vài bài YouTube.',
+    '🕐 ' + gio + ' · xem: Quầy → 🔌 Kết nối → Chất lượng phát'].join('\n');
   return ['⚠️ <b>Lỗi phát tăng — ' + escHtml(ten[id] || id) + '</b>',
     loiPt(o.tl) + ' bài lỗi (' + o.loi + '/' + o.n + ' bài trong 2 giờ qua), bình thường ~' + loiPt(o.nen) + '.',
     Object.keys(o.ma).length ? 'Mã lỗi YouTube: ' + loiMa(o.ma) : '',
