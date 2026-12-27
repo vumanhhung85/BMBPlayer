@@ -1674,6 +1674,39 @@ async function libLink(env, u, rel, nas) {
   const exp = Date.now() + LIB_URL_MS, sig = await hmac(env.SECRET, 'libf|' + rel + '|' + exp);
   return { rel, url: u.origin + '/lib/' + rel + '?e=' + exp + '&s=' + sig, nas: nas ? nas + '/' + rel : '' };
 }
+/* 28/12/2026 — TẢI KHẨN khi YouTube chặn mạng quán (chỉ chi nhánh đang bật thư viện):
+   · TV báo bài bị chặn (tin 'khan') → gửi ngay bài đó sang Tải Video tải 720p về R2.
+   · Chi nhánh có từ CHAN_BAI bài KHÁC NHAU bị chặn trong CHAN_MS gần nhất = đang bị chặn → gửi luôn các bài đang xếp hàng và bài mới chọn.
+   Hết CHAN_MS không còn đủ lỗi thì tự về bình thường. Tải Video tự bỏ qua bài đã có trên R2, đang tải, đã loại, hoặc quá trần trong ngày. */
+const CHAN_MS = 30 * 60000, CHAN_BAI = 3, KHAN_NHO_MS = 10 * 60000;
+let chanSan = false;
+async function chanBang(env) {
+  if (chanSan) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS yt_chan (cn TEXT NOT NULL, id TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (cn, id))').run();
+  chanSan = true;
+}
+async function chanGhi(env, cn, id, now) {
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO yt_chan (cn, id, t) VALUES (?,?,?) ON CONFLICT(cn, id) DO UPDATE SET t = excluded.t').bind(cn, id, now),
+    env.DB.prepare('DELETE FROM yt_chan WHERE cn = ? AND t < ?').bind(cn, now - 86400000)
+  ]);
+}
+async function chanDang(env, cn, now) {
+  const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM yt_chan WHERE cn = ? AND t >= ?').bind(cn, now - CHAN_MS).first();
+  return ((r && r.n) || 0) >= CHAN_BAI;
+}
+async function khanGui(env, ds) {
+  const en = new Set();
+  if (env.KHO_EN_DB) {
+    try {
+      const r = await env.KHO_EN_DB.prepare('SELECT id FROM videos WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ds.map(x => x.id))).all();
+      for (const x of (r.results || [])) en.add(x.id);
+    } catch (e) { console.error('khanGui kho_en', e && e.message); }        // không tra được thì để thư mục vn, TV vẫn tìm thấy
+  }
+  const r = await env.TAIVIDEO.fetch('https://taivideo/khan', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ items: ds.map(x => ({ vid: x.id, title: x.title, kho: en.has(x.id) ? 'en' : 'vn' })) }) });
+  if (!r.ok) throw new Error('tải khẩn HTTP ' + r.status);
+}
 async function libSrc(env, u) {
   const cn = await libTicketOk(env, u.searchParams.get('t'));
   if (!cn) return [403, { rel: '', error: 'ticket' }];
@@ -3995,6 +4028,34 @@ export class Room extends DurableObject {
     return this.nkQ;
   }
   listeners(){ return this.sockets('remote').concat(this.sockets('tablet')); }        // máy nhận trạng thái TV
+  /* Tải khẩn (xem khanGui): chạy nền, lỗi thì chỉ ghi log, không bao giờ chặn lệnh của khách. loi = true: TV vừa báo bài này bị chặn. */
+  khanSau(c, bai, loi){
+    const pr = this.khanBai(c, bai, loi).catch(err => console.error('khanBai', err));
+    try{ this.ctx.waitUntil(pr); }catch(e){}
+    return pr;
+  }
+  async khanBai(c, bai, loi){
+    const env = this.env, cn = c.branch || '', now = Date.now();
+    if(!env.DB || !env.TAIVIDEO || !cn || !libCn(await libCfg(env), cn).on) return;     // thư viện tắt: tải về TV cũng không phát
+    await chanBang(env);
+    if(loi) await chanGhi(env, cn, bai.id, now);
+    const chan = await chanDang(env, cn, now);
+    if(!loi && !chan) return;
+    const ds = [bai];
+    if(chan){                                                          // đang bị chặn: tải luôn các bài phòng này đang xếp hàng
+      try{
+        const j = JSON.parse(await this.ctx.storage.get('last')) || {}, p = j.payload || {};
+        for(const q of (Array.isArray(p.queue) ? p.queue.slice(Math.max(0, +p.cur || 0)) : []))
+          if(q && !q.mix && !q.ng && /^[\w-]{11}$/.test(q.id || '')) ds.push({ id: q.id, title: String(q.title || '').slice(0, 200) });
+      }catch(e){}
+    }
+    const nho = this.khanNho || (this.khanNho = new Map());           // bài vừa gửi trong 10 phút thì khỏi gửi lại
+    for(const [k, t] of nho) if(now - t > KHAN_NHO_MS) nho.delete(k);
+    const gui = [];
+    for(const x of ds) if(!nho.has(x.id) && gui.length < 30){ nho.set(x.id, now); gui.push(x); }
+    if(!gui.length) return;
+    try{ await khanGui(env, gui); }catch(e){ for(const x of gui) nho.delete(x.id); throw e; }
+  }
   /* TV còn "sống" thật không: có socket TV và trong 45 giây gần nhất có ping / tin nào tới. Socket còn mở mà im lâu = mạng TV đã đứt ngầm. */
   tvSong(){
     const now = Date.now();
@@ -4616,6 +4677,7 @@ export class Room extends DurableObject {
           const pr = baiChonGhi(this.env, c.branch || '', out.id, out.title).catch(err => console.error('baiChonGhi', err));
           try{ this.ctx.waitUntil(pr); }catch(e){}
         }
+        if(!out.ng) this.khanSau(c, { id: out.id, title: out.title }, false);   // chi nhánh đang bị YouTube chặn: tải trước bài vừa chọn
       }else if(p.action === 'next' || p.action === 'replay'){         // at = bài đang hát lúc khách bấm: TV đã sang bài khác thì bỏ lệnh (lệnh tới trễ không làm qua nhầm bài)
         if(/^[\w-]{11}$/.test(p.at || '')) out.at = p.at;
       }else if(p.action === 'vol'){ out.value = Math.max(0, Math.min(100, +p.value || 0));
@@ -4657,6 +4719,13 @@ export class Room extends DurableObject {
       const msg = JSON.stringify({ type: 'ack', c });
       for(const r of this.listeners()){ try{ r.send(msg); }catch(e){} }
       await this.tvVe();
+      return;
+    }
+    if(m.type === 'khan'){                                            // TV báo bài vừa bị YouTube chặn (lỗi 101/150) → tải khẩn về R2
+      if(a.role !== 'tv' || data.length > 700 || !/^[\w-]{11}$/.test(m.id || '') || now - (a.khT || 0) < 800) return;
+      a.khT = now; try{ ws.serializeAttachment(a); }catch(e){}
+      const c = await this.cfg(); if(!c.open) return;
+      this.khanSau(c, { id: m.id, title: String(m.title || '').slice(0, 200) }, true);
       return;
     }
     if(m.type === 'state'){

@@ -140,3 +140,4 @@ Chú ý: **mã 4007 khác nghĩa** ở hai app. Chuyển mã đóng giữa hai a
 ```
 | N | Mô tả lỗi và biểu hiện | ✅/⏳ chỗ sửa ở BMBPlayer | ✅/⏳/➖ chỗ sửa ở MHPlayer | Cần chỉnh gì khi chuyển |
 ```
+| 72 | YouTube chặn mạng quán: bài khách chọn không phát được, phải có sẵn bản lưu trước khi tới lượt | ✅ tin 'khan' + Room tải khẩn qua cổng `KhanCap` của Tải Video (`bmbplayer-worker.js`, `index.html`, `wrangler.toml`), bài bị lướt tải xong tự xếp hát lại | ➖ MHPlayer không có thư viện R2 của Tải Video | Chỉ cần xét nếu MHPlayer có kho file riêng |

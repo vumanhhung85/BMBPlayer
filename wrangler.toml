@@ -35,6 +35,13 @@ service = "kho-karaoke-en"
 binding = "KHO_NGHE"
 service = "kho-nghe"
 
+# Tải khẩn (12/2026): YouTube chặn mạng quán → nhờ Tải Video tải bài khách chọn về R2. "KhanCap" là cổng nội bộ, không mở ra Internet.
+# PHẢI deploy Tải Video (bản có KhanCap) TRƯỚC khi deploy bản có đoạn này, nếu không deploy lỗi.
+[[services]]
+binding = "TAIVIDEO"
+service = "taivideo"
+entrypoint = "KhanCap"
+
 # Cron Trigger: 00:55 UTC = 07:55 giờ Việt Nam → báo cáo sáng (hàm scheduled)
 [triggers]
 crons = ["55 0 * * *", "*/30 * * * *"]   # + mỗi 30 phút: cảnh báo lỗi phát tăng bất thường (canhBaoLoi)

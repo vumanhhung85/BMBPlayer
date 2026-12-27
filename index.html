@@ -981,7 +981,7 @@ function libFind(id){
   if(!LIB.on || !LIB.t || !bc.ws) return Promise.resolve(null);
   if(OFF.on && nasCfg()) return Promise.resolve(LIB_ERR);             // đang mất Internet: khỏi chờ Worker 2,5 giây mỗi bài
   const mk = libMk(id), q = libQ(), m = libMemo.get(mk);
-  if(m && Date.now() - m.at < (m.r ? 20 : 5) * 60000) return Promise.resolve(m.r);
+  if(m && Date.now() - m.at < (m.r ? 20 * 60000 : 30000)) return Promise.resolve(m.r);   // "chưa có" chỉ nhớ 30 giây: bài tải khẩn có thể vừa lên R2
   let ctl = null; try{ ctl = new AbortController(); }catch(e){}
   const to = setTimeout(() => { try{ if(ctl) ctl.abort(); }catch(e){} }, LIB_ASK_MS);
   return fetch(phongApi() + '/api/lib/src?id=' + encodeURIComponent(id) + '&q=' + q + '&t=' + encodeURIComponent(LIB.t), { cache:'no-store', signal: ctl ? ctl.signal : undefined })
@@ -1215,6 +1215,7 @@ function onError(e){
   if(e.data === 153) swapOff(); else { swapOn(); clearTimeout(wd); }   // 28/12: che màn lỗi của YouTube (vd «xác nhận không phải robot»), khách không nhìn thấy
   pqEnd('err', e.data);
   const it = queue[cur];
+  if(it && !it.ng && !it.mix && [101, 150].includes(e.data)) khanBao(it);   // tải khẩn về R2, xong thì xếp hát lại
   if(it && [100, 101, 150].includes(e.data)) reportDead(it.id, () => { bc.postMessage({ type:'dead', id:it.id }); toast('Đã gỡ "' + it.title + '" khỏi kho karaoke (không còn phát được trên YouTube).'); });
   if(e.data === 153){ toast('Không phát được "' + (it ? it.title : '') + '"\n' + ERRMSG[153]); return; }   // lỗi cài đặt trang: giữ nguyên, không tự chuyển
   // 28/12/2026 (anh chốt): khách đang hát thì chỉ lướt qua bài; mã lỗi vẫn vào nhật ký, việc bị YouTube chặn báo qua Telegram
@@ -1222,6 +1223,42 @@ function onError(e){
   const seq = loadSeq;
   setTimeout(() => { if(seq === loadSeq) next(); }, 1500);          // khách đã tự qua bài trong lúc chờ thì không qua thêm lần nữa
 }
+
+/* ---------- Tải khẩn (28/12/2026) ----------
+   Bài bị YouTube chặn: báo Worker nhờ Tải Video tải về R2, rồi 10 giây hỏi thư viện một lần (tối đa 5 phút).
+   Có rồi thì xếp làm bài kế; nhiều bài thì giữ đúng thứ tự. Khách tự chọn lại, hoặc đóng phòng, thì thôi. */
+const KHAN_NHIP = 10000, KHAN_HAN = 5 * 60000;
+let khanCho = [], khanT = 0, khanPhien = 0;
+function khanBao(it){
+  if(!LIB.on || !bc.ws) return;
+  bc.postMessage({ type:'khan', id: it.id, title: it.title });
+  if(!khanCho.some(x => x.id === it.id)) khanCho.push({ id: it.id, title: it.title, goc: it, han: Date.now() + KHAN_HAN });
+  if(khanCho.length > 12) khanCho.shift();
+  if(!khanT) khanT = setTimeout(khanHoi, KHAN_NHIP);
+}
+// khách đã chọn lại bài này? (bỏ qua chính bài vừa lỗi: nó còn nằm ở hàng chờ 1,5 giây trước khi bị lướt)
+function khanCo(x){ return queue.some(q => q.id === x.id && q !== x.goc); }
+function khanHoi(){
+  khanT = 0;
+  const now = Date.now(), p = khanPhien;
+  khanCho = khanCho.filter(x => now < x.han && !khanCo(x));
+  if(!khanCho.length) return;
+  Promise.all(khanCho.map(x => { libMemo.delete(libMk(x.id)); return libFind(x.id).then(r => r && r.rel ? x : null); })).then(ds => {
+    if(p !== khanPhien) return;
+    ds.filter(Boolean).forEach(khanXep);
+    if(khanCho.length && !khanT) khanT = setTimeout(khanHoi, KHAN_NHIP);
+  });
+}
+function khanXep(x){
+  khanCho = khanCho.filter(y => y !== x);
+  if(!roomOpen || khanCo(x)) return;
+  if(cur < 0){ addSong(x, false); return; }                       // hết bài chờ: hát luôn
+  let at = cur + 1; while(at < queue.length && queue[at].lai) at++;   // đứng sau các bài tải xong đã xếp trước đó
+  queue.splice(at, 0, { id: x.id, title: x.title, lai: 1 });
+  render(); push(); paintCount();
+  toast('«' + x.title + '» đã tải xong, hát kế tiếp');
+}
+function khanXoa(){ khanPhien++; khanCho = []; clearTimeout(khanT); khanT = 0; }
 
 /* ---------- Lớp phủ ---------- */
 const timers = {};
@@ -1856,7 +1893,7 @@ setInterval(hgTick, 5000);
 /* ---------- Kênh phòng (chỉ khi mở bằng liên kết có ?r= hoặc TV đã nhớ mã) ---------- */
 function roomNote(t){ const n = $('roomNote'); n.textContent = t || ''; n.style.display = t ? 'block' : 'none'; }
 function resetSession(){
-  endScoreUi(); scoreBest = 0; scoreN = 0; queue = []; cur = -1; listen = false; mix = null; mixQ = []; paintListen(); setLock(null); svcSet([]);
+  khanXoa(); endScoreUi(); scoreBest = 0; scoreN = 0; queue = []; cur = -1; listen = false; mix = null; mixQ = []; paintListen(); setLock(null); svcSet([]);
   loadSeq++; stopAll(); src = 'yt';
   $('idle').style.display = 'flex'; hide('ovTitle'); hide('ovNext'); hide('ovCount'); render();
 }
