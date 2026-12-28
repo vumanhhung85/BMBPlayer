@@ -131,8 +131,8 @@ ul.tick,ol.no{margin:6px 0 10px 0;padding:0;list-style:none}
 ul.tick li{position:relative;padding-left:26px;margin:6px 0}
 ul.tick li::before{content:'';position:absolute;left:2px;top:.55em;width:12px;height:12px;border-radius:50%;background:var(--rainbow)}
 ol.no{counter-reset:o}
-ol.no li{counter-increment:o;position:relative;padding-left:34px;margin:8px 0}
-ol.no li::before{content:counter(o);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:var(--grape);color:#fff;font:700 13px/24px var(--fb);text-align:center}
+ol.no>li{counter-increment:o;position:relative;padding-left:34px;margin:8px 0}
+ol.no>li::before{content:counter(o);position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:var(--grape);color:#fff;font:700 13px/24px var(--fb);text-align:center}
 .note{border-radius:14px;padding:11px 14px;margin:12px 0;font-size:14.5px;line-height:1.55;border-left:5px solid var(--violet);background:var(--tint)}
 .note.tip{border-left-color:var(--ok);background:#E9F8F0}
 .note.warn{border-left-color:var(--orange);background:#FFF3E6}
@@ -276,17 +276,18 @@ tbody tr:nth-child(even) td{background:#FBF8FE}
   .tvauto h3{font-size:18px}.tvauto p{margin-bottom:6px}.tvauto ol.no li{margin:5px 0}.tvauto .note{margin:6px 0 0;padding:7px 11px}
   #ql2 header{margin-bottom:10px}#ql2 .qrstep{padding:12px 16px;margin-bottom:12px}
   .tvauto .figs .dlg{max-width:230px!important}
-  #khach #kh5 .card{padding:11px 14px}#khach #kh5 .card .ic{font-size:22px;margin-bottom:3px}
+  #khach #kh6 .card{padding:11px 14px}#khach #kh6 .card .ic{font-size:22px;margin-bottom:3px}
   #khach .faq details{padding:4px 12px;margin-bottom:3px;font-size:12.3px}
   #khach .faq details[open] summary{margin-bottom:2px}
-  #khach #kh5 .card{padding:10px 14px}
+  #khach #kh6 .card{padding:10px 14px}
   #quan-ly #ql9 table td,#quan-ly #ql9 table th{padding-top:5px;padding-bottom:5px}
   #quan-ly .foot{margin-top:6mm}
   #quan-ly #ql9 table td,#quan-ly #ql9 table th{padding-top:4px!important;padding-bottom:4px!important;font-size:12.6px}
   #quan-ly #ql9 .foot{margin-top:3mm}
   #khach .faq.mt{margin-top:10px}
   #khach .foot{margin-top:6mm;padding:14px 18px 16px}
-  #khach #kh5 .chap-h{}
+  #khach #kh6 .chap-h{}
+  #khach #kh6 .row2{margin-bottom:0}#khach #kh6 .card p{font-size:12px}#khach #kh6 .faq.mt{margin-top:8px}#khach .foot{margin-top:1mm!important;padding:8px 18px 9px!important}#khach #kh6 .chap-h{margin-bottom:6px}#khach #kh6 .row2 .card{padding:8px 12px}#khach #kh6 .faq details{padding:4px 12px!important;margin:5px 0!important}#khach #kh6 .foot,#khach #kh6{padding-bottom:0}
   h3,.badge{break-after:avoid}
   .step,.card,.note,table,figure{break-inside:avoid}
   .chap{padding-top:5mm}
@@ -804,8 +805,8 @@ tbody tr:nth-child(even) td{background:#FBF8FE}
       <div class="chips"><span>Không cần cài ứng dụng</span><span>Không cần đăng ký</span><span>Chỉ cần quét QR</span></div>
     </div>
     <div class="art g">
-      <div class="phone ph"><div class="fig"><img src="huongdan/img/g_ph_search.jpg" alt=""></div></div>
-      <div class="phone ph2"><div class="fig"><img src="huongdan/img/g_ph_order.jpg" alt=""></div></div>
+      <div class="phone ph"><div class="fig"><img src="huongdan/img/k_hot.jpg" alt=""></div></div>
+      <div class="phone ph2"><div class="fig"><img src="huongdan/img/k_order0.jpg" alt=""></div></div>
     </div>
   </div>
   <div class="rb"></div>
@@ -833,16 +834,19 @@ tbody tr:nth-child(even) td{background:#FBF8FE}
   <div class="step three">
     <div>
       <ol class="no">
-        <li>Ở tab <span class="k y">🔍 Tìm bài</span>, gõ <b>tên bài hát</b> hoặc tên ca sĩ rồi bấm <span class="k y">Tìm</span>.</li>
-        <li>Chưa nghĩ ra bài? Xem mục <b>Bài hot</b>, chuyển giữa <span class="k">Nhạc Việt</span> và <span class="k">Quốc tế</span>. <b>Kéo xuống cuối danh sách</b>: tự hiện thêm các bài được nhiều người chọn và bài mới.</li>
-        <li>Mỗi bài có nút tròn vàng <span class="k y">＋</span> bên phải. Bấm <b>＋</b> (hoặc chạm vào bài) rồi chọn:
-          <ul class="tick"><li><span class="k y">CHỌN</span> — thêm vào hàng chờ, hát theo thứ tự.</li><li><span class="k" style="background:#FFE9D2;border-color:#F5B87A;color:#B35400">ƯU TIÊN</span> — hát ngay sau bài đang phát.</li></ul></li>
-        <li>Bài đã nằm trong hàng chờ hiện nhãn <span class="k g">ĐÃ CHỌN</span> và nút <b>dấu ✓ xanh</b> — khỏi chọn lại. Muốn hát thêm một lần nữa vẫn chạm vào bài được.</li>
+        <li>Ở tab <span class="k y">🔍 Tìm bài</span>, gõ <b>tên bài hát</b> (không cần gõ dấu) rồi bấm <span class="k y">Tìm</span>. Gõ vừa tới đâu, bài hiện ra tới đó.</li>
+        <li>Chưa nghĩ ra bài? Dưới ô tìm có hai mục: <span class="k">🔥 Bài hot</span> — các bài được nhiều người chọn, <b>kéo xuống cuối</b> sẽ tự hiện thêm; <span class="k">🎙️ Ca sĩ</span> — bấm tên một ca sĩ để xem các bài của người đó (có ô <b>Tìm ca sĩ…</b> nếu danh sách dài).</li>
+        <li>Khi tìm, hàng nút nhỏ <span class="k">Tất cả</span> <span class="k">Tone Nam</span> <span class="k">Tone Nữ</span> <span class="k">Song ca</span>… giúp chọn đúng bản bạn hát được. Bài có nhiều bản sẽ có nút <b>“N bản khác”</b>.</li>
+        <li><b>Chạm vào bài</b> (cả ảnh lẫn tên) — hiện hộp chọn:
+          <ul class="tick"><li><span class="k y">CHỌN</span> — xếp cuối hàng chờ, hát theo thứ tự.</li><li><span class="k" style="background:#FFE9D2;border-color:#F5B87A;color:#B35400">ƯU TIÊN</span> — hát ngay sau bài đang phát.</li></ul></li>
+        <li>Bài đã nằm trong hàng chờ hiện nhãn <span class="k g">ĐÃ CHỌN</span> — khỏi chọn lại. Muốn hát thêm một lần nữa vẫn chạm vào bài được.</li>
       </ol>
+      <div class="note tip"><b>Mẹo:</b> đang cuộn danh sách mà lỡ chạm thì không tính — bài chỉ được chọn khi bạn chạm đúng vào bài.</div>
     </div>
     <div class="figs">
-      <figure class="phone"><div class="fig"><img src="huongdan/img/g_ph_search.jpg" alt=""><i class="hl" data-n="3" style="left:84.5%;top:22.8%;width:13.5%;height:5.6%;border-radius:50%"></i><i class="hl" data-n="4" style="left:84.5%;top:30.7%;width:13.5%;height:5.6%;border-radius:50%"></i></div><figcaption style="color:#d8c9ea">Gõ tên bài hát</figcaption></figure>
-      <figure class="phone"><div class="fig"><img src="huongdan/img/g_ph_pick.jpg" alt=""><i class="hl" data-n="3" style="left:8.9%;top:57.4%;width:82.3%;height:5.6%"></i><i class="hl" data-n="3" style="left:8.9%;top:64.2%;width:82.3%;height:5.6%"></i></div><figcaption style="color:#d8c9ea">Chọn hoặc ưu tiên</figcaption></figure>
+      <figure class="phone"><div class="fig"><img src="huongdan/img/k_hot.jpg" alt=""><i class="hl" data-n="1" style="left:3.1%;top:16.8%;width:93.8%;height:4.9%;border-radius:20px"></i><i class="hl" data-n="2" style="left:3.1%;top:22.4%;width:38.6%;height:3.1%;border-radius:20px"></i></div><figcaption style="color:#d8c9ea">Bài hot · Ca sĩ</figcaption></figure>
+      <figure class="phone"><div class="fig"><img src="huongdan/img/k_search.jpg" alt=""><i class="hl" data-n="3" style="left:3.1%;top:18.3%;width:94%;height:3.3%;border-radius:20px"></i></div><figcaption style="color:#d8c9ea">Gõ tên bài, lọc tone</figcaption></figure>
+      <figure class="phone"><div class="fig"><img src="huongdan/img/k_pick.jpg" alt=""><i class="hl" data-n="4" style="left:9%;top:55.2%;width:82.4%;height:7.8%"></i><i class="hl" data-n="4" style="left:9%;top:64.2%;width:82.4%;height:7.8%"></i></div><figcaption style="color:#d8c9ea">Chọn hoặc ưu tiên</figcaption></figure>
     </div>
   </div>
 </div></section>
@@ -856,13 +860,12 @@ tbody tr:nth-child(even) td{background:#FBF8FE}
         <li><b>ĐANG HÁT</b> — bài đang phát, khung vàng ở trên cùng.</li>
         <li><b>Kế tiếp · N bài</b> — các bài đánh số theo thứ tự hát. Nút <b>↑</b> cho bài đó <b>hát kế tiếp</b> ngay sau bài đang hát.</li>
         <li>Nút <b>✕</b> bỏ bài khỏi hàng chờ. <b>Bấm hai lần</b>: lần đầu chữ đổi thành “Xoá?”, bấm lần nữa mới xoá — để khỏi xoá nhầm.</li>
-        <li><b>Đã hát · N bài</b> — gập gọn; bấm để xem lại các bài đã hát.</li>
+        <li><b>Thanh điều khiển TV</b> ở dưới cùng, luôn có mặt ở cả hai tab.</li>
       </ol>
-      <p>Chạm vào chính hàng bài còn hiện thêm <b>Ưu tiên · Đẩy lên · Xoá</b>. Hàng nút phía dưới điều khiển TV:</p>
-      <div class="keys"><div><b>↺</b>Hát lại</div><div><b>▶ / ⏸</b>Phát / Dừng</div><div><b>⏭</b>Qua bài</div><div><b>🔇</b>Tắt tiếng</div><div><b>🔉 🔊</b>Giảm / tăng âm</div></div>
-      <ul class="tick" style="margin-top:8px"><li>Nhiều người cùng điều khiển: <b>ai bấm gì, mọi điện thoại trong phòng cùng thấy ngay</b> (thêm bài, ưu tiên, phát/dừng, tắt tiếng).</li><li>Một số phòng có <b>thanh tua</b> và nút ±10 giây để nhảy tới đoạn bạn muốn.</li><li>Hết bài, TV có thể hiện <b>màn điểm vui</b> vài giây rồi tự sang bài kế — điểm mang tính giải trí.</li></ul>
+      <div class="keys"><div><b>↺</b>Hát lại</div><div><b>▶ / ⏸</b>Phát / Dừng</div><div><b>⏭</b>Qua bài</div><div><b>🔇</b>Tắt tiếng</div><div><b>🔉 🔊</b>Nhỏ / To</div></div>
+      <ul class="tick" style="margin-top:8px"><li>Nhiều người cùng điều khiển: <b>ai bấm gì, mọi điện thoại trong phòng cùng thấy ngay</b> (thêm bài, ưu tiên, phát/dừng, tắt tiếng).</li><li>Dòng tên bài ở đầu màn hình luôn cho biết <b>TV đang hát bài nào</b>.</li><li>Một số phòng có <b>thanh tua</b> và nút ±10 giây để nhảy tới đoạn bạn muốn.</li><li>Hết bài, TV có thể hiện <b>màn điểm vui</b> vài giây rồi tự sang bài kế — điểm mang tính giải trí.</li></ul>
     </div>
-    <div class="figs"><figure class="phone"><div class="fig"><img src="huongdan/img/g_ph_queue.jpg" alt=""><i class="hl" data-n="1" style="left:3.2%;top:16.4%;width:93.6%;height:12.2%"></i><i class="hl" data-n="2" style="left:74.5%;top:41.9%;width:10.3%;height:4.8%;border-radius:50%"></i><i class="hl" data-n="3" style="left:87%;top:41.9%;width:10.3%;height:4.8%;border-radius:50%"></i><i class="hl" data-n="4" style="left:3.2%;top:57%;width:93.6%;height:4.4%"></i></div></figure></div>
+    <div class="figs"><figure class="phone"><div class="fig"><img src="huongdan/img/k_queue.jpg" alt=""><i class="hl" data-n="1" style="left:3.2%;top:18.2%;width:93.6%;height:11.6%"></i><i class="hl" data-n="2" style="left:74.4%;top:43.4%;width:9.6%;height:4.4%;border-radius:50%"></i><i class="hl" data-n="3" style="left:87%;top:43.4%;width:9.6%;height:4.4%;border-radius:50%"></i><i class="hl" data-n="4" style="left:0.5%;top:89.2%;width:99%;height:10%;border-radius:26px"></i></div></figure></div>
   </div>
 </div></section>
 
@@ -871,8 +874,8 @@ tbody tr:nth-child(even) td{background:#FBF8FE}
   <div class="step three">
     <div>
       <ol class="no">
-        <li>Mở tab <span class="k" style="background:#FFE9D2;border-color:#F5B87A;color:#B35400">🛎️ Gọi lễ tân</span>. Nếu quán bật, trên cùng có thẻ <b>⏰ Nhắc giờ hát</b>: xem còn bao lâu, bấm <span class="k">+15</span> <span class="k">+30</span> <span class="k">+60 phút</span> để thêm giờ, hoặc gạt công tắc để tắt nhắc.</li>
-        <li><b>Cần hỗ trợ</b>: chạm vào ô phù hợp (đổi micro, giảm / tăng nhạc, gọi nhân viên…) — ô được chọn đổi sang màu cam.</li>
+        <li>Mở tab <span class="k" style="background:#FFE9D2;border-color:#F5B87A;color:#B35400">🔔 Gọi lễ tân</span>. Nếu quán bật, trên cùng có thẻ <b>⏰ Nhắc giờ hát</b>: xem còn bao lâu, bấm <span class="k">+15</span> <span class="k">+30</span> <span class="k">+60 phút</span> để thêm giờ, hoặc gạt công tắc để tắt nhắc.</li>
+        <li><b>Cần hỗ trợ</b>: chạm vào ô phù hợp (đổi micro, giảm / tăng nhạc, gọi nhân viên…) — ô được chọn viền cam.</li>
         <li><b>Gọi nước</b>: bấm <span class="k">＋</span> trên món; hiện <b>− số +</b> để tăng giảm số lượng. Muốn dặn thêm, gõ vào ô <b>ghi chú</b> cuối danh sách.</li>
         <li>Thanh tối phía dưới ghi <b>“N món”</b>. Bấm <span class="k" style="background:#F26A1B;border-color:#D95B10;color:#fff">Gửi yêu cầu</span> (hoặc <span class="k">Xoá</span> để chọn lại). Màn hình báo <b>“Đã gửi yêu cầu tới lễ tân”</b>, yêu cầu cũng hiện ở góc TV.</li>
       </ol>
@@ -880,23 +883,40 @@ tbody tr:nth-child(even) td{background:#FBF8FE}
       <div class="note"><b>Lưu ý:</b> ứng dụng không tính tiền. Giá do nhân viên xác nhận trực tiếp với bạn. Món nào hết hàng sẽ tự ẩn.</div>
     </div>
     <div class="figs">
-      <figure class="phone"><div class="fig"><img src="huongdan/img/g_ph_order.jpg" alt=""><i class="hl" data-n="1" style="left:4%;top:16.2%;width:92%;height:19.4%"></i><i class="hl" data-n="2" style="left:3.5%;top:41.7%;width:45.5%;height:7%"></i><i class="hl" data-n="3" style="left:67%;top:62%;width:26.5%;height:4.2%"></i><i class="hl" data-n="4" style="left:3%;top:91.7%;width:94%;height:5.8%"></i></div></figure>
-      <figure class="phone"><div class="fig"><img src="huongdan/img/mtbsent.jpg" alt=""></div></figure>
-      <figure class="phone"><div class="fig"><img src="huongdan/img/donda.jpg" alt=""></div></figure>
+      <figure class="phone"><div class="fig"><img src="huongdan/img/k_order0.jpg" alt=""><i class="hl" data-n="1" style="left:4%;top:17.2%;width:92%;height:19.6%"></i><i class="hl" data-n="2" style="left:3.6%;top:42.6%;width:45.4%;height:6.9%"></i><i class="hl" data-n="3" style="left:84.6%;top:63.2%;width:8.6%;height:3.9%;border-radius:50%"></i></div></figure>
+      <figure class="phone"><div class="fig"><img src="huongdan/img/k_order.jpg" alt=""><i class="hl" data-n="4" style="left:3%;top:91.4%;width:94%;height:6.4%"></i></div></figure>
+      <figure class="phone"><div class="fig"><img src="huongdan/img/k_sent.jpg" alt=""></div></figure>
     </div>
   </div>
 </div></section>
 
-<section class="chap" id="kh5"><div class="wrap">
-  <header><span class="num">5</span><div><h2>Mẹo &amp; hỏi đáp</h2><p class="lead">Những điều hay được hỏi nhất.</p></div></header>
-  <div class="row2">
-    <div class="card"><div class="ic">📟</div><h4>Phòng có máy tính bảng</h4><p>Dùng y như điện thoại: tìm bài, hàng chờ, gọi lễ tân. Không cần quét QR — máy đã nối sẵn với phòng của bạn.</p></div>
-    <div class="card"><div class="ic">🙋</div><h4>Cần giúp đỡ?</h4><p>Cứ bấm <b>Gọi nhân viên</b> trong tab Gọi lễ tân, hoặc nhờ nhân viên của quán — bạn sẽ được hỗ trợ ngay.</p></div>
+<section class="chap pb" id="kh5"><div class="wrap big">
+  <header><span class="num">5</span><div><h2>Chữ to, đổi giao diện &amp; bạn robot</h2><p class="lead">Chữ nhỏ khó đọc? Quên nút nằm đâu? Có ngay cách.</p></div></header>
+  <div class="step two">
+    <div>
+      <ol class="no">
+        <li>Bấm <span class="k y">Aa</span> ở góc trên bên phải:
+          <ul class="tick"><li><b>Cỡ chữ</b>: Vừa · Lớn · Rất lớn — chọn cho dễ đọc trong phòng tối.</li><li><b>Bố cục</b>: Tự động (máy tự chọn) hoặc Đứng.</li><li><b>Kiểu giao diện</b>: <b>Liquid Glass</b> (kính mờ nhiều màu, mặc định) hoặc <b>Cổ điển</b> (sáng, gọn).</li></ul></li>
+        <li>Bấm <b>hình robot có dấu “?”</b> cạnh nút Aa để mở <b>bạn robot trợ giúp</b>: chọn việc bạn muốn làm (tìm bài, chọn ưu tiên, xem hàng chờ, chọn theo ca sĩ, chỉnh âm lượng, gọi lễ tân…), robot đưa từng bước.</li>
+        <li>Bấm <span class="k y">👉 Chỉ cho tôi</span>: nút thật trên màn hình <b>sáng viền cam</b> để bạn bấm đúng chỗ.</li>
+      </ol>
+      <div class="note tip"><b>Mẹo:</b> trang tự nhớ lựa chọn của bạn trên điện thoại này — lần sau quét QR vẫn giữ cỡ chữ và kiểu giao diện đã chọn.</div>
+    </div>
+    <div class="figs">
+      <figure class="phone"><div class="fig"><img src="huongdan/img/k_aa.jpg" alt=""><i class="hl" data-n="1" style="left:14%;top:6.4%;width:84%;height:26%;border-radius:18px"></i></div><figcaption style="color:#d8c9ea">Nút Aa</figcaption></figure>
+      <figure class="phone"><div class="fig"><img src="huongdan/img/k_robot.jpg" alt=""><i class="hl" data-n="2" style="left:5%;top:56%;width:90%;height:36%;border-radius:18px"></i></div><figcaption style="color:#d8c9ea">Bạn robot trợ giúp</figcaption></figure>
+    </div>
   </div>
-  <div class="faq mt">
+</div></section>
+
+<section class="chap pb" id="kh6"><div class="wrap">
+  <header><span class="num">6</span><div><h2>Mẹo &amp; hỏi đáp</h2><p class="lead">Những điều hay được hỏi nhất.</p></div></header>
+    <div class="faq mt">
     <details open><summary>Tôi không quét được mã QR?</summary><p>Đưa camera lại gần hơn, giữ thẳng vào màn hình TV. Vẫn không được thì nhờ nhân viên mở lại phòng hoặc đổi mã QR cho bạn.</p></details>
     <details open><summary>Bạn bè trong phòng cũng chọn bài được chứ?</summary><p>Được. Mỗi người quét QR trên điện thoại của mình, mọi bài sẽ xếp chung vào một hàng chờ.</p></details>
+    <details open><summary>Phòng có máy tính bảng thì dùng thế nào?</summary><p>Dùng y như điện thoại: tìm bài, hàng chờ, gọi lễ tân. Không cần quét QR — máy đã nối sẵn với phòng của bạn.</p></details>
     <details open><summary>Chọn nhầm bài thì sao?</summary><p>Vào tab Hàng chờ, bấm <b>✕</b> cạnh bài đó <b>hai lần</b> (lần đầu hiện “Xoá?”). Nếu bài đang phát, bấm <b>⏭ Qua bài</b>.</p></details>
+    <details open><summary>Gõ tên bài mà không thấy?</summary><p>Thử gõ ngắn hơn (vài chữ đầu của tên bài), hoặc tìm theo tên ca sĩ ở mục <b>🎙️ Ca sĩ</b>. Gõ không dấu cũng được. Vẫn không có thì nhờ nhân viên quán.</p></details>
     <details open><summary>Tôi gọi nước rồi, bao giờ có?</summary><p>Lễ tân nhận yêu cầu ngay và lên phòng trong ít phút. Trong “Đơn đã gọi”, trạng thái sẽ đổi sang <b>Đã xác nhận</b> khi lễ tân nhận đơn của bạn.</p></details>
     <details open><summary>Điện thoại báo “TV của phòng đang mất kết nối”?</summary><p>Mạng của phòng chập chờn vài giây. Bạn cứ đợi — TV nối lại là điện thoại tự chạy tiếp, danh sách bài không mất. Quá lâu thì nhờ nhân viên kiểm tra. Mất hẳn mạng thì điện thoại tạm không điều khiển được; quán có thư viện bài lưu sẵn thì TV vẫn hát tiếp các bài đã xếp — nên xếp sẵn vài bài.</p></details>
     <details open><summary>Quán có nhắc giờ hát, hết giờ thì sao?</summary><p>TV nhắc khi còn 15, 10 và 5 phút. Hết giờ phòng <b>vẫn mở</b> — nhân viên vào hỏi bạn có hát tiếp không. Muốn thêm giờ, bấm <b>+15 / +30 / +60 phút</b> ở tab Gọi lễ tân.</p></details>
@@ -917,14 +937,14 @@ tbody tr:nth-child(even) td{background:#FBF8FE}
 
   <div class="sts">
     <div class="st"><span class="n">1</span><div class="ph qrp"><img src="huongdan/img/tvqr.jpg" alt=""></div><h4>Quét QR trên TV</h4><p>Mở <b>camera</b>, hướng vào mã QR ở <b>góc trái TV</b>, chạm vào liên kết hiện ra.</p></div>
-    <div class="st"><span class="n">2</span><div class="ph"><img src="huongdan/img/g_ph_search.jpg" alt=""></div><h4>Tìm bài hát</h4><p>Gõ tên bài hoặc ca sĩ rồi bấm <span class="k y">Tìm</span>. Thư viện đủ nhạc Việt và nước ngoài.</p></div>
-    <div class="st"><span class="n">3</span><div class="ph"><img src="huongdan/img/g_ph_pick.jpg" alt=""></div><h4>Chọn bài</h4><p>Bấm <span class="k y">＋</span> → <span class="k y">CHỌN</span> hát theo thứ tự · <span class="k" style="background:#FFE9D2;border-color:#F5B87A;color:#B35400">ƯU TIÊN</span> hát ngay sau bài đang phát. Có dấu <b>✓</b> là đã chọn.</p></div>
-    <div class="st"><span class="n">4</span><div class="ph"><img src="huongdan/img/g_ph_order.jpg" alt=""></div><h4>Gọi lễ tân &amp; nước</h4><p>Tab <b>🛎️ Gọi lễ tân</b> → chọn món/yêu cầu → <b>Gửi yêu cầu</b>.</p></div>
+    <div class="st"><span class="n">2</span><div class="ph"><img src="huongdan/img/k_hot.jpg" alt=""></div><h4>Tìm bài hát</h4><p>Gõ tên bài rồi bấm <span class="k y">Tìm</span>, hoặc xem <b>🔥 Bài hot</b> / <b>🎙️ Ca sĩ</b>. Đủ nhạc Việt và nước ngoài.</p></div>
+    <div class="st"><span class="n">3</span><div class="ph"><img src="huongdan/img/k_pick.jpg" alt=""></div><h4>Chọn bài</h4><p><b>Chạm vào bài</b> → <span class="k y">CHỌN</span> hát theo thứ tự · <span class="k" style="background:#FFE9D2;border-color:#F5B87A;color:#B35400">ƯU TIÊN</span> hát ngay sau bài đang phát. Có nhãn <b>ĐÃ CHỌN</b> là đã chọn.</p></div>
+    <div class="st"><span class="n">4</span><div class="ph"><img src="huongdan/img/k_order0.jpg" alt=""></div><h4>Gọi lễ tân &amp; nước</h4><p>Tab <b>🔔 Gọi lễ tân</b> → chọn món/yêu cầu → <b>Gửi yêu cầu</b>.</p></div>
   </div>
 
   <div class="mid">
     <div class="box a"><h5>🎶 Điều khiển ngay trên điện thoại</h5>
-      <ul><li><b>Hàng chờ:</b> <b>↑</b> cho bài hát kế tiếp · <b>✕</b> xoá bài (bấm 2 lần).</li><li><b>Nút dưới cùng:</b> Hát lại · Phát/Dừng · Qua bài · Tắt tiếng · Âm lượng.</li><li>Cả phòng cùng quét được — mọi bài xếp chung một hàng chờ.</li></ul></div>
+      <ul><li><b>Hàng chờ:</b> <b>↑</b> cho bài hát kế tiếp · <b>✕</b> xoá bài (bấm 2 lần).</li><li><b>Nút dưới cùng:</b> Hát lại · Phát/Dừng · Qua bài · Tắt tiếng · Nhỏ / To.</li><li><b>Chữ nhỏ?</b> Bấm <b>Aa</b> chỉnh cỡ chữ · bấm <b>robot ?</b> để được chỉ từng bước.</li><li>Cả phòng cùng quét được — mọi bài xếp chung một hàng chờ.</li></ul></div>
     <div class="box b"><h5>🛎️ Cần gì cứ bấm</h5>
       <p>Đổi micro, giảm / tăng nhạc, gọi nhân viên, gọi nước… Lễ tân nhận <b>ngay lập tức</b> và lên phòng. Quán có nhắc giờ hát: thêm giờ ở thẻ <b>⏰ Nhắc giờ hát</b>.</p>
       <div class="keys2"><span>📋 Đơn đã gọi → xem trạng thái</span><span>Đã gửi → Đã xác nhận</span></div></div>
