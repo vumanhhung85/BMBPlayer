@@ -99,15 +99,17 @@
   /* Nút tone ngay dưới tên bài + hàng lọc tone (12/2026): khách thấy ngay bài có đủ Nam/Nữ/Song ca/Remix/Beat */
   .row.hasch{flex-wrap:wrap}
   .vbar{flex:0 0 100%; order:9; padding:5px 0 3px}
-  .vbBtn{position:relative; display:block; width:100%; overflow:hidden; isolation:isolate; padding:2px; border:0; border-radius:11px; background:transparent; cursor:pointer; box-shadow:0 3px 10px -5px rgba(107,33,168,.5)}
+  .row button.vbBtn, .vbBtn{position:relative; display:block; width:100%; overflow:hidden; isolation:isolate; padding:2px; border:0; border-radius:11px; background:transparent; cursor:pointer; box-shadow:0 3px 10px -5px rgba(107,33,168,.5)}
   .vbBtn .vbRing{position:absolute; left:-150%; top:-150%; width:400%; height:400%; z-index:-1; background:conic-gradient(from 0deg,#6B21A8,#EC4899,#FFD21A,#6B21A8 40%,#E9D5FF 70%,#6B21A8); animation:ngQuay 2.6s linear infinite}
   .vbBtn .vbIn{display:flex; align-items:center; justify-content:center; gap:5px; min-height:30px; padding:3px 12px; border-radius:9px; background:#fff; color:#4C1D95; font-weight:800; font-size:13.5px; line-height:1.2}
   .vbBtn .vbIn b{font-size:17.5px; font-weight:900; color:#C8102E; line-height:1}
   .vbBtn .vbCh{display:inline-flex; animation:vbNay 1.1s ease-in-out infinite}
-  .vbBtn:active{transform:scale(.985)}
+  .row button.vbBtn:active, .vbBtn:active{transform:scale(.985)}
   @keyframes vbNay{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
   @media (prefers-reduced-motion: reduce){ .vbBtn .vbRing, .vbBtn .vbCh{animation:none} }
-  body.wide .vbar{flex:0 0 auto; padding:6px 10px 0}
+  body.wide .vbar{flex:0 0 auto; padding:6px 8px 0} body.wide .vbSx{display:none} body.wide .vbBtn .vbIn{padding:3px 6px; gap:4px; font-size:12.5px; white-space:nowrap}
+  .moreBox button.ghost{min-height:38px; padding:6px 18px; border:1.5px solid #B98AE0; border-radius:999px; background:#fff; color:#4C1D95; font:inherit; font-weight:800; font-size:13.5px; cursor:pointer}
+  .moreBox button.ghost:active{transform:scale(.97)}
   .tchips{display:flex; flex-wrap:wrap; gap:4px; flex:0 0 100%; order:9; padding:3px 0 2px}
   .row .tchips button{border:none; border-radius:999px; padding:4px 9px; font-size:11.5px; font-weight:800; color:#fff; transition:transform .12s; animation:tcPop .28s ease both}
   .row .tchips button:active{transform:scale(.93)}
@@ -1573,7 +1575,7 @@ function vbarBtn(n, up, fn){
   const b = el('button', 'vbBtn'); b.type = 'button'; b.onclick = fn;
   const ring = el('span', 'vbRing'), inn = el('span', 'vbIn');
   inn.append(document.createTextNode(up ? 'Thu gọn' : 'Nhấn xem thêm '));
-  if(!up) inn.append(el('b', null, String(n)), document.createTextNode(' bản (tone, beat…)'));
+  if(!up) inn.append(el('b', null, String(n)), document.createTextNode(' bản'), el('span', 'vbSx', '(tone, beat…)'));
   const ch = el('span', 'vbCh'); ch.setAttribute('aria-hidden', 'true');
   ch.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4C1D95" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="' + (up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6') + '"/></svg>';
   inn.append(ch); b.append(ring, inn);
@@ -1608,6 +1610,9 @@ async function loadChips(wrap, box, it, opts, manual){
   }
   const qs = qualitySplit(list), others = r2Front(qs.good.concat(qs.low)).filter(v => v.id !== it.id);
   if(!others.length){ box.remove(); return; }                         // thật ra không còn bản nào khác: bỏ nút
+  if(document.body.classList.contains('wide')){                       // màn ngang: ô bài hẹp, bấm thì mở hộp chọn bản nhiều cột như cũ
+    box.__toggle = () => openVers(it, opts); box.replaceChildren(vbarBtn(others.length, false, box.__toggle)); if(manual) box.__toggle(); return;
+  }
   const VMAX = 6, vers = el('div', 'vers');
   others.slice(0, VMAX).forEach(v => vers.append(khoRow(v, { en:opts.en })));
   if(others.length > VMAX){ const mb = el('div', 'moreBox'); mb.append(btn('☰ Xem hết ' + (others.length + 1) + ' bản', 'ghost', () => openVers(it, opts))); vers.append(mb); }
@@ -1615,7 +1620,7 @@ async function loadChips(wrap, box, it, opts, manual){
   const mk = up => { const nb = vbarBtn(others.length, up, () => box.__toggle()); box.replaceChildren(nb); };
   box.__toggle = () => { const hide = vers.style.display !== 'none'; vers.style.display = hide ? 'none' : ''; mk(!hide); };
   mk(false);
-  if(manual || (opts.open && !document.body.classList.contains('wide'))) box.__toggle();      // bài đầu mở sẵn; khách bấm thì mở ngay
+  if(manual || opts.open) box.__toggle();      // bài đầu mở sẵn; khách bấm thì mở ngay
 }
 function khoRow(v, opts){
   const it = kItem(v), row = el('div', 'row tap'), en = !!(opts.en || v.en);
