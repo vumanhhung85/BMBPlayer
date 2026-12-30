@@ -98,6 +98,16 @@
 
   /* Nút tone ngay dưới tên bài + hàng lọc tone (12/2026): khách thấy ngay bài có đủ Nam/Nữ/Song ca/Remix/Beat */
   .row.hasch{flex-wrap:wrap}
+  .vbar{flex:0 0 100%; order:9; padding:5px 0 3px}
+  .vbBtn{position:relative; display:block; width:100%; overflow:hidden; isolation:isolate; padding:2px; border:0; border-radius:11px; background:transparent; cursor:pointer; box-shadow:0 3px 10px -5px rgba(107,33,168,.5)}
+  .vbBtn .vbRing{position:absolute; left:-150%; top:-150%; width:400%; height:400%; z-index:-1; background:conic-gradient(from 0deg,#6B21A8,#EC4899,#FFD21A,#6B21A8 40%,#E9D5FF 70%,#6B21A8); animation:ngQuay 2.6s linear infinite}
+  .vbBtn .vbIn{display:flex; align-items:center; justify-content:center; gap:5px; min-height:30px; padding:3px 12px; border-radius:9px; background:#fff; color:#4C1D95; font-weight:800; font-size:13.5px; line-height:1.2}
+  .vbBtn .vbIn b{font-size:17.5px; font-weight:900; color:#C8102E; line-height:1}
+  .vbBtn .vbCh{display:inline-flex; animation:vbNay 1.1s ease-in-out infinite}
+  .vbBtn:active{transform:scale(.985)}
+  @keyframes vbNay{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+  @media (prefers-reduced-motion: reduce){ .vbBtn .vbRing, .vbBtn .vbCh{animation:none} }
+  body.wide .vbar{flex:0 0 auto; padding:6px 10px 0}
   .tchips{display:flex; flex-wrap:wrap; gap:4px; flex:0 0 100%; order:9; padding:3px 0 2px}
   .row .tchips button{border:none; border-radius:999px; padding:4px 9px; font-size:11.5px; font-weight:800; color:#fff; transition:transform .12s; animation:tcPop .28s ease both}
   .row .tchips button:active{transform:scale(.93)}
@@ -1557,21 +1567,34 @@ function matchScore(v, raw){
   return sc;
 }
 function pickVersion(v, en){ if(en) EN_IDS.add(v.id); tapSong(kItem(v), null); }      // nút tone (Nam/Nữ/Remix…) = hộp CHỌN / ƯU TIÊN cho đúng bản đó
+/* 30/12/2026 (anh chốt mẫu A2): dưới bài chỉ còn MỘT nút "Nhấn xem thêm N bản (tone, beat…)" viền sáng chạy vòng, không còn hàng nút Nam/Nữ/Beat.
+   Bấm → các bản hiện ngay dưới bài (mỗi bản ghi rõ tone), bấm lần nữa → "Thu gọn". 5 bài đầu mở sẵn. Lọc tone vẫn nằm ở hàng đầu danh sách. */
+function vbarBtn(n, up, fn){
+  const b = el('button', 'vbBtn'); b.type = 'button'; b.onclick = fn;
+  const ring = el('span', 'vbRing'), inn = el('span', 'vbIn');
+  inn.append(document.createTextNode(up ? 'Thu gọn' : 'Nhấn xem thêm '));
+  if(!up) inn.append(el('b', null, String(n)), document.createTextNode(' bản (tone, beat…)'));
+  const ch = el('span', 'vbCh'); ch.setAttribute('aria-hidden', 'true');
+  ch.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4C1D95" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="' + (up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6') + '"/></svg>';
+  inn.append(ch); b.append(ring, inn);
+  return b;
+}
 function addChips(wrap, row, it, opts){
-  const box = el('div', 'tchips'), vopt = Object.assign({}, opts, { tone:null });
+  const box = el('div', 'vbar'), vopt = Object.assign({}, opts, { tone:null });
   row.classList.add('hasch'); box.onclick = e => e.stopPropagation();
-  box.append(btn('🎶 ' + opts.versions + ' bản phối · xem Nam / Nữ / Remix…', 'tc tc-load', () => loadChips(wrap, box, it, vopt, true)));
+  box.__n = Math.max(1, opts.versions - 1);
+  box.append(vbarBtn(box.__n, false, () => loadChips(wrap, box, it, vopt, true)));
   row.append(box);
   box.__go = () => loadChips(wrap, box, it, vopt, false);
   if(opts.open) setTimeout(box.__go, 0); else chipWatch(box);
 }
 async function loadChips(wrap, box, it, opts, manual){
-  if(box.__done){ if(manual) openVers(it, opts); return; }
+  if(box.__done){ if(manual && box.__toggle) box.__toggle(); else if(manual) openVers(it, opts); return; }
   if(box.__busy) return;
   box.__busy = true;
   let list;
   try{ list = await versionsOf(opts.key, null, opts.en); }
-  catch(e){ box.__busy = false; box.replaceChildren(btn('▾ ' + (opts.versions - 1) + ' bản khác', 'tc tc-more', () => openVers(it, opts))); box.__done = true; if(manual) openVers(it, opts); return; }
+  catch(e){ box.__busy = false; box.__done = true; if(manual) openVers(it, opts); return; }
   box.__done = true;
   const qraw = $('q').value.trim();
   if(!opts.noSwap && qraw && list.length > 1){                      // khách đang tìm: bản khớp nhất hiện ra ngoài
@@ -1583,25 +1606,16 @@ async function loadChips(wrap, box, it, opts, manual){
       const nw = khoRow(bv, Object.assign({}, opts, { noSwap:true, tone:null })); wrap.replaceWith(nw); return;
     }
   }
-  const qs = qualitySplit(list), items = qs.good, used = new Set();
-  box.replaceChildren();
-  TCH.forEach(c => {
-    const a = r2Front(items.filter(v => tonesOf(v).indexOf(c.k) >= 0)); if(!a.length) return;
-    a.forEach(v => used.add(v.id));
-    const b = el('button', 'tc tc-' + c.k); b.type = 'button'; b.append(document.createTextNode(c.ico + ' ' + c.t));
-    if(a.length > 1) b.append(el('i', null, String(a.length)));
-    b.onclick = () => pickVersion(a[0], opts.en);
-    box.append(b);
-  });
-  const rest = items.filter(v => !used.has(v.id)).length + qs.low.length, shown = used.size;
-  const mb = btn(shown ? (rest ? '▾ Xem thêm ' + rest + ' bản (tone, beat…)' : '☰ Xem hết ' + list.length) : '🎶 Xem ' + list.length + ' bản phối', 'tc tc-more', () => openVers(it, opts));
-  box.append(mb);
-  if(opts.open && list.length > 1 && !document.body.classList.contains('wide')){      // bài khớp nhất: mở sẵn danh sách các bản
-    const vers = el('div', 'vers'); wrap.append(vers);
-    r2Front(items).filter(v => v.id !== it.id).slice(0, 4).forEach(v => vers.append(khoRow(v, { en:opts.en })));
-    const tg = btn('▴ Thu gọn', 'tc tc-more', () => { const h = vers.style.display === 'none'; vers.style.display = h ? '' : 'none'; tg.textContent = h ? '▴ Thu gọn' : '▾ Mở các bản'; });
-    box.append(tg);
-  }
+  const qs = qualitySplit(list), others = r2Front(qs.good.concat(qs.low)).filter(v => v.id !== it.id);
+  if(!others.length){ box.remove(); return; }                         // thật ra không còn bản nào khác: bỏ nút
+  const VMAX = 6, vers = el('div', 'vers');
+  others.slice(0, VMAX).forEach(v => vers.append(khoRow(v, { en:opts.en })));
+  if(others.length > VMAX){ const mb = el('div', 'moreBox'); mb.append(btn('☰ Xem hết ' + (others.length + 1) + ' bản', 'ghost', () => openVers(it, opts))); vers.append(mb); }
+  vers.style.display = 'none'; wrap.append(vers);
+  const mk = up => { const nb = vbarBtn(others.length, up, () => box.__toggle()); box.replaceChildren(nb); };
+  box.__toggle = () => { const hide = vers.style.display !== 'none'; vers.style.display = hide ? 'none' : ''; mk(!hide); };
+  mk(false);
+  if(manual || (opts.open && !document.body.classList.contains('wide'))) box.__toggle();      // bài đầu mở sẵn; khách bấm thì mở ngay
 }
 function khoRow(v, opts){
   const it = kItem(v), row = el('div', 'row tap'), en = !!(opts.en || v.en);
@@ -2952,7 +2966,7 @@ stickTop();
   try{ visualViewport.addEventListener('resize', onSize); }catch(e){}
   addEventListener('resize', onSize);
   /* Hàng lọc tone / nút tone nằm ngay dưới ô tìm: không thả bàn phím lúc ĐẶT tay (trang dịch xuống làm trượt nút), chờ bấm xong mới thả */
-  const TCHIP = '.tfbar, .tchips, .ngGo, .gateBtn, .csGo, .moreBox';      // 23/12: nút "Bấm vào đây để tìm…" cũng vậy (30/12: thêm thẻ ca sĩ .csGo và nút Xem thêm .moreBox), trước đây lần chạm đầu chỉ hạ bàn phím làm nút trượt đi, phải chạm lần nữa
+  const TCHIP = '.tfbar, .tchips, .vbar, .ngGo, .gateBtn, .csGo, .moreBox';      // 23/12: nút "Bấm vào đây để tìm…" cũng vậy (30/12: thêm thẻ ca sĩ .csGo và nút Xem thêm .moreBox), trước đây lần chạm đầu chỉ hạ bàn phím làm nút trượt đi, phải chạm lần nữa
   document.addEventListener('pointerdown', e => { if(document.body.classList.contains('kb') && !isTxt(e.target) && !e.target.closest('#searchBox') && !e.target.closest(TCHIP)) kbOff(); }, true);
   document.addEventListener('click', e => { const c = e.target.closest(TCHIP); if(document.body.classList.contains('kb') && c && !c.dataset.typ) setTimeout(kbOff, 0); }, true);
 })();
