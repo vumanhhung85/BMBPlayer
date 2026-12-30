@@ -1458,27 +1458,40 @@ function logQuery(q, n){ if(hasKho() && q.length >= 3 && !parseYT(q).vid && !par
 /* Ghi lượt tìm hụt (12/2026): khách gõ mà kho ra 0–2 bài, hoặc tìm xong không chọn bài nào → gửi MỘT dòng (chữ gõ, số bài ra, có chọn không) lên Worker bmbplayer;
    Worker tự biết chi nhánh/phòng từ mã phòng. Không gửi mã máy, không gửi gì về khách. Chỉ khách / máy tính bảng trong phòng (có mã phòng); nhân viên thử ở máy khác thì bỏ qua.
    Gửi 1 lần khi: gõ sang câu khác hẳn, khách im 60 giây, hoặc rời trang. Rất nhẹ: không đo gì thêm, chỉ 1 request nhỏ lúc khách đã ngừng thao tác. */
-const TH = { cur:null, timer:null, idle:null };
+/* 30/12/2026: trước đây lượt tìm RA NHIỀU BÀI VÀ CÓ CHỌN không được gửi nên "có chọn" luôn thấp giả. Nay lượt nào cũng gửi (Worker chỉ CỘNG SỐ cho lượt thành công, không lưu chữ gõ);
+   khách chọn trễ sau khi đã gửi thì gửi thêm 1 tin 'bu' để sửa lượt đó thành "có chọn". done = lượt vừa gửi, pend = câu đã chọn bài trước khi kịp ghi nhận. */
+const TH = { cur:null, timer:null, idle:null, done:null, pend:'' };
 function thSettle(retry){
   clearTimeout(TH.timer);
   if(!bc || !bc.token || ngMode()) return;
   const raw = $('q').value.trim(), p = parseYT(raw);
   if(raw.length < 3 || p.vid || p.list) return;
   if(lastKho.q !== raw){ if(!retry) TH.timer = setTimeout(() => thSettle(true), 1500); return; }      // kết quả chưa về → chờ thêm một nhịp
+  if(!TH.cur && TH.done && TH.done.q === raw) return;                   // câu này vừa gửi rồi, khách chưa gõ gì mới
   const c = TH.cur;
   if(c && c.q === raw){ c.n = lastKho.n; clearTimeout(TH.idle); TH.idle = setTimeout(thFlush, 60000); return; }
   if(c){ const cont = raw.indexOf(c.q) === 0 || c.q.indexOf(raw) === 0; if(!(cont && !c.picked)) thFlush(); }   // gõ nối tiếp câu cũ mà chưa chọn gì = vẫn là một lượt tìm
-  TH.cur = { q:raw, n:lastKho.n, picked:false };
+  TH.cur = { q:raw, n:lastKho.n, picked:TH.pend === raw }; TH.pend = '';
   clearTimeout(TH.idle); TH.idle = setTimeout(thFlush, 60000);
 }
 function thFlush(){
   clearTimeout(TH.idle); const c = TH.cur; TH.cur = null;
   if(!c || !bc || !bc.token) return;
-  if(!(c.n <= 2 || !c.picked)) return;
-  try{ fetch(phongApi() + '/api', { method:'POST', keepalive:true, headers:{ 'content-type':'application/json' },
-    body: JSON.stringify({ action:'tim.hut', r:bc.token, role:bc.tablet ? 'tablet' : 'remote', q:c.q.slice(0, 80), n:c.n, chon:c.picked ? 1 : 0 }) }).catch(() => {}); }catch(e){}
+  TH.done = { q:c.q, n:c.n, picked:c.picked, at:Date.now() };
+  thSend(c, c.picked ? 1 : 0, 0);
 }
-function thPicked(){ if(TH.cur) TH.cur.picked = true; }
+function thSend(c, chon, bu){
+  try{ fetch(phongApi() + '/api', { method:'POST', keepalive:true, headers:{ 'content-type':'application/json' },
+    body: JSON.stringify({ action:'tim.hut', v:2, r:bc.token, role:bc.tablet ? 'tablet' : 'remote', q:c.q.slice(0, 80), n:c.n, chon, ...(bu ? { bu:1 } : {}) }) }).catch(() => {}); }catch(e){}
+}
+function thPicked(){
+  const raw = $('q').value.trim();
+  if(!raw && genreSel !== 'cs') return;                                 // xoá ô tìm rồi chọn từ bài hot: không phải nhờ câu vừa gõ (mở từ thẻ ca sĩ thì vẫn tính)
+  const cu = TH.cur ? TH.cur.q : TH.done ? TH.done.q : '';
+  if(raw && raw !== cu){ if(lastKho.q === raw) thSettle(true); else { TH.pend = raw; return; } }     // chọn nhanh, chưa kịp ghi nhận câu này
+  if(TH.cur){ if(!raw || TH.cur.q === raw) TH.cur.picked = true; return; }
+  const d = TH.done; if(d && !d.picked && (!raw || d.q === raw) && Date.now() - d.at < 1500000){ d.picked = true; thSend(d, 1, 1); }
+}
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') thFlush(); });
 addEventListener('pagehide', thFlush);
 /* Nhận bài K-pop trong kho quốc tế theo tên nhóm/ca sĩ trong tiêu đề (chỉ để gắn nhãn, không ảnh hưởng tìm kiếm) */
@@ -2715,7 +2728,7 @@ function go(){
 }
 $('goBtn').onclick = go;
 $('q').addEventListener('keydown', e => { if(e.key === 'Enter') go(); });
-$('q').addEventListener('input', () => { clearYtResults(); updateDetect(); khoSoon(); clearTimeout(TH.timer); TH.timer = setTimeout(thSettle, 2200); });
+$('q').addEventListener('input', () => { TH.done = null; clearYtResults(); updateDetect(); khoSoon(); clearTimeout(TH.timer); TH.timer = setTimeout(thSettle, 2200); });
 
 /* ---------- Tabs ---------- */
 let curTab = 'search';

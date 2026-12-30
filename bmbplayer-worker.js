@@ -2428,6 +2428,10 @@ async function knBang(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS tim_hut (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, cn TEXT NOT NULL DEFAULT '', phong_id TEXT NOT NULL DEFAULT '', phong TEXT NOT NULL DEFAULT '',
       q TEXT NOT NULL, qn TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL DEFAULT 0, chon INTEGER NOT NULL DEFAULT 0)`),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS tim_hut_t ON tim_hut (t)'),
+    /* 30/12/2026: đếm MỌI lượt tìm theo ngày × chi nhánh (chỉ là số cộng dồn, không có chữ gõ) → mẫu số đúng cho "% ra 0 bài" và "% có chọn bài".
+       lan = tổng lượt, ra0 = ra 0 bài, it = ra 1–2 bài, chon = khách có chọn bài. Rất nhỏ (1 dòng / chi nhánh / ngày) nên giữ luôn. */
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS tim_ngay (ngay TEXT NOT NULL, cn TEXT NOT NULL DEFAULT '', lan INTEGER NOT NULL DEFAULT 0, ra0 INTEGER NOT NULL DEFAULT 0,
+      it INTEGER NOT NULL DEFAULT 0, chon INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (ngay, cn))`),
     /* 12/2026: chất lượng phát theo ngày × TV (cộng dồn từ tin 'pq'), giữ 180 ngày như kn_ngay → xem TV nào xấu dần mà không phụ thuộc 30 ngày chi tiết.
        n = số bài (cả bài êm chỉ đếm), bao = số bài có báo riêng, xau = bài có vấn đề, bn/bms = đứng hình, st/stn = tổng / số lần đo thời gian mở bài,
        err = lỗi trình phát, fb = phải đổi nguồn, mu = ms tắt tiếng, lk = ms trình duyệt chặn tiếng / chờ chạm, q7/q10/qt = bài 720p / 1080p+ / dưới 720p */
@@ -3001,10 +3005,21 @@ async function timHutGhi(env, body) {
   const rl = await rlTang(env, 'timhut|' + kk.id, 60000);
   if (rl.dem > 30) return ok({});                                              // 1 phòng tối đa 30 dòng / phút
   await knBang(env);
+  const n = Math.max(0, Math.min(999, Math.round(+body.n) || 0)), cn = String(kk.branch || '').slice(0, 40), chon = body.chon ? 1 : 0;
+  if (body.bu) {                                                               // khách chọn bài SAU khi lượt đã gửi là "không chọn" → sửa đúng lượt đó (trong 30 phút)
+    const u = await env.DB.prepare('UPDATE tim_hut SET chon = 1 WHERE id = (SELECT id FROM tim_hut WHERE t >= ? AND phong_id = ? AND q = ? AND chon = 0 ORDER BY t DESC LIMIT 1)')
+      .bind(Date.now() - 1800000, kk.id, q).run();
+    if (u.meta && u.meta.changes) await env.DB.prepare('UPDATE tim_ngay SET chon = chon + 1 WHERE ngay = ? AND cn = ?').bind(ngayKinhDoanh(), cn).run();
+    return ok({});
+  }
+  // máy còn trang cũ (không có v) chỉ gửi lượt hụt → không cộng vào tổng, kẻo tỉ lệ lệch
+  if (+body.v >= 2) await env.DB.prepare(`INSERT INTO tim_ngay (ngay, cn, lan, ra0, it, chon) VALUES (?,?,1,?,?,?)
+    ON CONFLICT(ngay, cn) DO UPDATE SET lan = lan + 1, ra0 = ra0 + excluded.ra0, it = it + excluded.it, chon = chon + excluded.chon`)
+    .bind(ngayKinhDoanh(), cn, n === 0 ? 1 : 0, n === 1 || n === 2 ? 1 : 0, chon).run();
+  if (n > 2 && chon) return ok({});                                            // tìm thành công: chỉ cộng số, không lưu chữ khách gõ
   const p = await env.DB.prepare('SELECT ten_phong FROM order_phong WHERE id = ?').bind(kk.id).first();
-  const n = Math.max(0, Math.min(999, Math.round(+body.n) || 0));
   await env.DB.prepare('INSERT INTO tim_hut (t, cn, phong_id, phong, q, qn, n, chon) VALUES (?,?,?,?,?,?,?,?)')
-    .bind(Date.now(), String(kk.branch || '').slice(0, 40), kk.id, (p && p.ten_phong) || '', q, timChuan(q), n, body.chon ? 1 : 0).run();
+    .bind(Date.now(), cn, kk.id, (p && p.ten_phong) || '', q, timChuan(q), n, chon).run();
   return ok({});
 }
 /* ---------- Hết lượt tìm YouTube (12/2026): khách không thấy gì; admin nhận 1 tin Telegram/ngày (ngày theo giờ Thái Bình Dương, như hạn mức YouTube), ngoài giờ yên lặng ---------- */
@@ -3096,13 +3111,16 @@ async function adminTimHut(env, body) {
     const { results } = await env.DB.prepare(`SELECT t, cn, phong, q, n, chon FROM tim_hut WHERE t >= ?${w} ORDER BY t DESC LIMIT 5000`).bind(q.tu, ...b).all();
     return ok({ ds: (results || []).map(r => ({ t: r.t, cn: ten[r.cn] || r.cn || '', phong: r.phong, q: r.q, n: r.n, chon: r.chon })) });
   }
-  const [tong, ds, theoCn] = await Promise.all([
+  const [tong, ds, theoCn, du, dau] = await Promise.all([
     env.DB.prepare(`SELECT COUNT(*) AS lan, SUM(CASE WHEN n <= 2 THEN 1 ELSE 0 END) AS hut, SUM(CASE WHEN n > 2 AND chon = 0 THEN 1 ELSE 0 END) AS khongChon FROM tim_hut WHERE t >= ?${w}`).bind(q.tu, ...b).first(),
     env.DB.prepare(`SELECT qn, MAX(q) AS q, COUNT(*) AS lan, COUNT(DISTINCT phong_id) AS soPhong, MIN(n) AS nMin, MAX(n) AS nMax, SUM(chon) AS chon, MAX(t) AS cuoi, GROUP_CONCAT(DISTINCT cn) AS cn
       FROM tim_hut WHERE t >= ?${w} AND (n <= 2 OR chon = 0) GROUP BY qn ORDER BY COUNT(*) DESC, MAX(t) DESC LIMIT 300`).bind(q.tu, ...b).all(),
-    env.DB.prepare(`SELECT cn, COUNT(*) AS lan, SUM(CASE WHEN n <= 2 THEN 1 ELSE 0 END) AS hut FROM tim_hut WHERE t >= ?${w} GROUP BY cn ORDER BY COUNT(*) DESC`).bind(q.tu, ...b).all()
+    env.DB.prepare(`SELECT cn, COUNT(*) AS lan, SUM(CASE WHEN n <= 2 THEN 1 ELSE 0 END) AS hut FROM tim_hut WHERE t >= ?${w} GROUP BY cn ORDER BY COUNT(*) DESC`).bind(q.tu, ...b).all(),
+    env.DB.prepare(`SELECT COALESCE(SUM(lan),0) AS lan, COALESCE(SUM(ra0),0) AS ra0, COALESCE(SUM(it),0) AS it, COALESCE(SUM(chon),0) AS chon FROM tim_ngay WHERE ngay >= ?${w}`).bind(q.tuNgay, ...b).first(),
+    env.DB.prepare('SELECT MIN(ngay) AS d FROM tim_ngay').first()
   ]);
   return ok({
+    du: { lan: +du.lan || 0, ra0: +du.ra0 || 0, it: +du.it || 0, chon: +du.chon || 0, tu: (dau && dau.d) || '' },      // MỌI lượt tìm (đủ mẫu số), đếm từ ngày 'tu'
     lan: +tong.lan || 0, hut: +tong.hut || 0, khongChon: +tong.khongChon || 0,
     ds: (ds.results || []).map(r => ({ q: r.q, lan: r.lan, soPhong: r.soPhong, nMin: r.nMin, nMax: r.nMax, chon: r.chon, cuoi: r.cuoi,
       cn: String(r.cn || '').split(',').filter(Boolean).map(c => ten[c] || c) })),

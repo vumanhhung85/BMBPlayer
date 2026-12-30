@@ -4343,9 +4343,16 @@ function knBhCsv(btn){
 /* ---------- Tìm hụt: khách gõ mà kho ra 0–2 bài, hoặc tìm xong không chọn bài nào (không ghi danh tính khách) ---------- */
 function knTh(){
   knGoi('admin.timHut').then(function(r){
-    var ds = r.ds || [];
+    var ds = r.ds || [], d = r.du || { lan:0 };
+    var pc = function(a){ return d.lan ? (Math.round(a*1000/d.lan)/10+'%').replace('.', ',') : '—'; }, tuN = String(d.tu||'').split('-').reverse().join('/');
     var h = '<div class="knf"><span style="flex:1"></span><button class="btn btn-ghost btn-sm" id="knThCsv">⬇ Tải danh sách (CSV)</button></div>'
-      + '<div class="stats"><div class="stat"><div class="k">Lượt tìm đã ghi</div><div class="v">'+knSo(r.lan)+'</div></div>'
+      + (d.lan ? '<div class="stats"><div class="stat"><div class="k">Tổng lượt khách tìm</div><div class="v">'+knSo(d.lan)+'</div></div>'
+        + '<div class="stat g"><div class="k">Tìm xong có chọn bài</div><div class="v">'+pc(d.chon)+'</div></div>'
+        + '<div class="stat r"><div class="k">Không ra bài nào</div><div class="v">'+pc(d.ra0)+'</div></div>'
+        + '<div class="stat y"><div class="k">Chỉ ra 1–2 bài</div><div class="v">'+pc(d.it)+'</div></div></div>'
+        + '<div class="hint">Bốn ô trên đếm <b>mọi lượt tìm</b>, bắt đầu từ ngày '+esc(tuN)+'. Ba ô dưới và bảng chỉ gồm các lượt <b>bị hụt</b> (ra 0–2 bài, hoặc không chọn bài nào).</div>'
+        : '<div class="hint">Số tổng mọi lượt tìm và tỉ lệ có chọn bài sẽ hiện khi điện thoại khách tải trang bản mới. Các số dưới đây chỉ gồm lượt bị hụt.</div>')
+      + '<div class="stats"><div class="stat"><div class="k">Lượt hụt đã ghi</div><div class="v">'+knSo(r.lan)+'</div></div>'
       + '<div class="stat r"><div class="k">Ra 0–2 bài (hụt)</div><div class="v">'+knSo(r.hut)+'</div></div>'
       + '<div class="stat y"><div class="k">Ra nhiều bài nhưng không chọn</div><div class="v">'+knSo(r.khongChon)+'</div></div></div>'
       + '<div class="hint">Mỗi dòng là một câu khách gõ ở điện thoại / máy tính bảng. <b>Ra ít</b> = kho trả về từ 0 đến 2 bài (có thể khách gõ sai, hoặc kho thật sự thiếu bài). <b>Không chọn</b> = khách tìm xong rồi không chọn bài nào. Chỉ ghi chi nhánh, phòng, chữ gõ và số bài ra — <b>không ghi gì về khách</b>. Giữ 90 ngày.</div>';
