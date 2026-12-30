@@ -1955,11 +1955,32 @@ async function renderKho(){
     const nv = numHits(IDX, raw), ne = enOk ? numHits(IDX_EN, raw) : [];                          // gõ số bài: #100245 hoặc 100245
     let hv = smartHits(IDX, raw, 30), he = enOk ? smartHits(IDX_EN, raw, 30) : null;
     if(nv.length) hv = nv.concat(hv || []); if(ne.length) he = ne.concat(he || []);
+    const gOf = g => ({ best:{ id:g.id, title:g.title, channel:g.channel, tone:g.tone, views:g.views, picks:g.picks, en:!!g.en }, versions:g.versions, key:g.key, tone:g.tone, en:!!g.en });
+    /* đợt 3: không ra bài, hoặc chỉ ra bài khớp yếu → dò cả câu gõ dính / thiếu chữ */
+    const top0 = (hv || []).concat(he || []).sort((a, b) => b[0] - a[0]), poor = top0.length > 0 && top0[0][0] < 2.5 && weakMatch(top0.slice(0, 5).map(x => x[1]), raw);
+    let resc = null;
+    if(!nv.length && !ne.length && (!top0.length || poor)){
+      await new Promise(r => setTimeout(r, 0)); if(seq !== khoSeq) return 0;             // khách còn đang gõ thì thôi, không chiếm máy
+      resc = rescueSongs(raw);
+      if(!resc.list.length || (poor && !resc.tight)) resc = null;
+    }
+    const showResc = rest => {
+      const gl = mergeGroups(resc.list.map(gOf));
+      lastKho = { q:raw, n:gl.length, vi:gl.filter(x => !x.en).length, en:gl.filter(x => x.en).length, weak:!resc.sure };
+      chipReset(); box.replaceChildren(khoHead('Có phải bạn tìm bài này?'));
+      gl.forEach(x => box.append(khoRow(x.best, { versions:x.versions, key:x.key, tone:null, en:x.en, open:true, chips:true })));
+      const mb = el('div', 'moreBox');
+      if(rest && rest.length) mb.append(btn('Xem thêm ' + rest.length + ' bài gần giống', 'ghost', () => showGroups(box, rest, seq, ' · trên máy')));
+      mb.append(ngGoBtn('Không phải? Bấm đây để tìm trên YouTube', () => search(true)));
+      box.append(mb); if(ni === 'mo') ngMoBtn(box, raw);
+      return gl.length;
+    };
+    if(resc && resc.sure) return showResc(mergeGroups(top0.slice(0, 20).map(x => gOf(x[1]))));
     if((hv && hv.length) || (he && he.length)){
       const engFirst = looksEnglish(raw);
       const loc = (hv || []).concat(he || []).sort((a, b) => b[0] - a[0] || (engFirst ? (b[1].en ? 1 : 0) - (a[1].en ? 1 : 0) : 0) ||
         b[1].hot - a[1].hot || b[1].picks - a[1].picks || b[1].views - a[1].views).slice(0, 30).map(x => x[1]);
-      let gl = loc.map(g => ({ best:{ id:g.id, title:g.title, channel:g.channel, tone:g.tone, views:g.views, picks:g.picks, en:!!g.en }, versions:g.versions, key:g.key, tone:g.tone, en:!!g.en }));
+      let gl = loc.map(gOf);
       gl = await enTail(raw, gl, (he || []).length, !!(hv && hv.length), engFirst, seq);
       if(seq !== khoSeq) return 0;
       lastKho = { q:raw, n:gl.length, vi:(hv || []).length, en:gl.filter(x => x.en).length, weak:weakMatch(gl, raw) };
@@ -1982,6 +2003,7 @@ async function renderKho(){
     const gv = d.groups || [], ge = (de.groups || []).map(x => Object.assign({}, x, { en:true, best:Object.assign({}, x.best, { en:true }) }));
     const g = (looksEnglish(raw) ? ge.concat(gv) : gv.concat(ge)).slice(0, 30);
     lastKho = { q:raw, n:g.length, vi:gv.length, en:ge.length, weak:weakMatch(g, raw) };
+    if(!g.length && resc) return showResc(null);
     if(!g.length){
       /* đợt 2: ra 0 bài thì có nút lớn tìm YouTube ngay + vài bài đang hot, khách không phải tự đoán phải bấm gì */
       box.replaceChildren(khoHead('Kho karaoke (0 bài)'), el('div', 'msg', 'Kho chưa có bài khớp với “' + raw.slice(0, 40) + '”.'));
@@ -2556,6 +2578,86 @@ function smartHits(ix, raw, lim){
   const T = c1.length ? c1 : q0.split(' '), T0 = q0.split(' '), all = [...best].map(([g, s]) => [s + Math.max(orderBonus(g, T), orderBonus(g, T0), hl ? orderBonus(g, hl) - 0.05 : 0), g]);
   all.sort((a, b) => b[0] - a[0] || b[1].hot - a[1].hot || b[1].picks - a[1].picks || b[1].views - a[1].views);
   return all.slice(0, lim);
+}
+/* Đợt 3 (30/12/2026): dò cả câu khi cách tìm thường không ra bài: gõ dính chữ ("lốinyeeu", "tìnhvem"), Telex gõ dở ("dunqgd lạngq"), thiếu hẳn một chữ giữa tên bài ("thiepsaiten" → Thiệp hồng sai tên).
+   Bỏ hết khoảng trắng trong câu gõ rồi so từng chữ cái với đầu tên bài; mỗi lỗi có giá riêng (chữ dấu Telex, phím nằm sát nhau, phím sát phím cách thì rẻ), quá hạn mức thì bỏ.
+   Tên bài xếp theo vần nên các bài cùng đoạn đầu chỉ tính một lần. Trả về [giá, bài, hạng, số chữ cái câu gõ]. */
+const KB = (() => { const m = new Set(); ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].forEach((r, y, a) => { for(let i = 0; i < r.length; i++){ const c = r[i]; if(r[i + 1]) m.add(c + r[i + 1]).add(r[i + 1] + c); const d = a[y + 1]; if(d) [d[i - 1], d[i]].forEach(x => { if(x) m.add(c + x).add(x + c); }); } }); return m; })();
+const PHON = new Set(['dv', 'vd', 'rd', 'dr', 'sx', 'xs', 'yi', 'iy', 'ln', 'nl', 'ck', 'kc']);
+function keysOf(ix){
+  if(ix.uk) return ix.uk;
+  const km = keyMapOf(ix), ks = [...km.keys()].filter(Boolean); ks.sort();
+  return (ix.uk = ks);
+}
+const wmin = (R, a, b) => { let m = 99; for(let j = a; j <= b; j++) if(R[j] < m) m = R[j]; return m; };
+function rescueHits(ix, raw, lim){
+  if(!ix) return [];
+  const w = asc(raw).split(' ').filter((t, i, a) => t && !isKara(t) && !(a.length > 1 && (t === 'kara' || t === 'beat' || t === 'tone' || ((t === 'nam' || t === 'nu') && a[i - 1] === 'tone'))));
+  const q = w.join(''), n = q.length; if(n < 6 || n > 40 || !/^[a-z0-9]+$/.test(q) || !/[a-z]{4}/.test(q)) return [];
+  const B = n < 9 ? n * 0.15 : Math.min(3, n * 0.19), WSKIP = 0.8;          // hạn mức sai; WSKIP = giá thiếu hẳn một chữ trong tên bài
+  const del = new Float64Array(n), edge = new Uint8Array(n);          // giá bỏ từng chữ khách gõ thừa
+  for(let i = 0; i < n; i++){
+    const c = q[i], p = q.slice(Math.max(0, i - 5), i);
+    del[i] = c === q[i - 1] ? 0.2 : i && 'sfrxjw'.includes(c) ? 0.35 : i > 1 && 'aeod'.includes(c) && p.includes(c) ? 0.5 : i && /\d/.test(c) && /[a-z]/.test(q[i - 1]) ? 0.4 : 1;
+    if('vbncm'.includes(c)) edge[i] = 1;                              // phím nằm sát phím cách
+  }
+  const ks = keysOf(ix), km = keyMapOf(ix), rows = [new Float64Array(n + 1)], bnd = [0], out = [];
+  for(let j = 1; j <= n; j++) rows[0][j] = rows[0][j - 1] + del[j - 1];
+  let h0 = 0; while(h0 < n && rows[0][h0 + 1] <= B) h0++;
+  /* Mỗi dòng chỉ tính khoảng lo..hi (các ô còn trong hạn mức) → nhanh hơn nhiều lần; ô ngoài khoảng = 99 */
+  const lo = [0], hi = [h0], bp = [h0 === n ? rows[0][n] : 99]; let prev = '', dead = -1;      // dead: độ dài đoạn đầu đã chắc chắn quá xa → bỏ qua mọi tên bài cùng đoạn đầu
+  for(const k of ks){
+    let l = 0; const m = Math.min(prev.length, k.length); while(l < m && prev.charCodeAt(l) === k.charCodeAt(l)) l++;
+    let end = k.length;
+    if(dead >= 0 && l >= dead) end = dead;
+    else{
+      dead = -1;
+      for(let i = l + 1; i <= k.length; i++){
+        const c = k[i - 1], P = rows[i - 1], ws = bnd[i - 1]; let R = rows[i], nl = 99, nh = -1;
+        if(!R) R = rows[i] = new Float64Array(n + 1);
+        R.fill(99);
+        if(c === ' '){
+          const W = rows[ws], sk = WSKIP + (ws === 0 ? 0.7 : 0), top = Math.max(hi[i - 1], hi[ws]);
+          for(let j = Math.min(lo[i - 1], lo[ws]); j <= n; j++){
+            let v = P[j], s = W[j] + sk; if(s < v) v = s;
+            if(j){ s = R[j - 1] + (edge[j - 1] ? 0.45 : del[j - 1]); if(s < v) v = s; }
+            if(v <= B){ R[j] = v; if(nl > j) nl = j; nh = j; } else if(j > top) break;
+          }
+          bnd[i] = i;
+        }else{
+          const Q = i > 1 ? rows[i - 2] : null, kp = i > 1 ? k[i - 2] : '', top = Math.max(hi[i - 1] + 1, Q ? hi[i - 2] + 2 : 0);
+          for(let j = Q ? Math.min(lo[i - 1], lo[i - 2]) : lo[i - 1]; j <= n; j++){
+            let v = P[j] + 1;
+            if(j){
+              const d = q[j - 1]; let s = P[j - 1]; if(s < 99){ s += d === c ? 0 : KB.has(d + c) ? 0.6 : PHON.has(d + c) ? 0.4 : 1; if(s < v) v = s; }
+              s = R[j - 1] + del[j - 1]; if(s < v) v = s;
+              if(j > 1 && Q && d === kp && q[j - 2] === c){ s = Q[j - 2] + 0.6; if(s < v) v = s; }
+            }
+            if(v <= B){ R[j] = v; if(nl > j) nl = j; nh = j; } else if(j > top) break;
+          }
+          bnd[i] = ws;
+        }
+        lo[i] = nl; hi[i] = nh; bp[i] = Math.min(bp[i - 1], R[n]);
+        if(nh < 0 && (hi[ws] < 0 || wmin(rows[ws], lo[ws], hi[ws]) + WSKIP > B)){ dead = i; end = i; break; }
+      }
+      prev = k;
+    }
+    if(bp[end] > B) continue;
+    let c = 99; for(let i = 1; i <= end; i++){ const r = k.length - i, v = rows[i][n] + (r && k[i] !== ' ' ? 0.15 : 0) + Math.min(0.5, r * 0.03); if(v < c) c = v; }
+    if(c <= B) km.get(k).forEach(g => out.push([c, g, 0, n]));
+  }
+  const pop = g => 0.15 * Math.log10(1 + g.picks) + 0.05 * Math.log10(1 + g.views) + (g.hot ? 0.15 : 0);
+  out.forEach(o => { o[2] = o[0] - pop(o[1]); });
+  out.sort((a, b) => a[2] - b[2]);
+  return out.slice(0, lim);
+}
+/* Gộp hai kho, mỗi bài một dòng, tối đa 5 bài; sure = khớp chắc (sai ít so với độ dài câu gõ) */
+function rescueSongs(raw){
+  const all = rescueHits(IDX, raw, 20).concat(enOk ? rescueHits(IDX_EN, raw, 20) : []).sort((a, b) => a[2] - b[2]), seen = new Set(), out = [];
+  for(const h of all){ const k = (h[1].en ? 'e|' : 'v|') + h[1].key; if(seen.has(k)) continue; seen.add(k); out.push(h); if(out.length >= 5) break; }
+  const sure = out.length > 0 && (out[0][0] <= out[0][3] * 0.12 || out[0][3] >= 14);
+  const list = []; out.forEach(x => { list.push(x[1]); (keyMapOf(x[1].en ? IDX_EN : IDX).get(x[1].key) || []).forEach(g => { if(g !== x[1]) list.push(g); }); });   // kèm các dòng tone khác của cùng bài để đếm đủ số bản
+  return { list, sure, tight:out.length > 0 && out[0][0] <= out[0][3] * 0.12 };
 }
 /* Số bài ngắn (12/2026): kho cấp mỗi bài một số 6 chữ số (kho Việt 100001…, quốc tế 500001…). Gõ "#" hoặc 5–6 chữ số là tìm theo số. */
 function noMapOf(ix){ if(ix.nmap) return ix.nmap; const m = new Map(); ix.list.forEach(g => { if(g.no && !m.has(g.no)) m.set(g.no, g); }); return (ix.nmap = m); }
