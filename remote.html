@@ -107,6 +107,7 @@
   .row button.vbBtn:active, .vbBtn:active{transform:scale(.985)}
   @keyframes vbNay{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
   @media (prefers-reduced-motion: reduce){ .vbBtn .vbRing, .vbBtn .vbCh{animation:none} }
+  .card > .vbar{padding:2px 4px 10px 18px}
   body.wide .vbar{flex:0 0 auto; padding:6px 8px 0} body.wide .vbSx{display:none} body.wide .vbBtn .vbIn{padding:3px 6px; gap:4px; font-size:12.5px; white-space:nowrap}
   .moreBox button.ghost{min-height:38px; padding:6px 18px; border:1.5px solid #B98AE0; border-radius:999px; background:#fff; color:#4C1D95; font:inherit; font-weight:800; font-size:13.5px; cursor:pointer}
   .moreBox button.ghost:active{transform:scale(.97)}
@@ -1545,10 +1546,10 @@ async function openVers(it, opts){
     const d = await kapi('/api/kho/versions?key=' + encodeURIComponent(opts.key) + (opts.tone != null ? '&tone=' + encodeURIComponent(opts.tone) : ''), null, opts.en);
     box.replaceChildren();
     const all = d.items || [], qs = qualitySplit(all), items = r2Front(qs.good);
-    $('vmN').textContent = all.length + ' bản' + (qs.low.length ? ' · đang ẩn ' + qs.low.length + ' bản ít lượt xem' : '');
+    $('vmN').textContent = 'Đủ ' + all.length + ' bản · chạm để chọn';
     items.forEach(x => box.append(khoRow(x, { en:opts.en })));
-    lowBtn(box, qs.low, v => khoRow(v, { en:opts.en }));
-    if(!items.length) box.append(el('div', 'hint', 'Không có bản nào.'));
+    qs.low.forEach(x => box.append(khoRow(x, { en:opts.en })));       // 30/12/2026 anh Hưng: hộp hiện đủ mọi bản, bản ít lượt xem xếp cuối
+    if(!all.length) box.append(el('div', 'hint', 'Không có bản nào.'));
   }catch(e){ box.replaceChildren(el('div', 'hint err', 'Không tải được: ' + (e.message || ''))); }
 }
 /* Nút tone dưới tên bài: nạp mọi bản của bài (lười: khi dòng hiện lên màn hình), gom theo tone; bấm nút = chọn bản được chọn nhiều/xem nhiều nhất của tone đó */
@@ -1569,34 +1570,31 @@ function matchScore(v, raw){
   return sc;
 }
 function pickVersion(v, en){ if(en) EN_IDS.add(v.id); tapSong(kItem(v), null); }      // nút tone (Nam/Nữ/Remix…) = hộp CHỌN / ƯU TIÊN cho đúng bản đó
-/* 30/12/2026 (anh chốt mẫu A2): dưới bài chỉ còn MỘT nút "Nhấn xem thêm N bản (tone, beat…)" viền sáng chạy vòng, không còn hàng nút Nam/Nữ/Beat.
-   Bấm → các bản hiện ngay dưới bài (mỗi bản ghi rõ tone), bấm lần nữa → "Thu gọn". 5 bài đầu mở sẵn. Lọc tone vẫn nằm ở hàng đầu danh sách. */
-function vbarBtn(n, up, fn){
+/* 30/12/2026 (anh chốt mẫu A2): bài có nhiều bản chỉ còn MỘT nút "Nhấn xem thêm N bản (tone, beat…)" viền sáng chạy vòng, không còn hàng nút Nam/Nữ/Beat.
+   Bấm nút LUÔN mở hộp có đủ mọi bản của bài. 5 bài đầu hiện sẵn 5 bản (bản chính + 4), nút nằm dưới 5 bản đó và N = số bản chưa hiện; bài sau: nút nằm ngay trong dòng. */
+const VSHOW = 5;
+function vbarBtn(n, fn){
   const b = el('button', 'vbBtn'); b.type = 'button'; b.onclick = fn;
-  const ring = el('span', 'vbRing'), inn = el('span', 'vbIn');
-  inn.append(document.createTextNode(up ? 'Thu gọn' : 'Nhấn xem thêm '));
-  if(!up) inn.append(el('b', null, String(n)), document.createTextNode(' bản'), el('span', 'vbSx', '(tone, beat…)'));
-  const ch = el('span', 'vbCh'); ch.setAttribute('aria-hidden', 'true');
-  ch.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4C1D95" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="' + (up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6') + '"/></svg>';
-  inn.append(ch); b.append(ring, inn);
+  const ring = el('span', 'vbRing'), inn = el('span', 'vbIn'), ch = el('span', 'vbCh'); ch.setAttribute('aria-hidden', 'true');
+  ch.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4C1D95" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  inn.append(document.createTextNode('Nhấn xem thêm '), el('b', null, String(n)), document.createTextNode(' bản'), el('span', 'vbSx', '(tone, beat…)'), ch);
+  b.append(ring, inn);
   return b;
 }
 function addChips(wrap, row, it, opts){
   const box = el('div', 'vbar'), vopt = Object.assign({}, opts, { tone:null });
   row.classList.add('hasch'); box.onclick = e => e.stopPropagation();
-  box.__n = Math.max(1, opts.versions - 1);
-  box.append(vbarBtn(box.__n, false, () => loadChips(wrap, box, it, vopt, true)));
+  box.append(vbarBtn(Math.max(1, opts.versions - 1), () => openVers(it, vopt)));
   row.append(box);
-  box.__go = () => loadChips(wrap, box, it, vopt, false);
+  box.__go = () => loadChips(wrap, box, it, vopt);
   if(opts.open) setTimeout(box.__go, 0); else chipWatch(box);
 }
-async function loadChips(wrap, box, it, opts, manual){
-  if(box.__done){ if(manual && box.__toggle) box.__toggle(); else if(manual) openVers(it, opts); return; }
-  if(box.__busy) return;
+async function loadChips(wrap, box, it, opts){
+  if(box.__done || box.__busy) return;
   box.__busy = true;
   let list;
   try{ list = await versionsOf(opts.key, null, opts.en); }
-  catch(e){ box.__busy = false; box.__done = true; if(manual) openVers(it, opts); return; }
+  catch(e){ box.__busy = false; return; }                               // lỗi mạng: giữ nút, bấm vẫn mở hộp chọn bản
   box.__done = true;
   const qraw = $('q').value.trim();
   if(!opts.noSwap && qraw && list.length > 1){                      // khách đang tìm: bản khớp nhất hiện ra ngoài
@@ -1608,19 +1606,17 @@ async function loadChips(wrap, box, it, opts, manual){
       const nw = khoRow(bv, Object.assign({}, opts, { noSwap:true, tone:null })); wrap.replaceWith(nw); return;
     }
   }
-  const qs = qualitySplit(list), others = r2Front(qs.good.concat(qs.low)).filter(v => v.id !== it.id);
+  const qs = qualitySplit(list), others = r2Front(qs.good).concat(qs.low).filter(v => v.id !== it.id);
   if(!others.length){ box.remove(); return; }                         // thật ra không còn bản nào khác: bỏ nút
-  if(document.body.classList.contains('wide')){                       // màn ngang: ô bài hẹp, bấm thì mở hộp chọn bản nhiều cột như cũ
-    box.__toggle = () => openVers(it, opts); box.replaceChildren(vbarBtn(others.length, false, box.__toggle)); if(manual) box.__toggle(); return;
+  let left = others.length;
+  if(opts.open && !document.body.classList.contains('wide')){         // bài đầu trên điện thoại: hiện sẵn 5 bản, nút xuống dưới
+    const vers = el('div', 'vers'), pre = others.slice(0, VSHOW - 1);
+    pre.forEach(v => vers.append(khoRow(v, { en:opts.en })));
+    wrap.append(vers); left -= pre.length;
+    if(!left){ box.remove(); return; }                                // đã hiện đủ mọi bản
+    wrap.append(box);
   }
-  const VMAX = 6, vers = el('div', 'vers');
-  others.slice(0, VMAX).forEach(v => vers.append(khoRow(v, { en:opts.en })));
-  if(others.length > VMAX){ const mb = el('div', 'moreBox'); mb.append(btn('☰ Xem hết ' + (others.length + 1) + ' bản', 'ghost', () => openVers(it, opts))); vers.append(mb); }
-  vers.style.display = 'none'; wrap.append(vers);
-  const mk = up => { const nb = vbarBtn(others.length, up, () => box.__toggle()); box.replaceChildren(nb); };
-  box.__toggle = () => { const hide = vers.style.display !== 'none'; vers.style.display = hide ? 'none' : ''; mk(!hide); };
-  mk(false);
-  if(manual || opts.open) box.__toggle();      // bài đầu mở sẵn; khách bấm thì mở ngay
+  box.replaceChildren(vbarBtn(left, () => openVers(it, opts)));
 }
 function khoRow(v, opts){
   const it = kItem(v), row = el('div', 'row tap'), en = !!(opts.en || v.en);
@@ -1835,7 +1831,7 @@ async function showGroups(box, groups0, seq, suffix){
     flatList(box, rows, seq, qs.low.slice(0, 60));
     return;
   }
-  if(n > FLAT_MAX_GROUPS || !groups.some(x => x.versions > 1)){ grouped(); return; }
+  if(n > FLAT_MAX_GROUPS || !groups.some(x => x.versions > 1) || !document.body.classList.contains('wide')){ grouped(); return; }      // điện thoại: luôn 5 bản + nút mở hộp; màn ngang giữ danh sách phẳng
   box.replaceChildren(head(n + ' bài'), bar(), el('div', 'hint', 'Đang liệt kê đủ các bản phối…'));
   let all;
   try{ all = await gather(); }catch(e){ if(seq === khoSeq) grouped(); return; }
