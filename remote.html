@@ -1794,7 +1794,7 @@ async function showGroups(box, groups0, seq, suffix){
   const head = t => khoHead('Kho karaoke (' + t + suffix + ')'), bar = () => tfBar(() => showGroups(box, groups0, seq, suffix));
   const grouped = () => {
     box.replaceChildren(head(n + (plus ? '+' : '') + ' bài'), bar());
-    groups.forEach((x, i) => box.append(khoRow(x.best, { versions:x.versions, key:x.key, tone:null, en:x.en, open:i < 3, chips:true })));
+    groups.forEach((x, i) => box.append(khoRow(x.best, { versions:x.versions, key:x.key, tone:null, en:x.en, open:i < 5, chips:true })));
   };
   const listOf = x => x.versions > 1 && x.key ? versionsOf(x.key, null, x.en) : Promise.resolve([x.en ? Object.assign({}, x.best, { en:true }) : x.best]);
   const songOf = new Map(), sc = new Map();                  // bản nào thuộc bài nào, khớp câu gõ bao nhiêu → dùng khi đưa bản R2 lên trước
