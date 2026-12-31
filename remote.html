@@ -1815,11 +1815,16 @@ function flatList(box, rows, seq, low){
     feedIO.observe(sent);
   }
 }
-async function showGroups(box, groups0, seq, suffix){
+/* tail: phần nằm dưới danh sách (nút Xem thêm bài gần giống…), vẽ lại cả khi khách đổi hàng lọc tone */
+async function showGroups(box, groups0, seq, suffix, tail){
+  await showGroups0(box, groups0, seq, suffix, tail);
+  if(tail && seq === khoSeq) tail();
+}
+async function showGroups0(box, groups0, seq, suffix, tail){
   chipReset();
   const raw = $('q').value.trim(); if(raw !== tfQ){ tfQ = raw; tfSel = 'all'; }
   const plus = groups0.length >= 30, groups = mergeGroups(groups0), n = groups.length;
-  const head = t => khoHead('Kho karaoke (' + t + suffix + ')'), bar = () => tfBar(() => showGroups(box, groups0, seq, suffix));
+  const head = t => khoHead('Kho karaoke (' + t + suffix + ')'), bar = () => tfBar(() => showGroups(box, groups0, seq, suffix, tail));
   const grouped = () => {
     box.replaceChildren(head(n + (plus ? '+' : '') + ' bài'), bar());
     groups.forEach((x, i) => box.append(khoRow(x.best, { versions:x.versions, key:x.key, tone:null, en:x.en, open:i < 5, chips:true })));
@@ -1895,11 +1900,14 @@ function csKick(raw, seq){
 }
 /* Tên hiển thị gọn: bỏ chữ KARAOKE / Beat chuẩn / Tone nam / [..] ... để thấy ngay TÊN BÀI; phần sau dấu | xuống dòng nhỏ. Chỉ đổi cách hiện, tiêu đề gốc vẫn dùng khi chọn bài. */
 const NT_TAG = /[\[「【(][^\]」】)]*(?:karaoke|beat|tone|lyrics?|official|version|studio|hd|mv|nhạc sống)[^\]」】)]*[\]」】)]/giu;
-const NT_WORD = /(?<![\p{L}\p{N}])(?:karaoke|karaoke hd|full\s*beat(?:\s*(?:gốc|chuẩn))?|beat\s*(?:gốc|chuẩn|hay|phối\s*mới|phối|mới)|beat\s*$|tone\s*(?:nam|nữ)(?:\s*thấp|\s*cao)?|nhạc sống|dễ hát|official|lyrics?)(?![\p{L}\p{N}])/giu;
+/* KHÔNG dùng (?<!…) / (?<=…): iPhone iOS dưới 16.4 không hiểu, cả trang remote sẽ không chạy */
+const NT_WORD = /(^|[^\p{L}\p{N}])(?:karaoke|karaoke hd|full\s*beat(?:\s*(?:gốc|chuẩn))?|beat\s*(?:gốc|chuẩn|hay|phối\s*mới|phối|mới)|beat\s*$|tone\s*(?:nam|nữ)(?:\s*thấp|\s*cao)?|nhạc sống|dễ hát|official|lyrics?)(?![\p{L}\p{N}])/giu;
+const NT_LOAI = /^(?:song ca|duet|vong co|tan co|cai luong|trich doan|bolero|tru tinh|nhac (?:tre|song|che|hot)|lien khuc|lk|remix|beat(?: remix| phoi| moi)?|lofi(?: ver)?|thieu giong (?:nam|nu)|hd|4k|acv)$/;
 function niceTitle(t){
   try{
-    let s = String(t || '').replace(NT_TAG, ' ').replace(NT_WORD, ' ');
+    let s = String(t || '').replace(NT_TAG, ' ').replace(NT_WORD, '$1 ');
     const segs = s.split(/\s*[|｜]+\s*/).map(x => x.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '').replace(/\s{2,}/g, ' ')).filter(x => x.length >= 2);
+    if(segs.length > 1 && NT_LOAI.test(asc(segs[0]))) segs.push(segs.shift());            // "Karaoke Song Ca | Áo em chưa mặc một lần": đoạn đầu chỉ là loại bài → tên bài là đoạn sau
     if(!segs.length || segs[0].length < 2) return { name:String(t || ''), rest:'' };
     return { name:segs[0], rest:segs.slice(1).join(' · ') };
   }catch(e){ return { name:String(t || ''), rest:'' }; }
@@ -1990,11 +1998,11 @@ async function renderKho(){
         const st = gl.filter(x => matchScore(x.best, raw) >= ntk * 1.2);
         if(st.length && gl.length - st.length >= 3){ gShow = st; rest = gl.filter(x => st.indexOf(x) < 0); }
       }
-      await showGroups(box, gShow, seq, ' · trên máy');
-      if(rest.length && seq === khoSeq){
-        const mb = el('div', 'moreBox'); mb.append(btn('Xem thêm ' + rest.length + ' bài gần giống', 'ghost', () => showGroups(box, gl, seq, ' · trên máy'))); box.append(mb);
-      }
-      if(ni === 'mo' && seq === khoSeq) ngMoBtn(box, raw);          // "remix": bản karaoke trước, nút nghe nhạc ở dưới
+      const moTail = () => { if(ni === 'mo') ngMoBtn(box, raw); };          // "remix": bản karaoke trước, nút nghe nhạc ở dưới
+      await showGroups(box, gShow, seq, ' · trên máy', () => {
+        if(rest.length){ const mb = el('div', 'moreBox'); mb.append(btn('Xem thêm ' + rest.length + ' bài gần giống', 'ghost', () => showGroups(box, gl, seq, ' · trên máy', moTail))); box.append(mb); }
+        moTail();
+      });
       return loc.length;
     }
     const q = '/api/kho/search?q=' + encodeURIComponent(raw) + '&limit=30';
