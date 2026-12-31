@@ -129,12 +129,12 @@
   .tfbar .gn.on{background:linear-gradient(135deg,#F59E0B,#B45309)}
   .tfbar .gn-cs{border-color:#C9A4EE}
   .tfbar .gn-cs.on{background:linear-gradient(135deg,#C03AC7,#6B1FA3)}
-  /* Ca sĩ (26/12/2026): ô tìm ca sĩ + lưới thẻ trong khung cuộn riêng (danh sách dài không kéo dài cả trang) */
+  /* Ca sĩ (26/12/2026): ô tìm ca sĩ + lưới thẻ */
   .csFind{display:flex; align-items:center; gap:8px; margin:2px 0 10px; padding:0 12px; height:42px; border-radius:12px; background:#fff; border:2px solid #D9C6EE}
   .csFind:focus-within{border-color:#8B2FBE}
   .csFind input{flex:1; min-width:0; border:0; outline:0; background:transparent; font-size:15px; color:#2A0F45}
   .csFind .x{border:0; background:none; color:#8B6AAE; font-size:18px; padding:4px}
-  .csBox{max-height:56vh; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; border-radius:14px; padding:2px 2px 8px}
+  .csBox{padding:2px 2px 8px}   /* 31/12/2026: bỏ khung cuộn riêng (56vh) → danh sách ca sĩ cuộn theo trang như Bài hot, ô tìm tự ẩn/hiện */
   .csGrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(102px,1fr)); gap:8px}
   .csCard{display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 6px 10px; border-radius:14px; background:#fff; border:1.5px solid #EADCF7;
     box-shadow:0 2px 8px rgba(75,18,114,.08); color:#2A0F45; text-align:center; font:inherit}
@@ -1951,7 +1951,7 @@ function csKick(raw, seq){
   artistsOf(IDX).then(list => {
     if(seq !== khoSeq) return;
     const f = list.filter(x => x.t === a.t)[0]; if(!f) return;
-    const b = ngGoBtn('Xem tất cả ' + f.rows.length + ' bài của ' + f.t, () => { csSel = f; genreSel = 'cs'; $('q').value = ''; $('results').replaceChildren(); gateFor = ''; try{ updateDetect(); }catch(e){} renderKho(); try{ $('khoSec').scrollIntoView({ block:'start' }); }catch(e){} });
+    const b = ngGoBtn('Xem tất cả ' + f.rows.length + ' bài của ' + f.t, () => { csSel = f; csY = 0; genreSel = 'cs'; $('q').value = ''; $('results').replaceChildren(); gateFor = ''; try{ updateDetect(); }catch(e){} renderKho(); try{ $('khoSec').scrollIntoView({ block:'start' }); }catch(e){} });
     host.replaceChildren(b);
   }).catch(() => {});
 }
@@ -2829,6 +2829,12 @@ async function artistsOf(ix){
   return ix.csP;
 }
 function csInit(t){ const w = asc(t).split(' ').filter(Boolean); return (w.length > 1 ? w[0][0] + w[w.length - 1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); }
+let csY = 0, csVe = false;                                       // chỗ đang lướt trong danh sách ca sĩ
+function csCuon(y){                                              // không tham số: đọc vị trí cuộn; có số: cuộn tới đó (màn ngang cuộn cột, màn đứng cuộn trang)
+  const pane = $('paneSearch'), w = document.body.classList.contains('wide');
+  if(y === undefined) return w ? pane.scrollTop : scrollY;
+  if(w) pane.scrollTop = y; else scrollTo(0, y);
+}
 function csCard(a, i, onPick){
   const b = el('button', 'csCard'); b.type = 'button';
   const av = el('span', 'csAv', csInit(a.t)), c = CS_COLORS[i % CS_COLORS.length];
@@ -2842,7 +2848,7 @@ function artistView(box, seq){
   if(csSel){                                                     // đã chọn một ca sĩ: danh sách bài của người đó
     const a = csSel;
     const back = el('button', 'csBack', '‹ Tất cả ca sĩ'); back.type = 'button';
-    back.onclick = () => { csSel = null; renderKho(); };
+    back.onclick = () => { csSel = null; csVe = true; renderKho(); };
     box.append(back, khoHead(a.t + ' (' + a.rows.length + ' bài)'));
     feedReset();
     const sent = el('div', 'feedEnd', ''); box.append(sent); let i = 0;
@@ -2866,7 +2872,7 @@ function artistView(box, seq){
     x.type = 'button'; x.setAttribute('aria-label', 'Xoá chữ');
     find.append(el('span', null, '🔎'), inp, x);
     const sbox = el('div', 'csBox'), grid = el('div', 'csGrid'); sbox.append(grid);
-    const pick = a => { csSel = a; renderKho(); try{ $('khoSec').scrollIntoView({ block:'start' }); }catch(e){} };
+    const pick = a => { csSel = a; csY = csCuon(); renderKho(); csCuon(0); };   // 31/12/2026: về đầu trang (trước đây nút «‹ Tất cả ca sĩ» bị thanh trên che); bấm quay lại thì về đúng chỗ đang lướt
     const paint = () => {
       const q = asc(inp.value); csQ = inp.value; x.style.visibility = q ? 'visible' : 'hidden';
       const shown = q ? list.filter(a => (' ' + asc(a.t) + ' ').includes(' ' + q) || a.q.some(z => z.includes(' ' + q))) : list;
@@ -2880,6 +2886,7 @@ function artistView(box, seq){
     box.append(find, sbox);
     if(!list.length) grid.append(el('div', 'msg', 'Danh mục bài trên máy chưa tải xong, bạn chờ một chút nhé.'));
     else paint();
+    if(csVe){ csVe = false; if(csY) csCuon(csY); }
   }).catch(() => { if(seq === khoSeq) wait.textContent = 'Chưa gom được danh sách ca sĩ, bạn thử lại sau.'; });
   return true;
 }
