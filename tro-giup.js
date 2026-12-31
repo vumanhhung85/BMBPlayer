@@ -53,6 +53,8 @@
       ['.gnbar .gn-cs', 'Bấm «🎙️ Ca sĩ».'], ['.csFind input, .gnbar .gn-cs', 'Gõ tên ca sĩ để lọc nhanh, hoặc lướt danh sách.'], ['.csCard, .gnbar .gn-cs', 'Bấm vào ca sĩ để xem các bài của người đó, rồi bấm bài muốn hát.']]
       .concat(gr ? [['.gnbar .gn:nth-child(3)', 'Muốn theo thể loại thì bấm Bolero, Remix, Song ca… ở cùng hàng.']] : []) });
     l.push({ t:'🔠 Chữ to nhỏ, đổi giao diện', s:[['#uiBtn', 'Bấm nút «Aa» ở góc trên.'], ['#uiMenu .uiSeg[data-k=size], #uiBtn', 'Chọn cỡ chữ: Vừa, Lớn hoặc Rất lớn.'], ['#uiMenu .uiSeg[data-k=skin], #uiBtn', 'Chọn «Liquid Glass» (mới) hoặc «Cổ điển» (giao diện cũ). Bố cục Đứng hoặc Ngang chọn ở hàng trên.']] });
+    if($i('fsMenu')) l.push({ t:'📱 Bỏ thanh trên, toàn màn hình', s:[['#uiBtn', 'Phía trên có thanh ghi tên trang và dấu ⋮ thì bấm nút «Aa».'], ['#fsMenu, #uiBtn', 'Bấm «Bật toàn màn hình». Muốn thoát thì bấm nút Quay về của máy.'],
+      ['#fsPill a', 'Vẫn còn thanh đó: bấm dấu ⋮ ở góc trên cùng, chọn «Mở trong trình duyệt Chrome», rồi chạm vào màn hình một cái.']] });   // 31/12/2026: chỉ hiện ở máy có mục này trong menu Aa
     if(tim) l.push({ t:'🎧 Nghe nhạc', s:[['#q', 'Gõ «nghe nhạc», «nonstop», «tiktok» hoặc «video» kèm tên bài muốn nghe.'], ['.ngGo, #q', 'Bấm nút «Bấm vào đây để tìm» để tìm trên YouTube.'], ['#results .row, #q', 'Chạm bài muốn nghe rồi chọn «CHỌN».']] });
     else if(tab) l.push({ t:'🎧 Nghe nhạc', s:[['.modeBar .ngb', 'Bấm «🎧 Nghe nhạc».'], ['#results .ngc, #khoSec .ngc, #q', 'Chọn một danh sách nhạc của quán.'], ['.modeBar .kmic, .modeBar .ngb', 'Muốn hát tiếp: bấm «KARA».']] });
     l.push({ t:'🔊 Âm lượng, qua bài', s:[['#dock .ctrlRow, #side .sCtl', 'Loa nhỏ, loa to để chỉnh âm. «Qua bài» sang bài kế. «Hát lại» hát từ đầu.']] });

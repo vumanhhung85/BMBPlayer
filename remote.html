@@ -362,6 +362,10 @@
   #uiMenu.show{display:block}
   .aaHint{position:fixed; z-index:85; background:#24123A; color:#fff; font-size:12.5px; font-weight:700; padding:6px 11px; border-radius:10px; box-shadow:0 8px 20px -8px rgba(0,0,0,.6); opacity:0; transform:translateY(-4px); transition:opacity .3s, transform .3s; pointer-events:none}
   .aaHint.show{opacity:1; transform:none}
+  #fsPill{position:fixed; left:50%; transform:translateX(-50%); z-index:28; display:flex; align-items:center; width:max-content; max-width:calc(100% - 24px); background:#24123A; border:1.5px solid #FFD21F; border-radius:999px; box-shadow:0 10px 24px -8px rgba(0,0,0,.65)}
+  #fsPill .fsGo{display:block; background:none; border:0; color:#fff; font:800 14px system-ui; line-height:1.3; text-decoration:none; padding:11px 4px 11px 16px; text-align:left}
+  #fsPill .fsX{flex:0 0 38px; height:40px; background:none; border:0; color:#CDB8E3; font:700 14px system-ui; padding:0}
+  body.kb #fsPill{display:none}
   .aaHint::before{content:''; position:absolute; top:-5px; right:18px; border:5px solid transparent; border-top:0; border-bottom-color:#24123A}
   #uiMenu .uiT{font-size:12.5px; font-weight:800; color:#7B6A91; margin:6px 0 6px; letter-spacing:.3px}
   #uiMenu .uiSeg{display:flex; gap:6px}
@@ -927,13 +931,21 @@ if(LON){ document.body.classList.add('lon'); const l = document.createElement('l
 (function(){
   try{
     const de = document.documentElement, rq = de.requestFullscreen || de.webkitRequestFullscreen;
-    if(!rq || document.fullscreenEnabled === false || IS_TB_DEV || /BMBPlayerApp\//.test(navigator.userAgent)) return;
-    if(!matchMedia('(pointer: coarse)').matches || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches) return;
+    const UA_CHROME = /Android/i.test(navigator.userAgent) && (() => { try{ const d = navigator.userAgentData; if(d && d.brands && d.brands.length) return d.brands.some(b => b.brand === 'Google Chrome'); }catch(e){} return /Chrome\//.test(navigator.userAgent) && !/SamsungBrowser|EdgA|OPR\/|; wv\)|FBAN|FBAV|Zalo/.test(navigator.userAgent); })();
+    const noApi = !rq || document.fullscreenEnabled === false;
+    if((noApi && !UA_CHROME) || IS_TB_DEV || /BMBPlayerApp\//.test(navigator.userAgent)) return;
+    if(!matchMedia('(pointer: coarse)').matches || matchMedia('(display-mode: fullscreen)').matches) return;
+    /* 31/12/2026: quét QR bằng app Camera → Chrome mở trang trong "cửa sổ nhỏ" (Custom Tab) có thanh tên trang + ⋮. App cài ra màn hình chính cũng báo standalone nhưng không có thanh:
+       phần màn bị chiếm (thanh trạng thái + điều hướng) chỉ ~50–90 điểm, có thêm thanh trên thì ≥120. Báo standalone mà vẫn thấy thanh thì xử lý như trình duyệt thường. */
+    const chiem = () => Math.max(0, Math.max(screen.height, screen.width) - Math.max(innerHeight, innerWidth));
+    const SA = matchMedia('(display-mode: standalone)').matches;
+    if(SA && chiem() < 115) return;
     const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
     const isTxt = a => a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(range|checkbox|radio|button)$/.test(a.type || '');
-    let armed = false, typedAt = 0, hiddenAt = 0, manualExits = 0;
+    let armed = false, typedAt = 0, hiddenAt = 0, manualExits = 0, lyDo = 'chua xin', thoi = false, lanXin = 0;   // thoi: khách tự tắt trong menu Aa thì không bật lại nữa
     const go = e => {
       if(isFs()){ disarm(); return; }
+      if(noApi || (e && e.target && e.target.closest && e.target.closest('#fsPill, #fsMenu'))) return;      // nút Toàn màn hình tự lo
       if(isTxt(document.activeElement)) return;                                  // đang gõ: chờ lần chạm sau
       try{ const ua = navigator.userActivation; if(ua && !ua.isActive) return; }catch(x){}   // cú vuốt cuộn: Chrome không cho → giữ lượt cho cú chạm thật
       let t = null; try{ t = e && e.target && e.target.closest && e.target.closest('input,textarea'); }catch(x){}
@@ -946,16 +958,17 @@ if(LON){ document.body.classList.add('lon'); const l = document.createElement('l
         try{ t.focus({ preventScroll:true }); }catch(x){ try{ t.focus(); }catch(y){} } };
       const later = () => setTimeout(focusIt, 250);
       if(t){ if(e.cancelable) e.preventDefault(); document.addEventListener('fullscreenchange', later); document.addEventListener('webkitfullscreenchange', later); setTimeout(focusIt, 900); }
-      const fail = () => { arm(); focusIt(); };                                  // bị từ chối: lên đạn lại cho cú chạm sau
+      const fail = x => { lyDo = String((x && x.name) || 'loi'); arm(); focusIt(); };     // bị từ chối: lên đạn lại cho cú chạm sau
+      lyDo = 'im lang'; const c = ++lanXin; setTimeout(() => { if(!isFs() && c === lanXin) arm(); }, 1700);                  // máy không trả lời gì cũng lên đạn lại
       try{ const r = rq.call(de, { navigationUI: 'hide' }); if(r && r.catch) r.catch(fail); }catch(x){ fail(); }
     };
-    const arm = () => { if(armed) return; armed = true; addEventListener('click', go, true); addEventListener('touchend', go, true); };
+    const arm = () => { if(armed || thoi) return; armed = true; addEventListener('click', go, true); addEventListener('touchend', go, true); };
     const disarm = () => { armed = false; removeEventListener('click', go, true); removeEventListener('touchend', go, true); };
     arm();
     /* Rời toàn màn hình: do bàn phím (đang/vừa gõ ≤8s) hoặc do ra app khác / tắt màn hình → lên đạn lại. Khách tự bấm Back thoát: cho bật lại tối đa 3 lần. */
     const typing = () => { typedAt = Date.now(); };
     document.addEventListener('focusin', typing, true); document.addEventListener('focusout', typing, true);
-    const fsx = () => { if(isFs()) return;
+    const fsx = () => { lanXin++; if(isFs()) return;
       const auto = document.visibilityState !== 'visible' || Date.now() - hiddenAt < 2000 || (document.body && document.body.classList.contains('kb')) || Date.now() - typedAt < 8000;
       if(auto || ++manualExits <= 3) arm(); };
     document.addEventListener('fullscreenchange', fsx); document.addEventListener('webkitfullscreenchange', fsx);
@@ -968,6 +981,50 @@ if(LON){ document.body.classList.add('lon'); const l = document.createElement('l
     document.addEventListener('fullscreenchange', lift); document.addEventListener('webkitfullscreenchange', lift);
     document.addEventListener('visibilitychange', () => { if(document.visibilityState !== 'visible') hiddenAt = Date.now(); else if(!isFs()) arm(); });
     addEventListener('pageshow', () => { if(!isFs()) arm(); });
+    /* 31/12/2026: chạm thật rồi mà 1,8 giây sau vẫn chưa toàn màn hình → hiện nút nhỏ "Toàn màn hình" ngay trên thanh điều khiển (một lần mỗi lượt mở trang, tự ẩn sau 20 giây).
+       Bấm mà máy vẫn không cho → nút đổi thành "Mở bằng Chrome" (mở lại đúng phòng này ở Chrome đầy đủ, chạm một cái là lên). Vẫn không được → nhắc bấm ⋮.
+       Máy bình thường không bao giờ thấy nút. Menu Aa luôn có mục Toàn màn hình. Lý do ghi vào tab Kết nối → Lỗi trang, một dòng mỗi lượt mở trang, để biết máy nào bị. */
+    const MO_LAI = params.get('mc') === '1';                                      // trang này đã được mở lại bằng nút "Mở bằng Chrome": không mời mở lại lần nữa
+    let pill = null, shown = false, pillT = 0, logged = false, missT = 0;
+    const ghi = kq => { try{ const J = window.__bmbJE; if(!J || logged) return; logged = true;
+      J.q.push({ k:'e', m:'Không lên toàn màn hình: ' + lyDo + (SA ? ', standalone' : '') + ', chiếm ~' + Math.round(chiem() / 20) * 20 + (MO_LAI ? ', đã mở lại bằng Chrome' : '') + ', ' + kq, s:'remote.html', n:1, t:Date.now() }); }catch(x){} };
+    const hide = () => { clearTimeout(pillT); if(pill){ pill.remove(); pill = null; } };
+    const ask = () => new Promise(res => {                                        // xin toàn màn hình từ nút bấm thật; true = lên được
+      if(noApi) return res(false);
+      let xong = false; const kt = ok => { if(!xong){ xong = true; res(ok); } };
+      try{ const r = rq.call(de, { navigationUI: 'hide' }); if(r && r.catch) r.catch(x => { lyDo = String((x && x.name) || 'loi'); kt(false); }); }catch(x){ lyDo = String((x && x.name) || 'loi'); return kt(false); }
+      const t0 = Date.now(), iv = setInterval(() => { if(isFs() || xong || Date.now() - t0 > 1500){ clearInterval(iv); kt(isFs()); } }, 100);
+    });
+    const show = (chu, bam, lau) => {                                             // bam = null: chỉ là dòng nhắc
+      hide(); pill = document.createElement('div'); pill.id = 'fsPill';
+      const a = document.createElement(typeof bam === 'string' ? 'a' : bam ? 'button' : 'span'); a.className = 'fsGo'; a.textContent = chu;
+      if(typeof bam === 'string'){ a.href = bam; a.addEventListener('click', () => setTimeout(() => { if(document.visibilityState === 'visible' && !isFs()) nhac(); }, 2000)); } else if(bam){ a.type = 'button'; a.onclick = bam; }
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'fsX'; x.textContent = '✕'; x.setAttribute('aria-label', 'Đóng'); x.onclick = hide;
+      pill.append(a, x);
+      const d = $('dock'), h = d ? d.getBoundingClientRect().height : 0; pill.style.bottom = (h ? Math.round(h) + 10 : 90) + 'px';
+      document.body.append(pill); pillT = setTimeout(hide, lau || 20000);
+    };
+    const nhac = () => show(UA_CHROME && !MO_LAI ? 'Bấm ⋮ ở góc trên, chọn «Mở trong trình duyệt Chrome»' : 'Máy này không cho toàn màn hình, vẫn chọn bài bình thường', null, 12000);
+    const moChrome = () => { const u = new URL(location.href); u.searchParams.set('mc', '1'); return 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=https;package=com.android.chrome;end'; };
+    const chrome = () => { ghi('bấm nút vẫn không được'); if(UA_CHROME && !MO_LAI && location.protocol === 'https:') show('📱 Mở bằng Chrome', moChrome()); else nhac(); };
+    const batTay = async () => { thoi = false; manualExits = 0; if(await ask()){ ghi('bấm nút thì được'); hide(); } else chrome(); };
+    document.addEventListener('click', e => {
+      if(shown || isFs() || manualExits > 3 || !e.isTrusted) return;
+      clearTimeout(missT); missT = setTimeout(() => {
+        if(shown || isFs() || manualExits > 3 || document.visibilityState !== 'visible' || document.body.classList.contains('kb') || isTxt(document.activeElement) || Date.now() - hiddenAt < 3000) return;
+        shown = true; if(noApi) chrome(); else show('📱 Toàn màn hình', batTay);
+        setTimeout(() => ghi('khách không bấm nút'), 25000);
+      }, 1800);
+    }, true);
+    const coFs = () => { const b = $('fsMenu'); if(b) b.textContent = isFs() ? 'Thoát toàn màn hình' : '📱 Bật toàn màn hình'; if(isFs()) hide(); };
+    document.addEventListener('fullscreenchange', coFs); document.addEventListener('webkitfullscreenchange', coFs);
+    document.addEventListener('DOMContentLoaded', () => {                          // mục trong menu Aa (chỉ máy dùng được mới có)
+      const t = document.createElement('div'); t.className = 'uiT'; t.textContent = 'TOÀN MÀN HÌNH';
+      const g = document.createElement('div'); g.className = 'uiSeg'; const b = document.createElement('button'); b.type = 'button'; b.id = 'fsMenu'; g.append(b); $('uiMenu').append(t, g);
+      b.onclick = () => { $('uiMenu').classList.remove('show');
+        if(isFs()){ thoi = true; manualExits = 99; disarm(); (document.exitFullscreen || document.webkitExitFullscreen).call(document); } else { shown = true; batTay(); } };
+      coFs();
+    });
   }catch(e){}
 })();
 const DV_KEY = 'bmb_tb_dv';                                  // quyền thiết bị do quầy cấp khi gán (để tự quét QR đổi phòng)
